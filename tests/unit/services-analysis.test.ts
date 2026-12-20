@@ -106,10 +106,12 @@ describe('analysis service, confidence gating, and WhatsApp parser (F03-F12)', (
 
     expect(result.aiUsed).toBe(true);
     expect(sentBodies.length).toBe(1);
+    expect(result.aiUsed).toBe(true);
+    expect(sentBodies.length).toBe(1);
     expect(sentBodies[0]).not.toContain('9876543210');
     expect(sentBodies[0]).not.toContain('riya@example.com');
-    expect(sentBodies[0]).toContain('[PHONE]');
-    expect(sentBodies[0]).toContain('[EMAIL]');
+    expect(sentBodies[0]).toContain('[PHONE_1]');
+    expect(sentBodies[0]).toContain('[EMAIL_1]');
 
     // Hallucinated quote was dropped by Quote-or-Drop
     expect(result.dropLog.some((d) => d.resultingLabel === 'Dropped')).toBe(true);
@@ -142,9 +144,221 @@ describe('analysis service, confidence gating, and WhatsApp parser (F03-F12)', (
     expect(res.aiUsed).toBe(false);
     expect(res.aiFallbackStatus).toBe('offline');
     expect(res.aiNotice).toContain('offline');
-    expect(res.claims.length).toBe(2);
-    expect(res.claims[0]?.label).toBe('Confirmed');
-    expect(res.claims[1]?.label).toBe('Unclear');
+    expect(res.claims.some((c) => c.slot === 'pages' && c.label === 'Confirmed')).toBe(true);
+    expect(
+      res.claims.some((c) => c.label === 'Unclear' && c.quote.toLowerCase().includes('modern')),
+    ).toBe(true);
+    expect(res.claims.some((c) => c.slot === 'deadline' && c.label === 'Unclear')).toBe(true);
+    expect(res.claims.some((c) => c.label === 'Missing')).toBe(true);
+    expect(res.brief.scopeConfirmed.length).toBe(1);
+    expect(res.brief.questions.length).toBeGreaterThan(0);
+    expect(res.brief.questions[0]?.impactsPriceOrDate).toBe(true);
+    expect(res.brief.readiness).toBe('not_ready');
+  });
+
+  it('runs real src/core engine by default for full PII masking, >=95% fuzzy verification, and multilingual lexicons', async () => {
+    const store = createTestStore();
+    stores.push(store);
+
+    const tanglishProject = await createProject(store, {
+      name: 'Tanglish Bakery',
+      clientLabel: 'Karthik',
+      language: 'tanglish',
+      hourlyRate: 1000,
+    });
+
+    const tanglishRes = await analyzeRequest(store, {
+      projectId: tanglishProject.id,
+      input: 'Home page venum. Design konjam modern-a seekiram pannunga.',
+      aiEnabled: false,
+    });
+
+    expect(tanglishRes.aiUsed).toBe(false);
+    expect(tanglishRes.claims.some((c) => c.slot === 'pages' && c.label === 'Confirmed')).toBe(
+      true,
+    );
+    expect(
+      tanglishRes.claims.some(
+        (c) => c.label === 'Unclear' && c.quote.toLowerCase().includes('seekiram'),
+      ),
+    ).toBe(true);
+
+    const enProject = await createProject(store, {
+      name: 'Portfolio Fuzzy & PII',
+      clientLabel: 'Meera',
+      language: 'en',
+      hourlyRate: 1200,
+    });
+
+    const aiBodies: string[] = [];
+    const fuzzyRes = await analyzeRequest(store, {
+      projectId: enProject.id,
+      input:
+        'Aadhaar 2345 6789 0123, PAN ABCDE1234F, UPI meera@okaxis, phone +91 9876543210. Build a five page portfolio website with contact form.',
+      scoreConfidence: false,
+      aiOptions: {
+        isOnline: () => true,
+        fetchFn: (_url, init) => {
+          if (typeof init?.body === 'string') {
+            aiBodies.push(init.body);
+          }
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                task: 'review',
+                output: {
+                  points: [
+                    {
+                      point: 'Five page portfolio website with contact form',
+                      label: 'Confirmed',
+                      // 1-char typo in 53 chars (>95% similarity) -> fuzzy match passes
+                      quote: 'Build a five page portfolio websit with contact form.',
+                      slot: 'pages',
+                      reason: 'Explicit site scope',
+                    },
+                    {
+                      point: 'Blog and CMS',
+                      label: 'Confirmed',
+                      quote: 'Build a blog portal with headless CMS.',
+                      reason: 'Below 95% match -> dropped',
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        },
+      },
+    });
+
+    expect(aiBodies.length).toBe(1);
+    expect(aiBodies[0]).not.toContain('2345 6789 0123');
+    expect(aiBodies[0]).not.toContain('ABCDE1234F');
+    expect(aiBodies[0]).not.toContain('meera@okaxis');
+    expect(aiBodies[0]).not.toContain('9876543210');
+
+    const fuzzyClaim = fuzzyRes.claims.find(
+      (c) => c.point === 'Five page portfolio website with contact form',
+    );
+    expect(fuzzyClaim).toBeDefined();
+    expect(fuzzyClaim?.match_type).toBe('fuzzy');
+    expect(fuzzyClaim?.quote).toBe('Build a five page portfolio website with contact form.');
+    expect(fuzzyRes.claims.some((c) => c.point === 'Blog and CMS')).toBe(false);
+    expect(fuzzyRes.dropLog.some((d) => d.resultingLabel === 'Dropped')).toBe(true);
+  });
+
+  it('masks PII in projectMemory and confidence payloads before leaving the browser to /api/ai or /api/confidence', async () => {
+    const store = createTestStore();
+    stores.push(store);
+
+    const project = await createProject(store, {
+      name: 'Bakery Memory Privacy',
+      clientLabel: 'Anita',
+      language: 'en',
+      hourlyRate: 1100,
+    });
+
+    // Seed prior snapshot and change request containing raw PII
+    await store.saveSnapshot({
+      id: 'snap-mem-1',
+      project_id: project.id,
+      version: 1,
+      source: 'initial',
+      claims: [
+        {
+          id: 'claim-mem-1',
+          point: 'Bakery homepage menu contact +91 9876543210',
+          label: 'Confirmed',
+          quote: 'Email secret@client.in or PAN ABCDE1234F for bakery homepage.',
+          reason: 'Confirmed',
+          slot: 'pages',
+          match_type: 'exact',
+          confidence: 0.95,
+        },
+      ],
+    });
+    await store.saveChangeRequest({
+      id: 'chg-mem-1',
+      project_id: project.id,
+      verdict: 'out_of_scope',
+      quote: 'Send bakery invoice to vendor@okaxis or account 123456789012',
+      item: 'Bakery billing integration',
+      reason: 'Added billing',
+      order_text: 'Change order',
+      hours_est: 2,
+      amount: 2200,
+      status: 'proposed',
+      paid: false,
+    });
+
+    const aiBodies: string[] = [];
+    const confBodies: string[] = [];
+
+    await analyzeRequest(store, {
+      projectId: project.id,
+      input: 'Update the bakery homepage menu and contact page.',
+      aiOptions: {
+        isOnline: () => true,
+        fetchFn: (_url, init) => {
+          if (typeof init?.body === 'string') {
+            aiBodies.push(init.body);
+          }
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                task: 'review',
+                output: {
+                  points: [
+                    {
+                      point: 'Update bakery homepage menu (call +91 9988776655)',
+                      label: 'Confirmed',
+                      quote: 'Update the bakery homepage menu and contact page.',
+                      slot: 'pages',
+                      reason: 'Explicit update',
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        },
+      },
+      confidenceOptions: {
+        isOnline: () => true,
+        fetchFn: (_url, init) => {
+          if (typeof init?.body === 'string') {
+            confBodies.push(init.body);
+          }
+          return Promise.resolve(
+            new Response(JSON.stringify({ score: 0.92 }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+
+    expect(aiBodies.length).toBe(1);
+    const parsedAi = JSON.parse(aiBodies[0] ?? '{}') as { projectMemory?: string[] };
+    expect(parsedAi.projectMemory).toBeDefined();
+    expect(parsedAi.projectMemory?.length).toBeGreaterThan(0);
+
+    const rawAiBody = aiBodies[0] ?? '';
+    expect(rawAiBody).not.toContain('9876543210');
+    expect(rawAiBody).not.toContain('secret@client.in');
+    expect(rawAiBody).not.toContain('ABCDE1234F');
+    expect(rawAiBody).not.toContain('vendor@okaxis');
+    expect(rawAiBody).not.toContain('123456789012');
+
+    const joinedMemory = (parsedAi.projectMemory ?? []).join('\n');
+    expect(joinedMemory).toMatch(/\[(?:PHONE|EMAIL|ID|ACCOUNT)_\d+\]/);
+
+    expect(confBodies.length).toBe(1);
+    expect(confBodies[0]).not.toContain('9988776655');
+    expect(confBodies[0]).toContain('[PHONE_1]');
   });
 
   it('splits WhatsApp iOS and Android exports into client vs freelancer lines and supports lazy PDF/DOCX hooks', async () => {

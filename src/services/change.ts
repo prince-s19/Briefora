@@ -1,4 +1,12 @@
-import type { ScopeVerdict, StyleProfile } from '@/shared/schemas';
+import {
+  checkScopeChange as coreCheckScopeChange,
+  computeChangeOrderAmount as coreComputeChangeOrderAmount,
+  maskPersonalData,
+  revisionPolicy as coreRevisionPolicy,
+  verifyQuotes,
+  type VerifiedClaim,
+} from '@/core';
+import type { ScopeVerdict, StyleProfile, SupportedLanguage } from '@/shared/schemas';
 import { callScopeAi, type AiClientOptions } from '@/infra/ai-client';
 import {
   exportEvidencePackToPdf,
@@ -15,7 +23,6 @@ import type {
   DecryptedSnapshot,
   SnapshotClaimEntry,
 } from '@/infra/store';
-import { createDefaultAnalysisCorePort } from './analysis';
 import { retrieveProjectMemory } from './project';
 import { getPromptStyleProfile } from './style';
 
@@ -24,11 +31,15 @@ import { getPromptStyleProfile } from './style';
  * Governing spec: BP §7 (F15, F16, F17, F18, F21, F25), §13, §13.1; Fig 6, Fig 10.
  */
 
+const MAX_OUTBOUND_SNAPSHOT_CHARS = 20_000;
+const MAX_OUTBOUND_MEMORY_CHARS = 500;
+
 export interface ScopeCorePort {
   maskPersonalData(text: string): { maskedText: string };
   checkScopeHeuristic(
     newMessage: string,
     snapshotClaims: SnapshotClaimEntry[],
+    language?: SupportedLanguage,
   ): { verdict: ScopeVerdict; quote: string; reason: string };
 }
 
@@ -42,74 +53,76 @@ function generateId(): string {
   return `chg_${String(Date.now())}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function verifyQuoteInMessage(quote: string, message: string): string | null {
+function toVerifiedClaimsFromSnapshot(
+  snapshotClaims: readonly SnapshotClaimEntry[],
+): VerifiedClaim[] {
+  return snapshotClaims.map((c) => ({
+    point: c.point,
+    label: c.label,
+    quote: c.quote,
+    ...(c.slot !== undefined ? { slot: c.slot } : {}),
+    reason: c.reason,
+    match_type: c.match_type,
+    span_start: null,
+    span_end: null,
+  }));
+}
+
+function verifyQuoteInNewMessage(
+  quote: string,
+  message: string,
+  language: SupportedLanguage,
+): string | null {
   const trimmed = quote.trim();
   if (trimmed.length === 0) {
     return null;
   }
-  const exactIdx = message.indexOf(trimmed);
-  if (exactIdx !== -1) {
-    return message.slice(exactIdx, exactIdx + trimmed.length);
+  // Use core Quote-or-Drop matcher (exact or >=95% fuzzy on a real span).
+  // Pass label 'Unclear' so scope quotes containing vague terms are still verified by span existence.
+  const result = verifyQuotes(
+    [{ point: 'scope_check', label: 'Unclear', quote: trimmed, reason: 'scope check' }],
+    message,
+    { language },
+  );
+  const verified = result.claims[0];
+  if (!verified || verified.match_type === 'none' || verified.quote.length === 0) {
+    return null;
   }
-  const lowerIdx = message.toLowerCase().indexOf(trimmed.toLowerCase());
-  if (lowerIdx !== -1) {
-    return message.slice(lowerIdx, lowerIdx + trimmed.length);
-  }
-  return null;
+  return verified.quote;
 }
 
-function defaultScopeHeuristic(
-  newMessage: string,
-  snapshotClaims: SnapshotClaimEntry[],
-): { verdict: ScopeVerdict; quote: string; reason: string } {
-  const trimmed = newMessage.trim();
-  if (trimmed.length === 0) {
-    return { verdict: 'ambiguous', quote: '', reason: 'Empty message.' };
-  }
-
-  const msgTokens = new Set(
-    trimmed
-      .toLowerCase()
-      .split(/[\s,.;:!?'"()[\]{}]+/)
-      .filter((t) => t.length >= 3),
-  );
-
-  let bestOverlap = 0;
-  for (const claim of snapshotClaims) {
-    const claimTokens = `${claim.point} ${claim.quote}`
-      .toLowerCase()
-      .split(/[\s,.;:!?'"()[\]{}]+/)
-      .filter((t) => t.length >= 3);
-    let overlap = 0;
-    for (const token of claimTokens) {
-      if (msgTokens.has(token)) {
-        overlap += 1;
-      }
+function maskOutboundMemoryItems(
+  items: readonly string[],
+  maskFn: (text: string) => { maskedText: string },
+): string[] {
+  return items.map((item) => {
+    const masked = maskFn(item).maskedText;
+    if (masked.length <= MAX_OUTBOUND_MEMORY_CHARS) {
+      return masked;
     }
-    if (overlap > bestOverlap) {
-      bestOverlap = overlap;
-    }
-  }
+    return `${masked.slice(0, MAX_OUTBOUND_MEMORY_CHARS - 3)}...`;
+  });
+}
 
-  const quote = trimmed.slice(0, Math.min(trimmed.length, 240));
-  if (bestOverlap >= 3) {
-    return {
-      verdict: 'in_scope',
-      quote,
-      reason: 'Rule check: matches agreed snapshot scope terms (confirm manually if needed).',
-    };
-  }
-  if (bestOverlap === 0) {
-    return {
-      verdict: 'out_of_scope',
-      quote,
-      reason: 'Rule check: introduces terms not present in the latest agreed snapshot.',
-    };
-  }
+/**
+ * Default scope core adapter backed by `src/core/` (F04, F17).
+ */
+export function createDefaultScopeCorePort(): ScopeCorePort {
   return {
-    verdict: 'ambiguous',
-    quote,
-    reason: 'Rule check: partial overlap with snapshot; freelancer must decide.',
+    maskPersonalData(text: string) {
+      return maskPersonalData(text);
+    },
+    checkScopeHeuristic(
+      newMessage: string,
+      snapshotClaims: SnapshotClaimEntry[],
+      language: SupportedLanguage = 'en',
+    ) {
+      return coreCheckScopeChange(
+        newMessage,
+        toVerifiedClaimsFromSnapshot(snapshotClaims),
+        language,
+      );
+    },
   };
 }
 
@@ -137,13 +150,16 @@ export function revisionPolicy(
   revisionRounds: number,
   extraRoundRate: number,
   currency = 'INR',
+  language: SupportedLanguage = 'en',
 ): string {
   const rounds = Math.max(0, Math.floor(revisionRounds));
   const rate = Math.max(0, extraRoundRate);
-  if (rate > 0) {
-    return `Includes ${String(rounds)} revision round(s). Additional revision rounds are billed at ${currency} ${String(rate)} per round.`;
-  }
-  return `Includes ${String(rounds)} revision round(s).`;
+  return coreRevisionPolicy({
+    revisionRounds: rounds,
+    extraRoundFee: rate,
+    currency,
+    language,
+  });
 }
 
 /**
@@ -157,17 +173,13 @@ export function computeChangeOrderAmount(
   extraRoundFee = 0,
   includeExtraRound = false,
 ): number {
-  if (!Number.isFinite(hours) || hours < 0) {
-    throw new Error('Estimated hours must be a non-negative finite number.');
-  }
-  if (!Number.isFinite(hourlyRate) || hourlyRate < 0) {
-    throw new Error('Hourly rate must be a non-negative finite number.');
-  }
-  if (!Number.isFinite(extraRoundFee) || extraRoundFee < 0) {
-    throw new Error('Extra-round fee must be a non-negative finite number.');
-  }
-  const extra = includeExtraRound ? extraRoundFee : 0;
-  return Number((hours * hourlyRate + extra).toFixed(2));
+  const result = coreComputeChangeOrderAmount({
+    hours,
+    hourlyRate,
+    extraRoundFee,
+    includeExtraRound,
+  });
+  return Number(result.totalAmount.toFixed(2));
 }
 
 /**
@@ -223,12 +235,8 @@ export async function checkScopeChange(
       ? snapshotClaims.map((c) => `[${c.label}] ${c.point} ("${c.quote}")`).join('\n')
       : 'No confirmed scope claims in snapshot yet.';
 
-  const defaultCore = createDefaultAnalysisCorePort();
-  const maskFn = params.core
-    ? (text: string) => params.core?.maskPersonalData(text) ?? defaultCore.maskPersonalData(text)
-    : (text: string) => defaultCore.maskPersonalData(text);
-
-  const { maskedText } = maskFn(params.newMessage);
+  const core = params.core ?? createDefaultScopeCorePort();
+  const { maskedText } = core.maskPersonalData(params.newMessage);
   const aiEnabled = params.aiEnabled ?? true;
 
   let verdict: ScopeVerdict;
@@ -243,13 +251,19 @@ export async function checkScopeChange(
       retrieveProjectMemory(store, project.id, maskedText, 5),
     ]);
 
+    // Fig 1 / AGENTS.md §4.1: mask all outbound snapshot & project memory text before leaving the browser
+    const maskedSnapshot = core
+      .maskPersonalData(snapshotSummary)
+      .maskedText.slice(0, MAX_OUTBOUND_SNAPSHOT_CHARS);
+    const maskedMemory = maskOutboundMemoryItems(projectMemory, (t) => core.maskPersonalData(t));
+
     const aiRes = await callScopeAi(
       {
         maskedText,
-        snapshot: snapshotSummary.slice(0, 20_000),
+        snapshot: maskedSnapshot,
         language: project.language,
         styleProfile,
-        ...(projectMemory.length > 0 ? { projectMemory } : {}),
+        ...(maskedMemory.length > 0 ? { projectMemory: maskedMemory } : {}),
       },
       params.aiOptions,
     );
@@ -261,25 +275,25 @@ export async function checkScopeChange(
       reason = aiRes.output.reason;
     } else {
       aiNotice = aiRes.message;
-      const fallback = params.core
-        ? params.core.checkScopeHeuristic(params.newMessage, snapshotClaims)
-        : defaultScopeHeuristic(params.newMessage, snapshotClaims);
+      const fallback = core.checkScopeHeuristic(
+        params.newMessage,
+        snapshotClaims,
+        project.language,
+      );
       verdict = fallback.verdict;
       quote = fallback.quote;
       reason = fallback.reason;
     }
   } else {
     aiNotice = 'AI disabled by user; running in rule-only mode.';
-    const fallback = params.core
-      ? params.core.checkScopeHeuristic(params.newMessage, snapshotClaims)
-      : defaultScopeHeuristic(params.newMessage, snapshotClaims);
+    const fallback = core.checkScopeHeuristic(params.newMessage, snapshotClaims, project.language);
     verdict = fallback.verdict;
     quote = fallback.quote;
     reason = fallback.reason;
   }
 
-  // Fig 6 Verifier: quoted text must exist in the new message
-  const verifiedQuote = verifyQuoteInMessage(quote, params.newMessage);
+  // Fig 6 Verifier: quoted text must exist in the new message (exact or >=95% fuzzy)
+  const verifiedQuote = verifyQuoteInNewMessage(quote, params.newMessage, project.language);
   if (verifiedQuote === null) {
     await logAuditEvent(store, project.id, 'claim_downgraded', {
       context: 'scope_check',
@@ -363,7 +377,12 @@ export async function draftChangeOrder(
   const revisionText =
     style.revision_text.trim().length > 0
       ? style.revision_text.trim()
-      : revisionPolicy(project.revision_rounds, project.extra_round_fee, project.currency);
+      : revisionPolicy(
+          project.revision_rounds,
+          project.extra_round_fee,
+          project.currency,
+          project.language,
+        );
 
   const i18nNote =
     project.language !== 'en'

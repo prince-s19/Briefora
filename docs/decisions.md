@@ -59,14 +59,23 @@ Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf
 | `lz-string`              | `^1.5.0` | Client answer link `#` fragment & WhatsApp-safe reply code compression (BP §13.2, Fig 7)        | MIT        | Zero dependencies, zero network calls, pure string compression (~1.5 KB gzipped).                                                          |
 | `fake-indexeddb` _(dev)_ | `^6.2.9` | Pure JS in-memory IndexedDB shim for Vitest unit & property tests                               | Apache-2.0 | Dev-only test dependency; never bundled in `dist/`.                                                                                        |
 
-### Core-to-Services Integration Contract (P4 / P7)
+### Core-to-Services Integration (Integrated)
 
-- To keep parallel workstreams decoupled during Round 2 build, `src/services/analysis.ts` (`AnalysisCorePort`) and `src/services/change.ts` (`ScopeCorePort`) accept typed core engine ports (with safe deterministic Quote-or-Drop defaults) so `src/core/` exports can be wired directly once `core-engine` merges.
+- `src/services/analysis.ts` (`createDefaultAnalysisCorePort`) and `src/services/change.ts` (`createDefaultScopeCorePort`, `computeChangeOrderAmount`, `revisionPolicy`) wire `src/core/` exports directly (`maskPersonalData`, `segment`, `extractPoints`, `labelPoints`, `verifyQuotes`, `composeBrief`, `buildChecklist`, `rankQuestions`, `quoteReadiness`, `checkScopeChange`, `computeChangeOrderAmount`, `revisionPolicy`) while retaining `AnalysisCorePort` and `ScopeCorePort` overrides for isolated unit tests.
+- All outbound text sent to `/api/ai` and `/api/confidence` (`maskedText`, `point`, `maskedQuote`, `snapshot`, and `projectMemory` items) is masked on-device via `maskPersonalData` before leaving the browser (BP §18, Fig 1).
 
 ---
 
 ## 4. Feature Implementation Status (BP §7)
 
-| ID      | Function              | Status    | Notes                                                       |
-| ------- | --------------------- | --------- | ----------------------------------------------------------- |
-| F01–F27 | All Round 2 functions | Not built | P0 Setup instantiated; P1 Core is next after P0 acceptance. |
+| ID      | Area / Function                                           | Status       | Notes                                                                                                                                   |
+| ------- | --------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| F01–F02 | Project lifecycle & crypto-shredding delete               | Built        | `src/infra/crypto.ts`, `src/infra/store.ts`, `src/services/project.ts` (backend/services complete; UI pending).                         |
+| F03–F09 | Input parse, PII mask, segment, extract, label, verify    | Built        | `src/infra/parsers.ts`, `src/core/*`, `src/services/analysis.ts` (backend/core/services complete; UI pending).                          |
+| F10–F12 | Confidence gate, brief composer, checklist & questions    | Built        | `api/confidence.ts`, `src/core/brief.ts`, `src/core/questions.ts`, `src/services/analysis.ts` (UI pending).                             |
+| F13–F14 | Brief copy & export (plain text, Markdown, DOCX, PDF)     | Partly built | Plain-text & Markdown exporters built (`src/infra/exporters.ts`); lazy DOCX/PDF adapters & UI pending.                                  |
+| F15–F18 | Audit log, unplanned work, scope check, change orders     | Built        | `src/core/scope.ts`, `src/services/change.ts`, `api/ai.ts` (backend/core/services complete; UI pending).                                |
+| F19–F20 | Client answer link & reply code (`#` fragment)            | Built        | `src/infra/client-link.ts`, `src/services/share.ts` (backend/services complete; UI pending).                                            |
+| F21     | Evidence pack export                                      | Partly built | Audit/totals pack & Markdown built (`src/services/change.ts`); lazy PDF adapter & UI pending.                                           |
+| F22–F26 | Style profile, project memory, readiness, policy, share   | Built        | `src/services/style.ts`, `src/services/project.ts`, `src/core/questions.ts`, `src/core/scope.ts`, `src/services/share.ts` (UI pending). |
+| F27     | Multilingual UI & PWA polish (EN/TA/HI/Tanglish/Hinglish) | Partly built | Core NLP & lexicons (`src/core/lexicon/*`) support all 5 languages; UI strings & screens await `docs/ui-brief.md`.                      |

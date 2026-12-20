@@ -1,3 +1,17 @@
+import {
+  buildChecklist,
+  composeBrief,
+  extractPoints,
+  labelPoints,
+  maskPersonalData,
+  quoteReadiness,
+  rankQuestions,
+  segment,
+  TO_BE_CONFIRMED,
+  verifyQuotes,
+  type ChecklistItem,
+  type VerifiedClaim,
+} from '@/core';
 import type {
   ClaimLabel,
   ExtractedPoint,
@@ -52,20 +66,25 @@ export interface VerifierDropLogEntry {
 
 /**
  * Integration contract for the pure TypeScript core engine (`src/core/`).
- * Allows seamless plug-in of `core-engine` exports once branches are integrated.
+ * Wired to `src/core/` by default while allowing port overrides for isolated unit tests.
  */
 export interface AnalysisCorePort {
   maskPersonalData(text: string): { maskedText: string };
-  segment(text: string): TextSegment[];
+  segment(text: string, defaultLanguage?: SupportedLanguage): TextSegment[];
   extractPoints(
     sentences: TextSegment[],
     language: SupportedLanguage,
     aiEnabled: boolean,
   ): ExtractedPoint[];
-  labelPoints(points: ExtractedPoint[], language: SupportedLanguage): ExtractedPoint[];
+  labelPoints(
+    points: ExtractedPoint[],
+    language: SupportedLanguage,
+    originalText?: string,
+  ): ExtractedPoint[];
   verifyQuotes(
     claims: ExtractedPoint[],
     originalText: string,
+    language?: SupportedLanguage,
   ): { verified: VerifiedCoreClaim[]; dropLog: VerifierDropLogEntry[] };
   composeBrief(
     claims: VerifiedCoreClaim[],
@@ -173,220 +192,219 @@ export function applyConfidenceGate(score: number | null): ConfidenceGateOutcome
   };
 }
 
-const VAGUE_WORDS_PATTERN = /\b(modern|simple|quick|quickly|nice|asap|soon|next week|clean)\b/i;
+const MAX_OUTBOUND_MEMORY_CHARS = 500;
+const MAX_OUTBOUND_CONFIDENCE_POINT_CHARS = 1_000;
+
+const SLOT_TITLE_ENTRIES: readonly [TemplateSlot, string][] = [
+  ['pages', 'Pages & screen list'],
+  ['features', 'Features & compatibility'],
+  ['content_owner', 'Content & assets owner'],
+  ['deadline', 'Launch deadline'],
+  ['revisions', 'Revision rounds'],
+  ['sign_off', 'Final sign-off'],
+  ['hosting', 'Hosting arrangement'],
+  ['domain', 'Domain ownership'],
+  ['currency', 'Budget & currency'],
+  ['payment_trigger', 'Payment schedule & trigger'],
+];
+
+function inferSlotFromChecklistLabel(label: string): TemplateSlot | undefined {
+  for (const [slot, title] of SLOT_TITLE_ENTRIES) {
+    if (label === title || label.startsWith(`${title}: `)) {
+      return slot;
+    }
+  }
+  return undefined;
+}
+
+function toCoreVerifiedClaims(claims: readonly VerifiedCoreClaim[]): VerifiedClaim[] {
+  return claims.map((c) => ({
+    point: c.point,
+    label: c.label,
+    quote: c.quote,
+    ...(c.slot !== undefined ? { slot: c.slot } : {}),
+    reason: c.reason,
+    match_type: c.match_type,
+    span_start: c.span_start >= 0 ? c.span_start : null,
+    span_end: c.span_end >= 0 ? c.span_end : null,
+  }));
+}
+
+function mapCoreChecklist(
+  coreChecklist: readonly ChecklistItem[],
+): ComposedBriefDocument['checklist'] {
+  return coreChecklist.map((item) => ({
+    label: item.label,
+    status: item.status.toLowerCase() as 'confirmed' | 'unclear' | 'missing',
+    ...(item.quote !== undefined ? { quote: item.quote } : {}),
+  }));
+}
+
+function mapCoreQuestions(
+  coreQuestions: ReturnType<typeof rankQuestions>,
+): ComposedBriefDocument['questions'] {
+  return coreQuestions.map((q) => ({
+    question: q.question,
+    impactsPriceOrDate: q.affectsPriceOrDate,
+  }));
+}
+
+function maskOutboundMemoryItems(
+  items: readonly string[],
+  maskFn: (text: string) => { maskedText: string },
+): string[] {
+  return items.map((item) => {
+    const masked = maskFn(item).maskedText;
+    if (masked.length <= MAX_OUTBOUND_MEMORY_CHARS) {
+      return masked;
+    }
+    return `${masked.slice(0, MAX_OUTBOUND_MEMORY_CHARS - 3)}...`;
+  });
+}
 
 /**
- * Minimal safe fallback adapter enforcing F04 basic masking, F05 offsets, and F08 Quote-or-Drop
- * when the full `src/core` module port is not explicitly injected.
+ * Default core engine adapter backed by `src/core/` (F04–F09, F11–F12, F24).
  */
 export function createDefaultAnalysisCorePort(): AnalysisCorePort {
   return {
     maskPersonalData(text: string) {
-      const maskedText = text
-        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[EMAIL]')
-        .replace(/(?:\+?\d[\d\s-]{7,}\d)/g, '[PHONE]')
-        .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, '[ID]');
-      return { maskedText };
+      return maskPersonalData(text);
     },
 
-    segment(text: string): TextSegment[] {
-      const segments: TextSegment[] = [];
-      const regex = /[^.!?\n]+[.!?]?/g;
-      let match: RegExpExecArray | null;
-      while ((match = regex.exec(text)) !== null) {
-        const raw = match[0];
-        const trimmed = raw.trim();
-        if (trimmed.length === 0) {
-          continue;
-        }
-        const leadingWs = raw.indexOf(trimmed);
-        const start = match.index + leadingWs;
-        const end = start + trimmed.length;
-        segments.push({ text: trimmed, start, end });
-      }
-      return segments;
+    segment(text: string, defaultLanguage: SupportedLanguage = 'en'): TextSegment[] {
+      return segment(text, defaultLanguage);
     },
 
-    extractPoints(sentences): ExtractedPoint[] {
-      return sentences.map((s) => ({
-        point: s.text,
-        label: VAGUE_WORDS_PATTERN.test(s.text) ? 'Unclear' : 'Confirmed',
-        quote: s.text,
-        reason: VAGUE_WORDS_PATTERN.test(s.text)
-          ? 'Contains vague or relative wording'
-          : 'Explicit statement in request',
+    extractPoints(sentences, language): ExtractedPoint[] {
+      const coreSegments = sentences.map((s, idx) => ({
+        index: idx + 1,
+        text: s.text,
+        start: s.start,
+        end: s.end,
+        language: s.language ?? language,
       }));
+      return extractPoints(coreSegments, language);
     },
 
-    labelPoints(points): ExtractedPoint[] {
-      return points.map((p) => {
-        if (p.label === 'Confirmed' && VAGUE_WORDS_PATTERN.test(p.quote || p.point)) {
-          return {
-            ...p,
-            label: 'Unclear',
-            reason: 'Downgraded: contains vague or relative wording',
-          };
-        }
-        return p;
+    labelPoints(points, language, originalText = ''): ExtractedPoint[] {
+      return labelPoints(points, originalText, { language, includeMissingSlots: true });
+    },
+
+    verifyQuotes(claims, originalText, language) {
+      const result = verifyQuotes(claims, originalText, {
+        ...(language !== undefined ? { language } : {}),
       });
-    },
 
-    verifyQuotes(claims, originalText) {
-      const verified: VerifiedCoreClaim[] = [];
-      const dropLog: VerifierDropLogEntry[] = [];
-      const lowerOriginal = originalText.toLowerCase();
+      const verified: VerifiedCoreClaim[] = result.claims.map((c) => ({
+        point: c.point,
+        label: c.label,
+        quote: c.quote,
+        reason: c.reason,
+        ...(c.slot !== undefined ? { slot: c.slot } : {}),
+        span_start: c.span_start ?? -1,
+        span_end: c.span_end ?? -1,
+        match_type: c.match_type,
+      }));
 
-      for (const claim of claims) {
-        const quote = claim.quote.trim();
-        if (quote.length === 0) {
-          if (claim.label === 'Missing') {
-            verified.push({
-              point: claim.point,
-              label: 'Missing',
-              quote: '',
-              reason: claim.reason,
-              ...(claim.slot !== undefined ? { slot: claim.slot } : {}),
-              span_start: -1,
-              span_end: -1,
-              match_type: 'none',
-            });
-          } else {
-            dropLog.push({
-              point: claim.point,
-              originalLabel: claim.label,
-              resultingLabel: 'Unclear',
-              reason: 'no quote',
-              quote: '',
-            });
-            verified.push({
-              point: claim.point,
-              label: 'Unclear',
-              quote: '',
-              reason: 'no quote',
-              ...(claim.slot !== undefined ? { slot: claim.slot } : {}),
-              span_start: -1,
-              span_end: -1,
-              match_type: 'none',
-            });
-          }
-          continue;
-        }
-
-        let idx = originalText.indexOf(quote);
-        if (idx === -1) {
-          idx = lowerOriginal.indexOf(quote.toLowerCase());
-        }
-
-        if (idx === -1) {
-          dropLog.push({
-            point: claim.point,
-            originalLabel: claim.label,
-            resultingLabel: 'Dropped',
-            reason: 'Quote not found in original text',
-            quote,
-          });
-          continue;
-        }
-
-        const matchedSpan = originalText.slice(idx, idx + quote.length);
-        let finalLabel: ClaimLabel = claim.label;
-        let finalReason = claim.reason;
-
-        if (finalLabel === 'Confirmed' && VAGUE_WORDS_PATTERN.test(matchedSpan)) {
-          finalLabel = 'Unclear';
-          finalReason = 'Downgraded: vague word or relative date in quote';
-          dropLog.push({
-            point: claim.point,
-            originalLabel: 'Confirmed',
-            resultingLabel: 'Unclear',
-            reason: finalReason,
-            quote: matchedSpan,
-          });
-        }
-
-        verified.push({
-          point: claim.point,
-          label: finalLabel,
-          quote: matchedSpan,
-          reason: finalReason,
-          ...(claim.slot !== undefined ? { slot: claim.slot } : {}),
-          span_start: idx,
-          span_end: idx + matchedSpan.length,
-          match_type: 'exact',
-        });
-      }
+      const dropLog: VerifierDropLogEntry[] = result.log
+        .filter((entry) => entry.action !== 'kept')
+        .map((entry) => ({
+          point: entry.point,
+          originalLabel: entry.originalLabel,
+          resultingLabel: entry.finalLabel,
+          reason: entry.reason,
+          quote: entry.quote,
+        }));
 
       return { verified, dropLog };
     },
 
     composeBrief(claims, projectFields): ComposedBriefDocument {
-      const confirmed = claims.filter((c) => c.label === 'Confirmed');
-      const scopeConfirmed = confirmed.map((c) => `${c.point} ("${c.quote}")`);
-      const checklist: ComposedBriefDocument['checklist'] = claims.map((c) => ({
-        label: c.point,
-        status:
-          c.label === 'Confirmed' ? 'confirmed' : c.label === 'Unclear' ? 'unclear' : 'missing',
-        ...(c.quote ? { quote: c.quote } : {}),
-      }));
-      const questions = claims
-        .filter((c) => c.label !== 'Confirmed')
-        .map((c) => ({
-          question: `Please clarify: ${c.point}`,
-          impactsPriceOrDate: c.slot === 'deadline' || c.slot === 'pages' || c.slot === 'currency',
-        }));
+      const coreClaims = toCoreVerifiedClaims(claims);
+      const doc = composeBrief({
+        ...(projectFields.projectTitle.trim().length > 0
+          ? { projectName: projectFields.projectTitle }
+          : {}),
+        claims: coreClaims,
+      });
 
-      const missingCount = checklist.filter((item) => item.status === 'missing').length;
-      const unclearCount = checklist.filter((item) => item.status === 'unclear').length;
-      const readiness: ComposedBriefDocument['readiness'] =
-        confirmed.length === 0 || missingCount >= 3
-          ? 'not_ready'
-          : unclearCount > 0 || missingCount > 0
-            ? 'partly_ready'
-            : 'ready_to_quote';
+      const confirmedOnly = coreClaims.filter(
+        (c) => c.label === 'Confirmed' && c.match_type !== 'none' && c.quote.trim().length > 0,
+      );
+      const formatWithQuote = (c: VerifiedClaim) => `${c.point} ("${c.quote}")`;
+
+      const scopeConfirmed = confirmedOnly
+        .filter((c) => c.slot === 'pages' || c.slot === 'features')
+        .map(formatWithQuote);
+      const paymentConfirmed = confirmedOnly
+        .filter((c) => c.slot === 'payment_trigger' || c.slot === 'currency')
+        .map(formatWithQuote);
+      const clientResponsibilities = confirmedOnly
+        .filter((c) => c.slot === 'content_owner')
+        .map(formatWithQuote);
+      const otherNotes = confirmedOnly
+        .filter(
+          (c) =>
+            c.slot === 'revisions' ||
+            c.slot === 'hosting' ||
+            c.slot === 'domain' ||
+            c.slot === 'sign_off',
+        )
+        .map(formatWithQuote);
+
+      const timelineSection = doc.sections.find((s) => s.field === 'Timeline');
+      const timeline =
+        timelineSection && timelineSection.confirmed && timelineSection.sources.length > 0
+          ? `${timelineSection.content} (${timelineSection.sources.map((s) => `"${s.quote}"`).join('; ')})`
+          : TO_BE_CONFIRMED;
+
+      const coreChecklist = buildChecklist(coreClaims);
+      const checklist = mapCoreChecklist(coreChecklist);
+      const questions = mapCoreQuestions(rankQuestions(coreClaims));
+      const readiness = quoteReadiness(coreChecklist).status;
 
       return {
         projectTitle: projectFields.projectTitle,
         clientLabel: projectFields.clientLabel,
         scopeConfirmed,
-        paymentConfirmed: [],
-        timeline: 'To be confirmed',
-        clientResponsibilities: [],
-        styleNotes: 'To be confirmed',
-        otherNotes: [],
+        paymentConfirmed,
+        timeline,
+        clientResponsibilities,
+        styleNotes: TO_BE_CONFIRMED,
+        otherNotes,
         checklist,
         questions,
         readiness,
       };
     },
 
-    buildChecklistAndQuestions(claims) {
-      const checklist: ComposedBriefDocument['checklist'] = claims.map((c) => ({
-        label: c.point,
-        status:
-          c.label === 'Confirmed' ? 'confirmed' : c.label === 'Unclear' ? 'unclear' : 'missing',
-        ...(c.quote ? { quote: c.quote } : {}),
-      }));
-      const questions = claims
-        .filter((c) => c.label !== 'Confirmed')
-        .map((c) => ({
-          question: `Please clarify: ${c.point}`,
-          impactsPriceOrDate: c.slot === 'deadline' || c.slot === 'pages' || c.slot === 'currency',
-        }))
-        .sort((a, b) => Number(b.impactsPriceOrDate) - Number(a.impactsPriceOrDate));
+    buildChecklistAndQuestions(claims, language = 'en') {
+      const coreClaims = toCoreVerifiedClaims(claims);
+      const checklist = mapCoreChecklist(buildChecklist(coreClaims));
+      const questions = mapCoreQuestions(rankQuestions(coreClaims, language));
       return { checklist, questions };
     },
 
     assessQuoteReadiness(checklist) {
-      const confirmed = checklist.filter((i) => i.status === 'confirmed').length;
-      const missing = checklist.filter((i) => i.status === 'missing').length;
-      const unclear = checklist.filter((i) => i.status === 'unclear').length;
-      if (confirmed === 0 || missing >= 3) {
-        return 'not_ready';
-      }
-      if (missing > 0 || unclear > 0) {
-        return 'partly_ready';
-      }
-      return 'ready_to_quote';
+      const coreChecklist: ChecklistItem[] = checklist.map((item, idx) => {
+        const slot = inferSlotFromChecklistLabel(item.label);
+        const status: ClaimLabel =
+          item.status === 'confirmed'
+            ? 'Confirmed'
+            : item.status === 'unclear'
+              ? 'Unclear'
+              : 'Missing';
+        return {
+          id: slot ? `slot-${slot}` : `item-${String(idx + 1)}`,
+          ...(slot !== undefined ? { slot } : {}),
+          label: item.label,
+          status,
+          affectsPriceOrDate: false,
+          ...(item.quote !== undefined ? { quote: item.quote } : {}),
+          reason: '',
+        };
+      });
+      return quoteReadiness(coreChecklist).status;
     },
   };
 }
@@ -421,7 +439,7 @@ export async function analyzeRequest(
   const { maskedText } = core.maskPersonalData(originalText);
 
   // F05: Segment text with exact offsets
-  const segments = core.segment(originalText);
+  const segments = core.segment(originalText, project.language);
 
   const aiEnabled = params.aiEnabled ?? true;
   let aiUsed = false;
@@ -434,13 +452,15 @@ export async function analyzeRequest(
       getPromptStyleProfile(store),
       retrieveProjectMemory(store, project.id, maskedText, 5),
     ]);
+    // Fig 1 / AGENTS.md §4.1: mask all outbound project memory before leaving the browser
+    const maskedMemory = maskOutboundMemoryItems(projectMemory, (t) => core.maskPersonalData(t));
 
     const aiRes = await callReviewAi(
       {
         maskedText,
         language: project.language,
         styleProfile,
-        ...(projectMemory.length > 0 ? { projectMemory } : {}),
+        ...(maskedMemory.length > 0 ? { projectMemory: maskedMemory } : {}),
       },
       params.aiOptions,
     );
@@ -454,6 +474,7 @@ export async function analyzeRequest(
       candidatePoints = core.labelPoints(
         core.extractPoints(segments, project.language, false),
         project.language,
+        originalText,
       );
     }
   } else {
@@ -461,11 +482,12 @@ export async function analyzeRequest(
     candidatePoints = core.labelPoints(
       core.extractPoints(segments, project.language, false),
       project.language,
+      originalText,
     );
   }
 
   // F08: Quote-or-Drop verification on device (against original text)
-  const { verified, dropLog } = core.verifyQuotes(candidatePoints, originalText);
+  const { verified, dropLog } = core.verifyQuotes(candidatePoints, originalText, project.language);
 
   // F10: Confidence scoring & gating (BP §11.1)
   const shouldScore = aiEnabled && (params.scoreConfidence ?? true);
@@ -475,9 +497,12 @@ export async function analyzeRequest(
   for (const vc of verified) {
     let score: number | null = null;
     if (shouldScore) {
+      const maskedPoint = core
+        .maskPersonalData(vc.point)
+        .maskedText.slice(0, MAX_OUTBOUND_CONFIDENCE_POINT_CHARS);
       const confRes = await requestConfidenceScore(
         {
-          point: vc.point,
+          point: maskedPoint,
           label: vc.label,
           maskedQuote: core.maskPersonalData(vc.quote).maskedText,
           maskedText,
