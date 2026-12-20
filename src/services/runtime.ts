@@ -1,0 +1,256 @@
+import type { DexieOptions } from 'dexie';
+import type { EncryptedPayload } from '@/infra/crypto';
+import {
+  ExporterNotAvailableError,
+  exportBriefToDocx,
+  exportBriefToMarkdown,
+  exportBriefToPdf,
+  exportBriefToPlainText,
+  exportEvidencePackToPdf,
+  formatEvidencePackMarkdown,
+  registerDocumentExporters,
+  type ComposedBriefDocument,
+  type DocumentExporterHooks,
+  type EvidencePackDocument,
+} from '@/infra/exporters';
+import {
+  ParserNotAvailableError,
+  parseRequestInput,
+  registerDocumentParsers,
+  type BinaryFileLike,
+  type DocumentParserHooks,
+  type ImportedRequestPayload,
+  type WhatsAppParseResult,
+} from '@/infra/parsers';
+import {
+  createStore,
+  type AuditEventType,
+  type BrieforaStore,
+  type ChangeRequestStatus,
+  type DecryptedAuditEvent,
+  type DecryptedChangeRequest,
+  type DecryptedClaim,
+  type DecryptedProject,
+  type DecryptedRequest,
+  type DecryptedSnapshot,
+  type DeviceStyleProfileRow,
+  type EditSignals,
+  type RequestSourceType,
+  type SnapshotClaimEntry,
+  type SnapshotSource,
+} from '@/infra/store';
+
+/**
+ * UI runtime bridge over infrastructure store, parsers, and exporters (Fig 10).
+ * Governing spec: BP §7 (F01, F02, F03, F13, F14, F21), §14.1, §15, §19; Fig 10.
+ * Allows `src/ui/**` to remain decoupled from `src/infra/*` and `src/core/*`.
+ */
+
+export {
+  ExporterNotAvailableError,
+  ParserNotAvailableError,
+  type AuditEventType,
+  type BinaryFileLike,
+  type BrieforaStore,
+  type ChangeRequestStatus,
+  type ComposedBriefDocument,
+  type DecryptedAuditEvent,
+  type DecryptedChangeRequest,
+  type DecryptedClaim,
+  type DecryptedProject,
+  type DecryptedRequest,
+  type DecryptedSnapshot,
+  type DeviceStyleProfileRow,
+  type DocumentExporterHooks,
+  type DocumentParserHooks,
+  type EditSignals,
+  type EncryptedPayload,
+  type EvidencePackDocument,
+  type ImportedRequestPayload,
+  type RequestSourceType,
+  type SnapshotClaimEntry,
+  type SnapshotSource,
+  type WhatsAppParseResult,
+};
+
+export type BriefExportFormat = 'md' | 'txt' | 'pdf' | 'docx';
+
+export interface ExportedBriefFile {
+  filename: string;
+  mimeType: string;
+  content: string | Uint8Array;
+}
+
+export interface ClipboardWriter {
+  writeText(text: string): Promise<void>;
+}
+
+/**
+ * F01/F02: createAppStore — Creates an encrypted Dexie IndexedDB store instance for the UI runtime.
+ */
+export function createAppStore(config?: {
+  dbName?: string;
+  dexieOptions?: DexieOptions;
+}): BrieforaStore {
+  return createStore(config);
+}
+
+/**
+ * F03: registerRuntimeParsers — Registers lazy-loaded PDF/DOCX parser adapters for runtime file imports.
+ */
+export function registerRuntimeParsers(hooks: DocumentParserHooks): void {
+  registerDocumentParsers(hooks);
+}
+
+/**
+ * F14/F21: registerRuntimeExporters — Registers lazy-loaded DOCX/PDF exporter adapters.
+ */
+export function registerRuntimeExporters(hooks: DocumentExporterHooks): void {
+  registerDocumentExporters(hooks);
+}
+
+/**
+ * F03: parseUploadedRequestFile — Parses pasted text or uploaded `.txt`/`.pdf`/`.docx` files via `@/infra/parsers`.
+ */
+export async function parseUploadedRequestFile(
+  input: string | BinaryFileLike,
+  options?: {
+    sourceType?: RequestSourceType;
+    freelancerNames?: string[];
+    clientNames?: string[];
+    hooks?: DocumentParserHooks;
+  },
+): Promise<ImportedRequestPayload> {
+  return parseRequestInput(input, options);
+}
+
+/**
+ * F14: exportBriefMarkdownText — Formats a composed brief as Markdown.
+ */
+export function exportBriefMarkdownText(brief: ComposedBriefDocument): string {
+  return exportBriefToMarkdown(brief);
+}
+
+/**
+ * F13: exportBriefPlainText — Formats a composed brief as clipboard/WhatsApp plain text.
+ */
+export function exportBriefPlainText(brief: ComposedBriefDocument): string {
+  return exportBriefToPlainText(brief);
+}
+
+/**
+ * F21: formatEvidenceMarkdown — Formats an evidence pack as Markdown.
+ */
+export function formatEvidenceMarkdown(pack: EvidencePackDocument): string {
+  return formatEvidencePackMarkdown(pack);
+}
+
+/**
+ * F21: exportEvidencePdf — Exports an evidence pack to PDF via lazy-loaded adapter.
+ */
+export async function exportEvidencePdf(
+  pack: EvidencePackDocument,
+  hooks?: DocumentExporterHooks,
+): Promise<Uint8Array> {
+  return exportEvidencePackToPdf(pack, hooks);
+}
+
+function sanitizeFilenameBase(title: string): string {
+  const cleaned = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned.length > 0 ? cleaned : 'briefora-brief';
+}
+
+/**
+ * F14: exportBriefDocument — Exports a brief as Markdown, plain text, DOCX, or PDF via `@/infra/exporters`.
+ */
+export async function exportBriefDocument(
+  format: BriefExportFormat,
+  brief: ComposedBriefDocument,
+  hooks?: DocumentExporterHooks,
+): Promise<ExportedBriefFile> {
+  const baseName = sanitizeFilenameBase(brief.projectTitle);
+
+  if (format === 'md') {
+    return {
+      filename: `${baseName}.md`,
+      mimeType: 'text/markdown;charset=utf-8',
+      content: exportBriefToMarkdown(brief),
+    };
+  }
+
+  if (format === 'txt') {
+    return {
+      filename: `${baseName}.txt`,
+      mimeType: 'text/plain;charset=utf-8',
+      content: exportBriefToPlainText(brief),
+    };
+  }
+
+  if (format === 'docx') {
+    const bytes = await exportBriefToDocx(brief, hooks);
+    return {
+      filename: `${baseName}.docx`,
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      content: bytes,
+    };
+  }
+
+  const bytes = await exportBriefToPdf(brief, hooks);
+  return {
+    filename: `${baseName}.pdf`,
+    mimeType: 'application/pdf',
+    content: bytes,
+  };
+}
+
+/**
+ * F13: copyTextToClipboard — Copies plain text to the device clipboard.
+ */
+export async function copyTextToClipboard(
+  text: string,
+  clipboard?: ClipboardWriter,
+): Promise<void> {
+  const nav =
+    typeof navigator !== 'undefined' ? (navigator as { clipboard?: ClipboardWriter }) : undefined;
+  const writer = clipboard ?? nav?.clipboard;
+
+  if (!writer || typeof writer.writeText !== 'function') {
+    throw new Error('Clipboard API is unavailable in this browser context.');
+  }
+
+  await writer.writeText(text);
+}
+
+/**
+ * F14: downloadFileInBrowser — Triggers a local browser file download without network transmission.
+ */
+export function downloadFileInBrowser(
+  filename: string,
+  content: string | Uint8Array,
+  mimeType: string,
+): boolean {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') {
+    return false;
+  }
+
+  const blobPart: BlobPart = typeof content === 'string' ? content : new Uint8Array(content);
+  const blob = new Blob([blobPart], { type: mimeType });
+  const objectUrl = URL.createObjectURL(blob);
+
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    return true;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
