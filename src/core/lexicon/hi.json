@@ -1,0 +1,87 @@
+[
+  {
+    "word": "आधुनिक",
+    "language": "hi",
+    "label": "Unclear",
+    "variants": ["मॉडर्न", "नया", "अच्छा", "बढ़िया"],
+    "question": "कृपया अपनी पसंद की 2-3 रेफरेंस वेबसाइट साझा करें।"
+  },
+  {
+    "word": "सरल",
+    "language": "hi",
+    "label": "Unclear",
+    "variants": ["सिंपल", "सादा"],
+    "question": "कृपया बताएं कि आपको कौन-कौन से पेज और फीचर्स चाहिए।"
+  },
+  {
+    "word": "जल्दी",
+    "language": "hi",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["जल्द", "तुरंत", "फटाफट", "अभी"],
+    "question": "लॉन्च की सटीक कैलेंडर तारीख क्या है?"
+  },
+  {
+    "word": "अगले हफ्ते",
+    "language": "hi",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["अगले सप्ताह", "अगले महीने", "इस हफ्ते", "कल", "दिवाली से पहले"],
+    "question": "कृपया डिलीवरी की सटीक कैलेंडर तारीख बताएं।"
+  },
+  {
+    "word": "होमपेज",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "pages",
+    "variants": ["होम पेज", "कॉन्टैक्ट पेज", "संपर्क पेज", "पेज"]
+  },
+  {
+    "word": "मोबाइल",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": ["फोन", "फ़ोन", "फॉर्म", "व्हाट्सएप"]
+  },
+  {
+    "word": "रुपये",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "currency",
+    "variants": ["रुपए", "₹"]
+  },
+  {
+    "word": "एडवांस",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "payment_trigger",
+    "variants": ["अग्रिम", "आधा अभी"]
+  },
+  {
+    "word": "रिवीजन",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "revisions",
+    "variants": ["बदलाव", "संशोधन"]
+  },
+  {
+    "word": "होस्टिंग",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "hosting",
+    "variants": ["सर्वर"]
+  },
+  {
+    "word": "डोमेन",
+    "language": "hi",
+    "label": "Confirmed",
+    "slot": "domain",
+    "variants": ["डोमेन नाम"]
+  },
+  {
+    "word": "चाहिए",
+    "language": "hi",
+    "label": "Confirmed",
+    "variants": ["चाहिये", "जरूरत", "बनवाना", "बनाना"]
+  }
+]

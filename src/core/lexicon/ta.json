@@ -1,0 +1,87 @@
+[
+  {
+    "word": "நவீன",
+    "language": "ta",
+    "label": "Unclear",
+    "variants": ["மாடர்ன்", "அழகான", "புதிய"],
+    "question": "நீங்கள் விரும்பும் வடிவமைப்புக்கு 2-3 மாதிரி இணையதளங்களைப் பகிர முடியுமா?"
+  },
+  {
+    "word": "எளிமையான",
+    "language": "ta",
+    "label": "Unclear",
+    "variants": ["சிம்பிள்", "சாதாரண", "நல்லா"],
+    "question": "எளிமையான வடிவமைப்பு என்பதற்கு எந்தப் பக்கங்களும் வசதிகளும் தேவை என்பதைக் குறிப்பிட முடியுமா?"
+  },
+  {
+    "word": "சீக்கிரம்",
+    "language": "ta",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["வேகமாக", "அவசரம்", "உடனே", "விரைவில்"],
+    "question": "இணையதளத்தை வெளியிட வேண்டிய சரியான தேதி என்ன?"
+  },
+  {
+    "word": "அடுத்த வாரம்",
+    "language": "ta",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["அடுத்த மாதம்", "இந்த வாரம்", "நாளை", "தீபாவளிக்கு முன்", "பொங்கலுக்கு முன்"],
+    "question": "சரியான காலண்டர் தேதியைத் தெரிவிக்க முடியுமா?"
+  },
+  {
+    "word": "முகப்பு பக்கம்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "pages",
+    "variants": ["முகப்பு", "தொடர்பு பக்கம்", "பக்கங்கள்", "பக்கம்"]
+  },
+  {
+    "word": "மொபைலில்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": ["போனில்", "மொபைல்", "படிவம்", "வாட்ஸ்அப்"]
+  },
+  {
+    "word": "ரூபாய்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "currency",
+    "variants": ["₹", "ரூ"]
+  },
+  {
+    "word": "முன்பணம்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "payment_trigger",
+    "variants": ["பாதி பணம்", "அட்வான்ஸ்", "இப்போது பாதி"]
+  },
+  {
+    "word": "திருத்தங்கள்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "revisions",
+    "variants": ["மாற்றங்கள்"]
+  },
+  {
+    "word": "ஹோஸ்டிங்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "hosting",
+    "variants": ["சர்வர்"]
+  },
+  {
+    "word": "டொமைன்",
+    "language": "ta",
+    "label": "Confirmed",
+    "slot": "domain",
+    "variants": ["டொமைன் பெயர்"]
+  },
+  {
+    "word": "வேண்டும்",
+    "language": "ta",
+    "label": "Confirmed",
+    "variants": ["வேணும்", "தேவை", "வேண்டாம்", "வேணாம்"]
+  }
+]

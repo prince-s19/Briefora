@@ -1,0 +1,81 @@
+[
+  {
+    "word": "venum",
+    "language": "tanglish",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": ["venam", "vaynum", "venuma", "vena", "thevai", "pannanum", "pannunga", "pannalam"]
+  },
+  {
+    "word": "moderna",
+    "language": "tanglish",
+    "label": "Unclear",
+    "variants": ["modern-a", "simple-a", "simplea", "nalla", "supera", "super-a", "azhaga"],
+    "question": "Ungalukku pidicha 2-3 reference websites share panna mudiyuma?"
+  },
+  {
+    "word": "seekiram",
+    "language": "tanglish",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["seekram", "sikiram", "udane", "vegama", "fast-a"],
+    "question": "Launch panna vendiya exact calendar date enna?"
+  },
+  {
+    "word": "adutha varam",
+    "language": "tanglish",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": [
+      "adutha vaaram",
+      "next varam",
+      "adutha masam",
+      "indha varam",
+      "naalaiku",
+      "deepavaliku munadi",
+      "pongaluku munadi"
+    ],
+    "question": "Exact calendar date enna nu solla mudiyuma?"
+  },
+  {
+    "word": "konjam",
+    "language": "tanglish",
+    "label": "Unclear",
+    "variants": ["romba", "sumar", "edho", "etc"],
+    "question": "Exact requirement enna nu clear-a solla mudiyuma?"
+  },
+  {
+    "word": "pakkam",
+    "language": "tanglish",
+    "label": "Confirmed",
+    "slot": "pages",
+    "variants": ["pakkangal", "home pakkam", "contact pakkam"]
+  },
+  {
+    "word": "phonela",
+    "language": "tanglish",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": ["phone-la", "mobilela", "mobile-la"]
+  },
+  {
+    "word": "paathi ippo",
+    "language": "tanglish",
+    "label": "Confirmed",
+    "slot": "payment_trigger",
+    "variants": ["paathi", "pathi", "munpanam", "paathi advance"]
+  },
+  {
+    "word": "rooba",
+    "language": "tanglish",
+    "label": "Confirmed",
+    "slot": "currency",
+    "variants": ["roobai", "rubai"]
+  },
+  {
+    "word": "illa",
+    "language": "tanglish",
+    "label": "Confirmed",
+    "variants": ["illai", "ille", "vendam", "venda", "podhum", "podum"]
+  }
+]

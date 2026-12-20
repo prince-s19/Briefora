@@ -1,0 +1,84 @@
+[
+  {
+    "word": "chahiye",
+    "language": "hinglish",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": ["chaiye", "chahie", "chaahiye", "chahiya", "banwana", "banana", "karwana", "karna"]
+  },
+  {
+    "word": "accha",
+    "language": "hinglish",
+    "label": "Unclear",
+    "variants": [
+      "acha",
+      "achha",
+      "badhiya",
+      "badiya",
+      "mast",
+      "sundar",
+      "sunder",
+      "modern sa",
+      "simple sa"
+    ],
+    "question": "Aapko kis tarah ka look pasand hai—kya 2-3 reference websites share kar sakte hain?"
+  },
+  {
+    "word": "jaldi",
+    "language": "hinglish",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["jldi", "turant", "fatafat", "jaldi se"],
+    "question": "Launch ke liye exact calendar date kya hai?"
+  },
+  {
+    "word": "agle hafte",
+    "language": "hinglish",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": [
+      "agla hafta",
+      "agle mahine",
+      "is hafte",
+      "kal",
+      "parso",
+      "diwali se pehle",
+      "diwali ke pehle"
+    ],
+    "question": "Exact calendar date bata sakte hain?"
+  },
+  {
+    "word": "thoda",
+    "language": "hinglish",
+    "label": "Unclear",
+    "variants": ["kuch", "wagairah", "wagerah", "shayad"],
+    "question": "Exact scope aur items clearly list kar sakte hain?"
+  },
+  {
+    "word": "phone par",
+    "language": "hinglish",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": ["phone pe", "mobile par", "mobile pe"]
+  },
+  {
+    "word": "aadha abhi",
+    "language": "hinglish",
+    "label": "Confirmed",
+    "slot": "payment_trigger",
+    "variants": ["adha abhi", "aadha advance", "shuru mein"]
+  },
+  {
+    "word": "rupaiye",
+    "language": "hinglish",
+    "label": "Confirmed",
+    "slot": "currency",
+    "variants": ["rupaye", "rupya"]
+  },
+  {
+    "word": "nahi",
+    "language": "hinglish",
+    "label": "Confirmed",
+    "variants": ["nahin", "nai", "wala", "wali", "wale", "hamara", "mera", "meri", "ke liye"]
+  }
+]

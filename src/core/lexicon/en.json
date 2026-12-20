@@ -1,0 +1,161 @@
+[
+  {
+    "word": "modern",
+    "language": "en",
+    "label": "Unclear",
+    "variants": ["modern look", "modern design", "modern feel"],
+    "question": "Which websites do you like for the look you want?"
+  },
+  {
+    "word": "simple",
+    "language": "en",
+    "label": "Unclear",
+    "variants": ["simple design", "minimal", "basic", "clean"],
+    "question": "What does 'simple' mean in terms of pages and layout—do you have 2-3 reference links?"
+  },
+  {
+    "word": "quick",
+    "language": "en",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": ["quickly", "fast", "asap", "soon", "urgent", "urgently", "rush"],
+    "question": "What calendar date is the launch target?"
+  },
+  {
+    "word": "nice",
+    "language": "en",
+    "label": "Unclear",
+    "variants": ["good", "great", "attractive", "sleek", "pretty", "cool", "professional"],
+    "question": "Can you share 2-3 reference websites or brand guidelines for the visual style?"
+  },
+  {
+    "word": "next week",
+    "language": "en",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": [
+      "this week",
+      "next month",
+      "this month",
+      "tomorrow",
+      "in a few days",
+      "end of the week",
+      "end of month",
+      "next monday",
+      "next friday"
+    ],
+    "question": "What exact calendar date do you need this?"
+  },
+  {
+    "word": "before Diwali",
+    "language": "en",
+    "label": "Unclear",
+    "slot": "deadline",
+    "variants": [
+      "before pongal",
+      "after pongal",
+      "before eid",
+      "before christmas",
+      "before new year",
+      "around diwali"
+    ],
+    "question": "Festival dates shift every year—what exact calendar date is the launch target?"
+  },
+  {
+    "word": "maybe",
+    "language": "en",
+    "label": "Unclear",
+    "variants": ["perhaps", "probably", "something like", "around", "roughly", "flexible"],
+    "question": "Can you confirm the exact scope or number here?"
+  },
+  {
+    "word": "etc",
+    "language": "en",
+    "label": "Unclear",
+    "variants": ["and all", "and more", "and so on", "similar things"],
+    "question": "Please list every specific item you need instead of 'etc.' so nothing is missed."
+  },
+  {
+    "word": "homepage",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "pages",
+    "variants": [
+      "home page",
+      "landing page",
+      "contact page",
+      "about page",
+      "gallery page",
+      "menu page",
+      "pricing page",
+      "blog page",
+      "checkout page"
+    ]
+  },
+  {
+    "word": "works on phones",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "features",
+    "variants": [
+      "work on phones",
+      "mobile responsive",
+      "mobile friendly",
+      "contact form",
+      "whatsapp button",
+      "booking form",
+      "payment gateway",
+      "admin panel",
+      "login"
+    ]
+  },
+  {
+    "word": "half now",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "payment_trigger",
+    "variants": [
+      "50% advance",
+      "half advance",
+      "50% upfront",
+      "on delivery",
+      "at launch",
+      "milestone"
+    ]
+  },
+  {
+    "word": "INR",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "currency",
+    "variants": ["rupees", "rs", "usd", "dollars", "eur", "euros", "gbp"]
+  },
+  {
+    "word": "revisions",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "revisions",
+    "variants": ["revision rounds", "rounds of changes", "edits included"]
+  },
+  {
+    "word": "sign off",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "sign_off",
+    "variants": ["sign-off", "final approval", "approves"]
+  },
+  {
+    "word": "hosting",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "hosting",
+    "variants": ["vercel", "netlify", "aws", "hostinger", "godaddy", "shared hosting", "server"]
+  },
+  {
+    "word": "domain",
+    "language": "en",
+    "label": "Confirmed",
+    "slot": "domain",
+    "variants": ["domain name", ".com", ".in", ".org"]
+  }
+]
