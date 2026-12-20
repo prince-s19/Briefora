@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { AnalyzeRequestResult } from '@/services/analysis';
 import type { createProject } from '@/services/project';
+import { copyTextToClipboard } from '@/services/runtime';
 import { createClientLink } from '@/services/share';
 import {
   recordDraftEditSignal,
@@ -371,11 +372,7 @@ export function BriefScreen({
       await onCopyText(text);
       return;
     }
-    if (typeof navigator !== 'undefined' && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-    throw new Error('Clipboard is unavailable in this browser context.');
+    await copyTextToClipboard(text);
   }
 
   async function handleCopyBriefAndQuestions(): Promise<void> {

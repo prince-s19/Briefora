@@ -79,6 +79,37 @@ export function formatChangeOrderFormula(
 }
 
 /**
+ * Pure helper: formats a saved change request's formula, preferring the exact stored `Formula:`
+ * line in `cr.order_text` so extra-round fees and historical rates are never omitted.
+ */
+export function formatSavedChangeOrderFormula(
+  cr: Pick<DecryptedChangeRequest, 'hours_est' | 'amount' | 'order_text'>,
+  project: Pick<DecryptedProject, 'hourly_rate' | 'extra_round_fee' | 'currency'>,
+): string {
+  for (const line of cr.order_text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('Formula:')) {
+      const storedFormula = trimmed.slice('Formula:'.length).trim();
+      if (storedFormula.length > 0) {
+        return storedFormula;
+      }
+    }
+  }
+  const baseAmount = computeChangeOrderAmount(cr.hours_est, project.hourly_rate, 0, false);
+  const includesExtraRound =
+    project.extra_round_fee > 0 &&
+    Math.abs(cr.amount - (baseAmount + project.extra_round_fee)) < 1e-6;
+  return formatChangeOrderFormula(
+    cr.hours_est,
+    project.hourly_rate,
+    project.currency,
+    project.extra_round_fee,
+    includesExtraRound,
+    cr.amount,
+  );
+}
+
+/**
  * Pure helper: validates user-entered hours and computes deterministic change order amount + formula.
  * AI never sets any number (BP §13.1, F18).
  */
@@ -713,10 +744,15 @@ export function ChangesScreen({
                   | Verdict: [{getScopeVerdictText(cr.verdict)}]
                 </p>
                 <p>
-                  Quote: {cr.quote ? `"${cr.quote}"` : 'None'} | Estimate: {String(cr.hours_est)}{' '}
-                  hrs × {project.currency} {String(project.hourly_rate)}/hr = {project.currency}{' '}
-                  {String(cr.amount)} | Paid: {cr.paid ? 'Yes' : 'No'}
+                  Quote: {cr.quote ? `"${cr.quote}"` : 'None'} | Estimate:{' '}
+                  {formatSavedChangeOrderFormula(cr, project)} | Paid: {cr.paid ? 'Yes' : 'No'}
                 </p>
+                {cr.order_text.trim().length > 0 ? (
+                  <details>
+                    <summary>Change order details</summary>
+                    <pre>{cr.order_text}</pre>
+                  </details>
+                ) : null}
                 <div>
                   {cr.status === 'draft' ? (
                     <button

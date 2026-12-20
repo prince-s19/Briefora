@@ -26,6 +26,8 @@ import {
   useBrieforaAppState,
 } from '@/ui/state/app-state';
 
+const EMPTY_RESOLVED_CLAIM_IDS: ReadonlySet<string> = new Set();
+
 /**
  * Briefora Root Shell (neutral semantic HTML pending `Q-001` / `docs/ui-brief.md`).
  * Governing spec: BP §8.2, §19, §20.1; Fig 2, Fig 7, Fig 9, Fig 10; AGENTS.md §2.9.
@@ -49,6 +51,9 @@ export function App() {
     typeof window !== 'undefined' ? window.location.hash : '',
   );
   const decidedByRequestRef = useRef<Map<string, Set<string>>>(new Map());
+  const [resolvedClaimsByRequest, setResolvedClaimsByRequest] = useState<
+    Record<string, ReadonlySet<string>>
+  >({});
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -82,6 +87,33 @@ export function App() {
       };
     },
     [],
+  );
+
+  const handleResolveClaim = useCallback(
+    (claimId: string) => {
+      const requestId = state.latestAnalysis?.requestId;
+      if (!requestId) {
+        return;
+      }
+
+      let decidedSet = decidedByRequestRef.current.get(requestId);
+      if (!decidedSet) {
+        decidedSet = new Set<string>();
+        decidedByRequestRef.current.set(requestId, decidedSet);
+      }
+      decidedSet.add(claimId);
+
+      setResolvedClaimsByRequest((prev) => {
+        const existing = prev[requestId];
+        if (existing?.has(claimId)) {
+          return prev;
+        }
+        const next = new Set(existing);
+        next.add(claimId);
+        return { ...prev, [requestId]: next };
+      });
+    },
+    [state.latestAnalysis?.requestId],
   );
 
   const handleOverrideLabel = useCallback(
@@ -189,6 +221,11 @@ export function App() {
   );
 
   const availability = getScreenAvailability(state.screen, state.activeProject);
+  const activeRequestId = state.latestAnalysis?.requestId ?? null;
+  const activeResolvedClaimIds =
+    activeRequestId !== null
+      ? (resolvedClaimsByRequest[activeRequestId] ?? EMPTY_RESOLVED_CLAIM_IDS)
+      : EMPTY_RESOLVED_CLAIM_IDS;
 
   return (
     <div>
@@ -290,6 +327,8 @@ export function App() {
           <ReviewScreen
             project={state.activeProject}
             analysis={state.latestAnalysis}
+            resolvedClaimIds={activeResolvedClaimIds}
+            onResolveClaim={handleResolveClaim}
             onOverrideLabel={handleOverrideLabel}
             onProceedToBrief={() => {
               setScreen('brief');

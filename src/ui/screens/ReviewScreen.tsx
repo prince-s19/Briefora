@@ -34,6 +34,8 @@ export type ConfidenceBucketGroups<T> = Record<ConfidenceGateDecision, T[]>;
 export interface ReviewScreenProps {
   project: DecryptedProject;
   analysis: AnalyzeRequestResult | null;
+  resolvedClaimIds?: ReadonlySet<string>;
+  onResolveClaim?: (claimId: string) => void;
   onOverrideLabel?: (claimId: string, label: ClaimLabel) => void;
   onProceedToBrief: () => void;
 }
@@ -234,6 +236,8 @@ function hasVerifiedQuote(
 export function ReviewScreen({
   project,
   analysis,
+  resolvedClaimIds,
+  onResolveClaim,
   onOverrideLabel,
   onProceedToBrief,
 }: ReviewScreenProps) {
@@ -242,14 +246,16 @@ export function ReviewScreen({
 
   const [labelFilter, setLabelFilter] = useState<LabelFilter>('all');
   const [activeSpan, setActiveSpan] = useState<{ start: number; end: number } | null>(null);
-  const [resolvedClaimIds, setResolvedClaimIds] = useState<Set<string>>(() => new Set());
+  const [localResolvedClaimIds, setLocalResolvedClaimIds] = useState<Set<string>>(() => new Set());
   const [localLabelOverrides, setLocalLabelOverrides] = useState<Record<string, ClaimLabel>>({});
   const [jumpAnnouncement, setJumpAnnouncement] = useState<string | null>(null);
+
+  const effectiveResolvedClaimIds = resolvedClaimIds ?? localResolvedClaimIds;
 
   useEffect(() => {
     setLabelFilter('all');
     setActiveSpan(null);
-    setResolvedClaimIds(new Set());
+    setLocalResolvedClaimIds(new Set());
     setLocalLabelOverrides({});
     setJumpAnnouncement(null);
   }, [analysis?.requestId]);
@@ -284,7 +290,10 @@ export function ReviewScreen({
   const labelCounts = countClaimLabels(effectiveClaims);
   const filteredClaims = filterClaimsByLabel(effectiveClaims, labelFilter);
   const bucketGroups = groupClaimsByConfidenceGate(effectiveClaims);
-  const unresolvedManualCount = countUnresolvedManualDecisions(effectiveClaims, resolvedClaimIds);
+  const unresolvedManualCount = countUnresolvedManualDecisions(
+    effectiveClaims,
+    effectiveResolvedClaimIds,
+  );
   const canProceed = unresolvedManualCount === 0;
 
   const highlightSegments = buildHighlightSegments(
@@ -309,11 +318,14 @@ export function ReviewScreen({
       return;
     }
     setLocalLabelOverrides((prev) => ({ ...prev, [claim.id]: nextLabel }));
-    setResolvedClaimIds((prev) => {
-      const next = new Set(prev);
-      next.add(claim.id);
-      return next;
-    });
+    if (resolvedClaimIds === undefined) {
+      setLocalResolvedClaimIds((prev) => {
+        const next = new Set(prev);
+        next.add(claim.id);
+        return next;
+      });
+    }
+    onResolveClaim?.(claim.id);
     onOverrideLabel?.(claim.id, nextLabel);
   }
 
@@ -398,7 +410,7 @@ export function ReviewScreen({
             <ul>
               {filteredClaims.map((claim) => {
                 const bucket = getConfidenceBucket(claim);
-                const isResolved = resolvedClaimIds.has(claim.id);
+                const isResolved = effectiveResolvedClaimIds.has(claim.id);
                 const vagueFlags = extractVagueTermFlags(claim, analysis.dropLog);
                 const quoteVerified = hasVerifiedQuote(claim);
                 const isActive =

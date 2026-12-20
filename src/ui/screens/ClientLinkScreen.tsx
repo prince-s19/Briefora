@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
 import { createTranslator } from '@/i18n';
+import { copyTextToClipboard } from '@/services/runtime';
 import {
   applyClientReply,
   buildClientReplyCode,
@@ -153,12 +154,8 @@ export function ClientLinkScreen({
   };
 
   const handleCopyText = async (text: string) => {
-    if (typeof navigator === 'undefined' || typeof navigator.clipboard.writeText !== 'function') {
-      setCopyStatus(tr('common.copyUnavailable'));
-      return;
-    }
     try {
-      await navigator.clipboard.writeText(text);
+      await copyTextToClipboard(text);
       setCopyStatus(tr('common.copied'));
     } catch {
       setCopyStatus(tr('common.copyUnavailable'));
