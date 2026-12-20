@@ -49,7 +49,19 @@ Per `AGENTS.md` §2.8 (SP), every dependency is reviewed for licence, maintenanc
 | `prettier`                                                                                              | Formatting                                               | MIT        | Enforces consistent formatting in CI                                  |
 | `@playwright/test`                                                                                      | End-to-end testing                                       | Apache-2.0 | Configured for desktop & mobile flows (BP §24)                        |
 
-Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf-lib`, `@tiptap/react`, `dexie`, `lz-string`, `i18next`, `react-router`, `zustand`) will be added and reviewed here as their respective phases (P1–P12) begin, and file parsers/exporters will be lazy-loaded per BP §19.
+Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf-lib`, `@tiptap/react`, `i18next`, `react-router`, `zustand`) will be added and reviewed here as their respective phases (P1–P12) begin, and file parsers/exporters will be lazy-loaded per BP §19.
+
+### Runtime & Test Dependencies Added (P4 / P7 / P9)
+
+| Package                  | Version  | Purpose                                                                                         | Licence    | Security / Privacy / Size Review                                                                                                           |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dexie`                  | `^4.4.7` | IndexedDB wrapper for per-project encrypted tables & separate `keyring` store (BP §15.1, Fig 8) | Apache-2.0 | Actively maintained; zero network telemetry; stores Web Crypto `CryptoKey` objects and `{ iv, ciphertext }` rows locally (~25 KB gzipped). |
+| `lz-string`              | `^1.5.0` | Client answer link `#` fragment & WhatsApp-safe reply code compression (BP §13.2, Fig 7)        | MIT        | Zero dependencies, zero network calls, pure string compression (~1.5 KB gzipped).                                                          |
+| `fake-indexeddb` _(dev)_ | `^6.2.9` | Pure JS in-memory IndexedDB shim for Vitest unit & property tests                               | Apache-2.0 | Dev-only test dependency; never bundled in `dist/`.                                                                                        |
+
+### Core-to-Services Integration Contract (P4 / P7)
+
+- To keep parallel workstreams decoupled during Round 2 build, `src/services/analysis.ts` (`AnalysisCorePort`) and `src/services/change.ts` (`ScopeCorePort`) accept typed core engine ports (with safe deterministic Quote-or-Drop defaults) so `src/core/` exports can be wired directly once `core-engine` merges.
 
 ---
 
