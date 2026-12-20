@@ -1,0 +1,84 @@
+{
+  "app": {
+    "name": "TODO(i18n): Briefora",
+    "offlineNotice": "TODO(i18n): Offline mode: local projects, rule analysis, and briefs continue to work without AI.",
+    "onlineNotice": "TODO(i18n): Online"
+  },
+  "nav": {
+    "projects": "TODO(i18n): Projects",
+    "request": "TODO(i18n): Request",
+    "review": "TODO(i18n): Review",
+    "brief": "TODO(i18n): Brief",
+    "changes": "TODO(i18n): Changes",
+    "clientLink": "TODO(i18n): Client link",
+    "share": "TODO(i18n): Share export",
+    "settings": "TODO(i18n): Settings"
+  },
+  "labels": {
+    "Confirmed": "TODO(i18n): Confirmed",
+    "Unclear": "TODO(i18n): Unclear",
+    "Missing": "TODO(i18n): Missing",
+    "toBeConfirmed": "TODO(i18n): To be confirmed"
+  },
+  "languages": {
+    "en": "TODO(i18n): English",
+    "ta": "TODO(i18n): Tamil",
+    "hi": "TODO(i18n): Hindi"
+  },
+  "common": {
+    "copy": "TODO(i18n): Copy",
+    "copied": "TODO(i18n): Copied to clipboard.",
+    "copyUnavailable": "TODO(i18n): Clipboard access is unavailable. Copy the text manually from the field below."
+  },
+  "clientLink": {
+    "title": "TODO(i18n): Client Answer Link",
+    "subtitle": "TODO(i18n): Static client questionnaire and reply code flow. No login and no server storage.",
+    "privacyHeading": "TODO(i18n): Privacy notice",
+    "privacyBody": "TODO(i18n): Questions and answers live inside the URL after #. A browser does not send that part to the server. Anyone with the link can read it, and the link cannot expire on its own without a server. Do not place phone numbers or account numbers in the questions or answers.",
+    "loadSectionTitle": "TODO(i18n): Open client questions",
+    "hashInputLabel": "TODO(i18n): Client link URL or #q= fragment",
+    "loadButton": "TODO(i18n): Load questions",
+    "emptyLinkInfo": "TODO(i18n): Paste a #q=... client link above or open this page with #q=... in the URL.",
+    "projectTitleLabel": "TODO(i18n): Project",
+    "questionCountLabel": "TODO(i18n): Questions ({{count}} of max {{max}})",
+    "slotLabel": "TODO(i18n): Topic: {{slot}}",
+    "answerPlaceholder": "TODO(i18n): Type your answer",
+    "buildReplyButton": "TODO(i18n): Build reply code",
+    "noAnswersError": "TODO(i18n): Please answer at least one question before building a reply code.",
+    "replyResultHeading": "TODO(i18n): Reply code for the freelancer",
+    "singlePartNote": "TODO(i18n): Copy this reply code and send it back to the freelancer.",
+    "multiPartNote": "TODO(i18n): Split into {{total}} numbered parts so WhatsApp does not cut the code. Send each part in order.",
+    "copyFullCode": "TODO(i18n): Copy reply code",
+    "copyAllParts": "TODO(i18n): Copy all parts",
+    "copyPart": "TODO(i18n): Copy part {{index}}/{{total}}",
+    "partLabel": "TODO(i18n): Part {{index}} of {{total}}",
+    "freelancerSectionTitle": "TODO(i18n): Freelancer: Paste client reply code",
+    "freelancerNoProject": "TODO(i18n): Select or create a project first to apply a client reply code.",
+    "replyCodeInputLabel": "TODO(i18n): Client reply code (BR1:... or numbered [1/N]BR1P:... parts)",
+    "applyReplyButton": "TODO(i18n): Apply reply code to project",
+    "applyReplySuccess": "TODO(i18n): Applied {{count}} answer(s). Saved Scope Snapshot v{{version}}."
+  },
+  "shareImport": {
+    "title": "TODO(i18n): Encrypted Share Export and Import",
+    "warningHeading": "TODO(i18n): Security warning",
+    "exportSectionTitle": "TODO(i18n): Export active project",
+    "exportNoProject": "TODO(i18n): Select a project first to export an encrypted share bundle.",
+    "exportingProject": "TODO(i18n): Active project: {{name}}",
+    "exportButton": "TODO(i18n): Export encrypted share bundle",
+    "exportBundleLabel": "TODO(i18n): Encrypted bundle (JSON)",
+    "exportLinkLabel": "TODO(i18n): Share link (key K after #)",
+    "copyShareLink": "TODO(i18n): Copy share link",
+    "copyBundleJson": "TODO(i18n): Copy bundle JSON",
+    "downloadBundle": "TODO(i18n): Download bundle (.json)",
+    "exportReady": "TODO(i18n): Encrypted share bundle created. Send both the bundle and the share link to the other device.",
+    "importSectionTitle": "TODO(i18n): Import project on this device",
+    "importHashLabel": "TODO(i18n): Share link or #share= key",
+    "importBundleFileLabel": "TODO(i18n): Load encrypted bundle (.json file)",
+    "importBundleTextLabel": "TODO(i18n): Or paste encrypted bundle JSON",
+    "importButton": "TODO(i18n): Import project",
+    "importMissingKeyError": "TODO(i18n): Enter the share link or #share= key.",
+    "importMissingBundleError": "TODO(i18n): Paste or upload the encrypted bundle JSON.",
+    "importInvalidBundleError": "TODO(i18n): Encrypted bundle JSON must contain iv and ciphertext strings.",
+    "importSuccess": "TODO(i18n): Imported \"{{name}}\" ({{requests}} request(s), {{claims}} claim(s), {{snapshots}} snapshot(s), {{changes}} change request(s), {{events}} audit event(s))."
+  }
+}

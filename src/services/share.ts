@@ -7,10 +7,15 @@ import {
   TemplateSlotSchema,
 } from '@/shared/schemas';
 import {
+  CLIENT_LINK_PRIVACY_WARNING,
+  decodeClientLink,
   decodeReplyCode,
   encodeClientLink,
   encodeReplyCode,
+  MAX_CLIENT_QUESTIONS,
+  type ClientLinkPayload,
   type ClientReplyPayload,
+  type DecodeResult,
 } from '@/infra/client-link';
 import { exportWithShareKey, importWithShareKey, type EncryptedPayload } from '@/infra/crypto';
 import type {
@@ -29,6 +34,11 @@ import { logAuditEvent } from './change';
  * Client answer link, reply code application, and encrypted share bundle export/import.
  * Governing spec: BP §7 (F19, F20, F26), §13.2, §13.3, §15.3; Fig 7, Fig 9, Fig 10.
  */
+
+export { CLIENT_LINK_PRIVACY_WARNING, MAX_CLIENT_QUESTIONS };
+export type { ClientLinkPayload, ClientReplyPayload, DecodeResult };
+export type { EncryptedPayload };
+export type { BrieforaStore, DecryptedProject };
 
 export const SHARE_EXPORT_WARNING =
   'Anyone with the share bundle and link (containing the decryption key after #) can read this project.';
@@ -170,6 +180,14 @@ export async function createClientLink(
     ...encoded,
     questionCount: params.questions.length,
   };
+}
+
+/**
+ * Helper for the static Client Link screen (no login, zero network calls) to decode `#q=...`
+ * questions from the URL hash or pasted link (BP §13.2, Fig 7, Fig 10).
+ */
+export function decodeClientLinkFromHash(urlOrHash: string): DecodeResult<ClientLinkPayload> {
+  return decodeClientLink(urlOrHash);
 }
 
 /**

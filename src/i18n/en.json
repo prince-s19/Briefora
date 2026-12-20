@@ -1,0 +1,84 @@
+{
+  "app": {
+    "name": "Briefora",
+    "offlineNotice": "Offline mode: local projects, rule analysis, and briefs continue to work without AI.",
+    "onlineNotice": "Online"
+  },
+  "nav": {
+    "projects": "Projects",
+    "request": "Request",
+    "review": "Review",
+    "brief": "Brief",
+    "changes": "Changes",
+    "clientLink": "Client link",
+    "share": "Share export",
+    "settings": "Settings"
+  },
+  "labels": {
+    "Confirmed": "Confirmed",
+    "Unclear": "Unclear",
+    "Missing": "Missing",
+    "toBeConfirmed": "To be confirmed"
+  },
+  "languages": {
+    "en": "English",
+    "ta": "Tamil",
+    "hi": "Hindi"
+  },
+  "common": {
+    "copy": "Copy",
+    "copied": "Copied to clipboard.",
+    "copyUnavailable": "Clipboard access is unavailable. Copy the text manually from the field below."
+  },
+  "clientLink": {
+    "title": "Client Answer Link",
+    "subtitle": "Static client questionnaire and reply code flow. No login and no server storage.",
+    "privacyHeading": "Privacy notice",
+    "privacyBody": "Questions and answers live inside the URL after #. A browser does not send that part to the server. Anyone with the link can read it, and the link cannot expire on its own without a server. Do not place phone numbers or account numbers in the questions or answers.",
+    "loadSectionTitle": "Open client questions",
+    "hashInputLabel": "Client link URL or #q= fragment",
+    "loadButton": "Load questions",
+    "emptyLinkInfo": "Paste a #q=... client link above or open this page with #q=... in the URL.",
+    "projectTitleLabel": "Project",
+    "questionCountLabel": "Questions ({{count}} of max {{max}})",
+    "slotLabel": "Topic: {{slot}}",
+    "answerPlaceholder": "Type your answer",
+    "buildReplyButton": "Build reply code",
+    "noAnswersError": "Please answer at least one question before building a reply code.",
+    "replyResultHeading": "Reply code for the freelancer",
+    "singlePartNote": "Copy this reply code and send it back to the freelancer.",
+    "multiPartNote": "Split into {{total}} numbered parts so WhatsApp does not cut the code. Send each part in order.",
+    "copyFullCode": "Copy reply code",
+    "copyAllParts": "Copy all parts",
+    "copyPart": "Copy part {{index}}/{{total}}",
+    "partLabel": "Part {{index}} of {{total}}",
+    "freelancerSectionTitle": "Freelancer: Paste client reply code",
+    "freelancerNoProject": "Select or create a project first to apply a client reply code.",
+    "replyCodeInputLabel": "Client reply code (BR1:... or numbered [1/N]BR1P:... parts)",
+    "applyReplyButton": "Apply reply code to project",
+    "applyReplySuccess": "Applied {{count}} answer(s). Saved Scope Snapshot v{{version}}."
+  },
+  "shareImport": {
+    "title": "Encrypted Share Export and Import",
+    "warningHeading": "Security warning",
+    "exportSectionTitle": "Export active project",
+    "exportNoProject": "Select a project first to export an encrypted share bundle.",
+    "exportingProject": "Active project: {{name}}",
+    "exportButton": "Export encrypted share bundle",
+    "exportBundleLabel": "Encrypted bundle (JSON)",
+    "exportLinkLabel": "Share link (key K after #)",
+    "copyShareLink": "Copy share link",
+    "copyBundleJson": "Copy bundle JSON",
+    "downloadBundle": "Download bundle (.json)",
+    "exportReady": "Encrypted share bundle created. Send both the bundle and the share link to the other device.",
+    "importSectionTitle": "Import project on this device",
+    "importHashLabel": "Share link or #share= key",
+    "importBundleFileLabel": "Load encrypted bundle (.json file)",
+    "importBundleTextLabel": "Or paste encrypted bundle JSON",
+    "importButton": "Import project",
+    "importMissingKeyError": "Enter the share link or #share= key.",
+    "importMissingBundleError": "Paste or upload the encrypted bundle JSON.",
+    "importInvalidBundleError": "Encrypted bundle JSON must contain iv and ciphertext strings.",
+    "importSuccess": "Imported \"{{name}}\" ({{requests}} request(s), {{claims}} claim(s), {{snapshots}} snapshot(s), {{changes}} change request(s), {{events}} audit event(s))."
+  }
+}
