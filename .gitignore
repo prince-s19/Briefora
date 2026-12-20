@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+.vercel/
+.wrangler/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Test & coverage outputs
+coverage/
+playwright-report/
+test-results/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

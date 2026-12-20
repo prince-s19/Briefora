@@ -1,0 +1,60 @@
+# Architecture & Dependency Decisions (`docs/decisions.md`)
+
+Maintained by Product Lead (PL) and Security & Privacy Engineer (SP) per `AGENTS.md` §2.1, §2.8, §4.2.
+
+---
+
+## 1. Blueprint & Figures Path Mapping (P0)
+
+- `AGENTS.md` §0 and BP §22 reference `docs/blueprint.pdf` and `docs/figures/`.
+- In this repository, the authoritative files are located at:
+  - `Docs-references/Briefora_Project_Blueprint.pdf`
+  - `Docs-references/blueprint-figures/fig1_architecture.png` … `fig10_module_map.png`
+- Decision: Keep `Docs-references/` untouched. Raised `Q-008` in `ASK_USER.md` to confirm whether to mirror into `docs/`.
+
+---
+
+## 2. Hosting & Edge Proxy Baseline (P0)
+
+- BP §21 and §25.2 allow Vercel (Edge/Serverless Functions) or Cloudflare Pages/Workers.
+- Initial P0 configuration includes `vercel.json` with BP §18.1 Content Security Policy headers and `api/` structure matching BP §22. Raised `Q-007` in `ASK_USER.md` to confirm Vercel vs Cloudflare.
+
+---
+
+## 3. Dependency Review (P0 Setup)
+
+Per `AGENTS.md` §2.8 (SP), every dependency is reviewed for licence, maintenance status, privacy (no telemetry/third-party data exfiltration), and bundle size impact (BP §19 budget: <250 KB gzipped initial bundle).
+
+### Runtime Dependencies (P0)
+
+| Package           | Purpose                                 | Licence | Notes / Size                                                      |
+| ----------------- | --------------------------------------- | ------- | ----------------------------------------------------------------- |
+| `react` (v19)     | UI rendering                            | MIT     | Standard React 19 runtime per BP §21                              |
+| `react-dom` (v19) | Browser DOM renderer                    | MIT     | Standard React 19 DOM renderer per BP §21                         |
+| `zod`             | Schema validation (client & edge proxy) | MIT     | Single source of truth in `src/shared/schemas.ts`; tree-shakeable |
+
+### Build & Quality DevDependencies (P0)
+
+| Package                                                                                                 | Purpose                                                  | Licence    | Notes                                                                 |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------- | --------------------------------------------------------------------- |
+| `typescript`                                                                                            | Strict type checking                                     | Apache-2.0 | `strict: true` per BP §21, AGENTS.md §4.3                             |
+| `@types/node`                                                                                           | Node types for Vite/Vitest/Playwright configs and `api/` | MIT        | Dev-only; isolated via `tsconfig.node.json`                           |
+| `vite`                                                                                                  | Bundler & dev server                                     | MIT        | Fast static PWA build per BP §21                                      |
+| `@vitejs/plugin-react`                                                                                  | React Fast Refresh & JSX transform                       | MIT        | Official Vite plugin                                                  |
+| `vite-plugin-pwa`                                                                                       | Service worker & PWA manifest generation                 | MIT        | Offline support per BP §19, §21                                       |
+| `tailwindcss` (v4) & `@tailwindcss/vite`                                                                | CSS utility framework                                    | MIT        | Zero unapproved visual tokens added before `docs/ui-brief.md`         |
+| `vitest` & `@vitest/coverage-v8`                                                                        | Unit & property test runner                              | MIT        | BP §21, §24                                                           |
+| `fast-check`                                                                                            | Property-based testing                                   | MIT        | Enforces Quote-or-Drop, project isolation, no-body-logging invariants |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh` | Linting                                                  | MIT / BSD  | Enforces code quality & hook rules in CI                              |
+| `prettier`                                                                                              | Formatting                                               | MIT        | Enforces consistent formatting in CI                                  |
+| `@playwright/test`                                                                                      | End-to-end testing                                       | Apache-2.0 | Configured for desktop & mobile flows (BP §24)                        |
+
+Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf-lib`, `@tiptap/react`, `dexie`, `lz-string`, `i18next`, `react-router`, `zustand`) will be added and reviewed here as their respective phases (P1–P12) begin, and file parsers/exporters will be lazy-loaded per BP §19.
+
+---
+
+## 4. Feature Implementation Status (BP §7)
+
+| ID      | Function              | Status    | Notes                                                       |
+| ------- | --------------------- | --------- | ----------------------------------------------------------- |
+| F01–F27 | All Round 2 functions | Not built | P0 Setup instantiated; P1 Core is next after P0 acceptance. |
