@@ -1,0 +1,189 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createConfidenceHandler, type JevTransport } from '../../api/confidence';
+import { type ProxyEnv, type ProxyLogEntry } from '../../api/ai';
+import { ApiErrorSchema, ConfidenceResponseSchema } from '@/shared/schemas';
+
+function makeConfidenceRequest(body: unknown, headers: Record<string, string> = {}): Request {
+  const raw = typeof body === 'string' ? body : JSON.stringify(body);
+  return new Request('https://briefora.test/api/confidence', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-forwarded-for': '203.0.113.20',
+      ...headers,
+    },
+    body: raw,
+  });
+}
+
+const validPayload = {
+  point: 'Website for a bakery',
+  label: 'Confirmed' as const,
+  quote: 'Need a modern website quickly for my bakery.',
+  text: 'Need a modern website quickly for my bakery. Homepage and contact page at least.',
+};
+
+describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
+  const baseEnv: ProxyEnv = {
+    JEV_API_URL: 'https://api.typesafe.ai/v1/confidence',
+    JEV_API_KEY: 'test-jev-key',
+  };
+
+  it('returns 503 not_configured when JEV_API_URL or JEV_API_KEY are unset', async () => {
+    const scoreMock = vi.fn<JevTransport['score']>();
+    const transport: JevTransport = { score: scoreMock };
+
+    for (const env of [{}, { JEV_API_URL: 'https://api.typesafe.ai' }, { JEV_API_KEY: 'k' }]) {
+      const handler = createConfidenceHandler({
+        env,
+        transport,
+        logger: () => undefined,
+      });
+
+      const res = await handler(makeConfidenceRequest(validPayload));
+      expect(res.status).toBe(503);
+      expect(ApiErrorSchema.parse(await res.json()).code).toBe('not_configured');
+    }
+
+    expect(scoreMock).not.toHaveBeenCalled();
+  });
+
+  it('returns 200 with validated score when Jev transport succeeds', async () => {
+    const logs: ProxyLogEntry[] = [];
+    const scoreMock = vi.fn<JevTransport['score']>().mockResolvedValueOnce({ score: 0.87 });
+
+    let tick = 500;
+    const handler = createConfidenceHandler({
+      env: baseEnv,
+      transport: { score: scoreMock },
+      logger: (entry) => logs.push(entry),
+      now: () => (tick += 12),
+    });
+
+    const res = await handler(makeConfidenceRequest(validPayload));
+    expect(res.status).toBe(200);
+    const parsed = ConfidenceResponseSchema.parse(await res.json());
+    expect(parsed.score).toBe(0.87);
+
+    expect(scoreMock).toHaveBeenCalledTimes(1);
+    expect(scoreMock).toHaveBeenCalledWith(validPayload, {
+      url: baseEnv.JEV_API_URL,
+      apiKey: baseEnv.JEV_API_KEY,
+      timeoutMs: 20_000,
+    });
+
+    expect(logs).toEqual([
+      {
+        endpoint: '/api/confidence',
+        method: 'POST',
+        status: 200,
+        duration_ms: 12,
+      },
+    ]);
+  });
+
+  it('works with default HTTP transport and sends Bearer key', async () => {
+    const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
+      new Response(JSON.stringify({ score: 0.64 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const handler = createConfidenceHandler({
+      env: baseEnv,
+      fetch: fetchMock,
+      logger: () => undefined,
+    });
+
+    const res = await handler(makeConfidenceRequest(validPayload));
+    expect(res.status).toBe(200);
+    expect(ConfidenceResponseSchema.parse(await res.json())).toEqual({ score: 0.64 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(baseEnv.JEV_API_URL);
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer test-jev-key');
+  });
+
+  it('returns 502 upstream_failed on invalid Jev output schema or transport error', async () => {
+    const transport: JevTransport = {
+      score: vi
+        .fn<JevTransport['score']>()
+        .mockResolvedValueOnce({ score: 1.4 })
+        .mockResolvedValueOnce({ score: -0.2 })
+        .mockRejectedValueOnce(new Error('network error')),
+    };
+
+    const handler = createConfidenceHandler({
+      env: baseEnv,
+      transport,
+      logger: () => undefined,
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const res = await handler(makeConfidenceRequest(validPayload));
+      expect(res.status).toBe(502);
+      expect(ApiErrorSchema.parse(await res.json()).code).toBe('upstream_failed');
+    }
+  });
+
+  it('enforces 40,000-byte body limit and schema checks', async () => {
+    const transport: JevTransport = {
+      score: vi.fn<JevTransport['score']>().mockResolvedValue({ score: 0.9 }),
+    };
+
+    const handler = createConfidenceHandler({
+      env: baseEnv,
+      transport,
+      now: () => 20_000,
+      logger: () => undefined,
+    });
+
+    const getRes = await handler(
+      new Request('https://briefora.test/api/confidence', { method: 'GET' }),
+    );
+    expect(getRes.status).toBe(405);
+
+    const badJsonRes = await handler(makeConfidenceRequest('{bad-json'));
+    expect(badJsonRes.status).toBe(400);
+
+    const badSchemaRes = await handler(makeConfidenceRequest({ point: '', label: 'Confirmed' }));
+    expect(badSchemaRes.status).toBe(400);
+
+    const oversizedRes = await handler(
+      makeConfidenceRequest({
+        ...validPayload,
+        text: 'a'.repeat(40_100),
+      }),
+    );
+    expect(oversizedRes.status).toBe(413);
+    expect(ApiErrorSchema.parse(await oversizedRes.json()).code).toBe('bad_request');
+  });
+
+  it('enforces configurable per-IP rate limiting', async () => {
+    const transport: JevTransport = {
+      score: vi.fn<JevTransport['score']>().mockResolvedValue({ score: 0.9 }),
+    };
+
+    const handler = createConfidenceHandler({
+      env: { ...baseEnv, RATE_LIMIT_PER_MINUTE: '3' },
+      transport,
+      now: () => 20_000,
+      logger: () => undefined,
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const okRes = await handler(
+        makeConfidenceRequest(validPayload, { 'x-forwarded-for': '198.51.100.99' }),
+      );
+      expect(okRes.status).toBe(200);
+    }
+
+    const limitedRes = await handler(
+      makeConfidenceRequest(validPayload, { 'x-forwarded-for': '198.51.100.99' }),
+    );
+    expect(limitedRes.status).toBe(429);
+    expect(ApiErrorSchema.parse(await limitedRes.json()).code).toBe('rate_limited');
+  });
+});
