@@ -277,15 +277,6 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
   activeProjectRef.current = state.activeProject;
 
   useEffect(() => {
-    return () => {
-      if (!storeOverride && ownedStoreRef.current) {
-        ownedStoreRef.current.close();
-        ownedStoreRef.current = null;
-      }
-    };
-  }, [storeOverride]);
-
-  useEffect(() => {
     if (typeof window === 'undefined') {
       return;
     }

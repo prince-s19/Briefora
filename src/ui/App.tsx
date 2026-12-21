@@ -664,6 +664,11 @@ export function App() {
             height="auto"
             content={
               <LayoutContent isScrollable={false} padding={0}>
+                {state.error !== null ? (
+                  <VStack paddingInline={4} paddingBlockStart={4} maxWidth={960} className="mx-auto">
+                    <Banner status="error" role="alert" title={state.error} />
+                  </VStack>
+                ) : null}
                 <LandingScreen onGetStarted={handleGetStarted} isStarting={isStartingWorkspace} />
               </LayoutContent>
             }
