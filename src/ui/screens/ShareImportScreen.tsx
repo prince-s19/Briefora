@@ -1,4 +1,15 @@
-import { useEffect, useId, useState, type ChangeEvent, type SyntheticEvent } from 'react';
+import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import { createTranslator } from '@/i18n';
 import { copyTextToClipboard } from '@/services/runtime';
 import {
@@ -11,8 +22,6 @@ import {
   type ExportShareBundleResult,
 } from '@/services/share';
 import type { UiLanguage } from '@/shared/schemas';
-
-/* TODO(ui-brief): awaiting user instructions (AGENTS.md §2.9) */
 
 export interface ShareImportScreenProps {
   store: BrieforaStore;
@@ -80,6 +89,7 @@ export function ShareImportScreen({
   const [shareHashInput, setShareHashInput] = useState<string>(() =>
     extractShareHashInput(initialHash),
   );
+  const [bundleFile, setBundleFile] = useState<File | null>(null);
   const [bundleJsonInput, setBundleJsonInput] = useState<string>('');
   const [importError, setImportError] = useState<string | null>(null);
   const [importStatus, setImportStatus] = useState<string | null>(null);
@@ -137,18 +147,21 @@ export function ShareImportScreen({
     URL.revokeObjectURL(url);
   };
 
-  const handleBundleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleBundleFileSelect = (files: File | File[] | null) => {
+    const file = Array.isArray(files) ? (files[0] ?? null) : files;
+    setBundleFile(file);
     if (!file) {
       return;
     }
     setImportError(null);
-    try {
-      const text = await file.text();
-      setBundleJsonInput(text);
-    } catch (error) {
-      setImportError(error instanceof Error ? error.message : String(error));
-    }
+    void file
+      .text()
+      .then((text) => {
+        setBundleJsonInput(text);
+      })
+      .catch((error: unknown) => {
+        setImportError(error instanceof Error ? error.message : String(error));
+      });
   };
 
   const handleImport = async (event: SyntheticEvent<HTMLFormElement>) => {
@@ -188,6 +201,7 @@ export function ShareImportScreen({
         }),
       );
       setBundleJsonInput('');
+      setBundleFile(null);
       onProjectImported(imported.project.id);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : String(error));
@@ -201,139 +215,170 @@ export function ShareImportScreen({
     : '';
 
   return (
-    <section aria-labelledby={`${baseId}-title`}>
-      {/* TODO(ui-brief): awaiting user instructions */}
-      <header>
-        <h2 id={`${baseId}-title`}>{tr('shareImport.title')}</h2>
-      </header>
+    <VStack as="section" gap={5} aria-labelledby={`${baseId}-title`}>
+      <VStack as="header" gap={2}>
+        <Heading level={2} id={`${baseId}-title`}>
+          {tr('shareImport.title')}
+        </Heading>
+      </VStack>
 
-      <aside aria-labelledby={`${baseId}-warning-heading`}>
-        <h3 id={`${baseId}-warning-heading`}>{tr('shareImport.warningHeading')}</h3>
-        <p>{SHARE_EXPORT_WARNING}</p>
-      </aside>
+      <VStack as="aside" aria-labelledby={`${baseId}-warning-heading`}>
+        <Banner
+          status="warning"
+          title={tr('shareImport.warningHeading')}
+          description={SHARE_EXPORT_WARNING}
+          collapsible={false}
+        />
+      </VStack>
 
-      <section aria-labelledby={`${baseId}-export-heading`}>
-        <h3 id={`${baseId}-export-heading`}>{tr('shareImport.exportSectionTitle')}</h3>
-        {project ? (
-          <div>
-            <p>{tr('shareImport.exportingProject', { name: project.name })}</p>
-            <button
-              type="button"
-              disabled={isExporting}
-              onClick={() => {
-                void handleExport();
-              }}
-            >
-              {tr('shareImport.exportButton')}
-            </button>
-          </div>
-        ) : (
-          <p>{tr('shareImport.exportNoProject')}</p>
-        )}
+      <Card padding={4} aria-labelledby={`${baseId}-export-heading`}>
+        <VStack gap={3}>
+          <Heading level={3} id={`${baseId}-export-heading`}>
+            {tr('shareImport.exportSectionTitle')}
+          </Heading>
+          {project ? (
+            <VStack gap={3}>
+              <Text>{tr('shareImport.exportingProject', { name: project.name })}</Text>
+              <HStack gap={2}>
+                <Button
+                  variant="primary"
+                  label={tr('shareImport.exportButton')}
+                  isDisabled={isExporting}
+                  isLoading={isExporting}
+                  onClick={() => {
+                    void handleExport();
+                  }}
+                />
+              </HStack>
+            </VStack>
+          ) : (
+            <Banner status="info" title={tr('shareImport.exportNoProject')} collapsible={false} />
+          )}
 
-        {exportError ? <p role="alert">{exportError}</p> : null}
+          {exportError ? (
+            <Banner status="error" role="alert" title={exportError} collapsible={false} />
+          ) : null}
 
-        {exportResult ? (
-          <div>
-            <p role="status">{tr('shareImport.exportReady')}</p>
-            <p>{exportResult.warning}</p>
-            <div>
-              <label htmlFor={`${baseId}-export-link`}>{tr('shareImport.exportLinkLabel')}</label>
-              <input
-                id={`${baseId}-export-link`}
-                type="text"
-                readOnly
-                value={exportResult.shareUrl}
+          {exportResult ? (
+            <Card variant="muted" padding={3}>
+              <VStack gap={3}>
+                <Banner
+                  status="success"
+                  role="status"
+                  title={tr('shareImport.exportReady')}
+                  description={exportResult.warning}
+                  collapsible={false}
+                />
+
+                <VStack gap={2}>
+                  <TextInput
+                    label={tr('shareImport.exportLinkLabel')}
+                    isReadOnly
+                    width="100%"
+                    value={exportResult.shareUrl}
+                  />
+                  <HStack gap={2}>
+                    <Button
+                      variant="secondary"
+                      icon={<Icon icon="copy" size="sm" />}
+                      label={tr('shareImport.copyShareLink')}
+                      onClick={() => {
+                        void handleCopyText(exportResult.shareUrl);
+                      }}
+                    />
+                  </HStack>
+                </VStack>
+
+                <VStack gap={2}>
+                  <TextArea
+                    label={tr('shareImport.exportBundleLabel')}
+                    isReadOnly
+                    rows={5}
+                    width="100%"
+                    value={exportBundleJson}
+                  />
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      variant="secondary"
+                      icon={<Icon icon="copy" size="sm" />}
+                      label={tr('shareImport.copyBundleJson')}
+                      onClick={() => {
+                        void handleCopyText(exportBundleJson);
+                      }}
+                    />
+                    <Button
+                      variant="secondary"
+                      label={tr('shareImport.downloadBundle')}
+                      onClick={handleDownloadBundle}
+                    />
+                  </HStack>
+                </VStack>
+
+                {copyStatus ? (
+                  <Banner status="success" role="status" title={copyStatus} collapsible={false} />
+                ) : null}
+              </VStack>
+            </Card>
+          ) : null}
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-labelledby={`${baseId}-import-heading`}>
+        <VStack gap={3}>
+          <Heading level={3} id={`${baseId}-import-heading`}>
+            {tr('shareImport.importSectionTitle')}
+          </Heading>
+          <form
+            onSubmit={(event) => {
+              void handleImport(event);
+            }}
+          >
+            <VStack gap={3}>
+              <TextInput
+                label={tr('shareImport.importHashLabel')}
+                value={shareHashInput}
+                width="100%"
+                onChange={setShareHashInput}
+                placeholder="#share=..."
               />
-              <button
-                type="button"
-                onClick={() => {
-                  void handleCopyText(exportResult.shareUrl);
-                }}
-              >
-                {tr('shareImport.copyShareLink')}
-              </button>
-            </div>
 
-            <div>
-              <label htmlFor={`${baseId}-export-bundle`}>
-                {tr('shareImport.exportBundleLabel')}
-              </label>
-              <textarea id={`${baseId}-export-bundle`} readOnly rows={5} value={exportBundleJson} />
-              <button
-                type="button"
-                onClick={() => {
-                  void handleCopyText(exportBundleJson);
-                }}
-              >
-                {tr('shareImport.copyBundleJson')}
-              </button>
-              <button type="button" onClick={handleDownloadBundle}>
-                {tr('shareImport.downloadBundle')}
-              </button>
-            </div>
-            {copyStatus ? <p role="status">{copyStatus}</p> : null}
-          </div>
-        ) : null}
-      </section>
+              <FileInput
+                label={tr('shareImport.importBundleFileLabel')}
+                accept=".json,application/json"
+                value={bundleFile}
+                width="100%"
+                onChange={handleBundleFileSelect}
+              />
 
-      <section aria-labelledby={`${baseId}-import-heading`}>
-        <h3 id={`${baseId}-import-heading`}>{tr('shareImport.importSectionTitle')}</h3>
-        <form
-          onSubmit={(event) => {
-            void handleImport(event);
-          }}
-        >
-          <div>
-            <label htmlFor={`${baseId}-import-hash`}>{tr('shareImport.importHashLabel')}</label>
-            <input
-              id={`${baseId}-import-hash`}
-              type="text"
-              value={shareHashInput}
-              onChange={(event) => {
-                setShareHashInput(event.target.value);
-              }}
-              placeholder="#share=..."
-            />
-          </div>
+              <TextArea
+                label={tr('shareImport.importBundleTextLabel')}
+                rows={5}
+                width="100%"
+                value={bundleJsonInput}
+                onChange={setBundleJsonInput}
+                placeholder='{"iv":"...","ciphertext":"..."}'
+              />
 
-          <div>
-            <label htmlFor={`${baseId}-import-file`}>
-              {tr('shareImport.importBundleFileLabel')}
-            </label>
-            <input
-              id={`${baseId}-import-file`}
-              type="file"
-              accept=".json,application/json"
-              onChange={(event) => {
-                void handleBundleFileChange(event);
-              }}
-            />
-          </div>
+              <HStack gap={2}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  label={tr('shareImport.importButton')}
+                  isDisabled={isImporting}
+                  isLoading={isImporting}
+                />
+              </HStack>
+            </VStack>
+          </form>
 
-          <div>
-            <label htmlFor={`${baseId}-import-bundle`}>
-              {tr('shareImport.importBundleTextLabel')}
-            </label>
-            <textarea
-              id={`${baseId}-import-bundle`}
-              rows={5}
-              value={bundleJsonInput}
-              onChange={(event) => {
-                setBundleJsonInput(event.target.value);
-              }}
-              placeholder='{"iv":"...","ciphertext":"..."}'
-            />
-          </div>
-
-          <button type="submit" disabled={isImporting}>
-            {tr('shareImport.importButton')}
-          </button>
-        </form>
-
-        {importError ? <p role="alert">{importError}</p> : null}
-        {importStatus ? <p role="status">{importStatus}</p> : null}
-      </section>
-    </section>
+          {importError ? (
+            <Banner status="error" role="alert" title={importError} collapsible={false} />
+          ) : null}
+          {importStatus ? (
+            <Banner status="success" role="status" title={importStatus} collapsible={false} />
+          ) : null}
+        </VStack>
+      </Card>
+    </VStack>
   );
 }

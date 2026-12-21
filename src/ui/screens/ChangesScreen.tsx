@@ -1,4 +1,24 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Blockquote } from '@astryxdesign/core/Blockquote';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { Code } from '@astryxdesign/core/Code';
+import { CodeBlock } from '@astryxdesign/core/CodeBlock';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { Divider } from '@astryxdesign/core/Divider';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import type { ScopeVerdict } from '@/shared/schemas';
 import type { AnalyzeRequestResult } from '@/services/analysis';
 import {
@@ -18,8 +38,6 @@ import {
 } from '@/services/change';
 import type { createProject } from '@/services/project';
 import { getStyleProfile } from '@/services/style';
-
-/* TODO(ui-brief): awaiting user instructions (AGENTS.md §2.9, Q-001) */
 
 type BrieforaStore = Parameters<typeof createProject>[0];
 type DecryptedProject = Awaited<ReturnType<typeof createProject>>;
@@ -46,6 +64,12 @@ export type ChangePreviewResult =
       valid: false;
       error: string;
     };
+
+const VERDICT_OPTIONS = [
+  { value: 'out_of_scope', label: 'Out of scope' },
+  { value: 'ambiguous', label: 'Ambiguous' },
+  { value: 'in_scope', label: 'In scope' },
+];
 
 /**
  * Pure helper: maps scope verdict enum to explicit text (never colour alone).
@@ -195,6 +219,58 @@ function triggerMarkdownDownload(filename: string, content: string): void {
   URL.revokeObjectURL(url);
 }
 
+function getVerdictMeta(verdict: ScopeVerdict) {
+  if (verdict === 'in_scope') {
+    return {
+      variant: 'green' as const,
+      icon: 'success' as const,
+      color: 'success' as const,
+      text: getScopeVerdictText(verdict),
+    };
+  }
+  if (verdict === 'out_of_scope') {
+    return {
+      variant: 'red' as const,
+      icon: 'error' as const,
+      color: 'error' as const,
+      text: getScopeVerdictText(verdict),
+    };
+  }
+  return {
+    variant: 'yellow' as const,
+    icon: 'warning' as const,
+    color: 'warning' as const,
+    text: getScopeVerdictText(verdict),
+  };
+}
+
+function getChangeStatusMeta(status: DecryptedChangeRequest['status']) {
+  if (status === 'accepted') {
+    return { icon: 'success' as const, color: 'success' as const, text: 'Accepted' };
+  }
+  if (status === 'rejected') {
+    return { icon: 'error' as const, color: 'error' as const, text: 'Rejected' };
+  }
+  if (status === 'proposed') {
+    return { icon: 'info' as const, color: 'info' as const, text: 'Proposed' };
+  }
+  return { icon: 'clock' as const, color: 'secondary' as const, text: 'Draft' };
+}
+
+function VerdictIndicator({ verdict }: { verdict: ScopeVerdict }) {
+  const meta = getVerdictMeta(verdict);
+  return (
+    <Card variant={meta.variant} padding={1}>
+      <HStack gap={1} vAlign="center">
+        <Icon icon={meta.icon} color={meta.color} size="sm" />
+        <Text type="label" weight="semibold">
+          {meta.text}
+        </Text>
+      </HStack>
+    </Card>
+  );
+}
+
 export function ChangesScreen({
   store,
   project,
@@ -203,6 +279,8 @@ export function ChangesScreen({
   onProjectUpdated,
 }: ChangesScreenProps) {
   const headingId = useId();
+  const hoursInputId = useId();
+  const extraRoundId = useId();
 
   const [latestSnapshot, setLatestSnapshot] = useState<DecryptedSnapshot | null>(null);
   const [changeRequests, setChangeRequests] = useState<DecryptedChangeRequest[]>([]);
@@ -518,383 +596,506 @@ export function ChangesScreen({
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <header>
-        <h2 id={headingId}>Scope Changes &amp; Evidence — {project.name}</h2>
-        <p>TODO(ui-brief): awaiting user instructions</p>
-        <p>
-          Client: <strong>{project.client_label}</strong> | Hourly rate:{' '}
-          <strong>
-            {project.currency} {String(project.hourly_rate)}/hr
-          </strong>{' '}
-          | Active snapshot:{' '}
-          <strong>
-            {latestSnapshot ? `v${String(latestSnapshot.version)}` : 'None yet (check still runs)'}
-          </strong>
-        </p>
-      </header>
+    <VStack as="section" gap={5} aria-labelledby={headingId}>
+      <VStack as="header" gap={2}>
+        <Heading level={2} id={headingId}>
+          Scope Changes &amp; Evidence — {project.name}
+        </Heading>
+        <MetadataList orientation="horizontal" aria-label="Project pricing summary">
+          <MetadataListItem label="Client">
+            <Text weight="semibold">{project.client_label}</Text>
+          </MetadataListItem>
+          <MetadataListItem label="Hourly rate">
+            <Text weight="semibold" hasTabularNumbers>
+              {project.currency} {String(project.hourly_rate)}/hr
+            </Text>
+          </MetadataListItem>
+          <MetadataListItem label="Active snapshot">
+            <Text weight="semibold">
+              {latestSnapshot
+                ? `v${String(latestSnapshot.version)}`
+                : 'None yet (check still runs)'}
+            </Text>
+          </MetadataListItem>
+        </MetadataList>
+      </VStack>
 
-      {loading ? <p role="status">Loading project change records...</p> : null}
-      {statusMessage ? <p role="status">{statusMessage}</p> : null}
-      {errorMessage ? <p role="alert">{errorMessage}</p> : null}
+      {loading ? (
+        <Banner
+          status="info"
+          role="status"
+          title="Loading project change records..."
+          collapsible={false}
+        />
+      ) : null}
+      {statusMessage ? (
+        <Banner status="success" role="status" title={statusMessage} collapsible={false} />
+      ) : null}
+      {errorMessage ? (
+        <Banner status="error" role="alert" title={errorMessage} collapsible={false} />
+      ) : null}
 
-      <section aria-label="Scope change check">
-        <h3>Check New Client Message Against Snapshot</h3>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleScopeCheck();
-          }}
-        >
-          <div>
-            <label htmlFor="changes-new-message">New client message</label>
-            <textarea
-              id="changes-new-message"
-              rows={4}
-              value={newMessage}
-              onChange={(e) => {
-                setNewMessage(e.target.value);
-              }}
-            />
-          </div>
-          <button type="submit" disabled={busyAction !== null || newMessage.trim().length === 0}>
-            Check scope
-          </button>
-        </form>
+      <Card padding={4} aria-label="Scope change check">
+        <VStack gap={3}>
+          <Heading level={3}>Check New Client Message Against Snapshot</Heading>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleScopeCheck();
+            }}
+          >
+            <VStack gap={3}>
+              <TextArea
+                label="New client message"
+                rows={4}
+                width="100%"
+                value={newMessage}
+                placeholder="Paste a follow-up WhatsApp message, email, or request..."
+                onChange={setNewMessage}
+              />
+              <HStack gap={2}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  label="Check scope"
+                  isDisabled={busyAction !== null || newMessage.trim().length === 0}
+                  isLoading={busyAction === 'scope_check'}
+                />
+              </HStack>
+            </VStack>
+          </form>
 
-        {scopeResult ? (
-          <div role="region" aria-label="Scope check verdict">
-            <p>
-              Verdict: <strong>[{getScopeVerdictText(scopeResult.verdict)}]</strong> (
-              {scopeResult.verdict})
-            </p>
-            <p>
-              Verified quote:{' '}
-              {scopeResult.quote ? `"${scopeResult.quote}"` : 'No verified quote in message'}
-            </p>
-            <p>Reason: {scopeResult.reason}</p>
-            {scopeResult.aiNotice ? <p role="status">{scopeResult.aiNotice}</p> : null}
-
-            {scopeResult.verdict === 'ambiguous' ? (
-              <div>
-                <p>Freelancer decision required (ambiguous):</p>
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() => {
-                    void handleMarkAmbiguousInScope();
-                  }}
-                >
-                  Mark as in scope
-                </button>
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={handlePrefillChangeOrderFromScope}
-                >
-                  Draft change order
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-
-      <section aria-label="Change order builder">
-        <h3>Change Order Builder (Deterministic Formula)</h3>
-        <p>
-          Amount is computed in code as hours × project hourly rate
-          {project.extra_round_fee > 0
-            ? ` (+ optional ${project.currency} ${String(project.extra_round_fee)} extra round fee)`
-            : ''}
-          . AI never sets a price or number.
-        </p>
-        <p>Revision policy: {policyPreview}</p>
-
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleDraftChangeOrder('draft');
-          }}
-        >
-          <div>
-            <label htmlFor="change-order-item">Requested item</label>
-            <input
-              id="change-order-item"
-              type="text"
-              value={orderItem}
-              onChange={(e) => {
-                setOrderItem(e.target.value);
-              }}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="change-order-quote">Client quote</label>
-            <input
-              id="change-order-quote"
-              type="text"
-              value={orderQuote}
-              onChange={(e) => {
-                setOrderQuote(e.target.value);
-              }}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="change-order-reason">Reason</label>
-            <input
-              id="change-order-reason"
-              type="text"
-              value={orderReason}
-              onChange={(e) => {
-                setOrderReason(e.target.value);
-              }}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="change-order-verdict">Scope verdict</label>
-            <select
-              id="change-order-verdict"
-              value={orderVerdict}
-              onChange={(e) => {
-                setOrderVerdict(e.target.value as ScopeVerdict);
-              }}
+          {scopeResult ? (
+            <Card
+              variant={getVerdictMeta(scopeResult.verdict).variant}
+              padding={3}
+              role="region"
+              aria-label="Scope check verdict"
             >
-              <option value="out_of_scope">Out of scope</option>
-              <option value="ambiguous">Ambiguous</option>
-              <option value="in_scope">In scope</option>
-            </select>
-          </div>
+              <VStack gap={2}>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Text weight="semibold">Verdict:</Text>
+                  <VerdictIndicator verdict={scopeResult.verdict} />
+                  <Text type="supporting" color="secondary">
+                    (Snapshot v{String(scopeResult.snapshotVersion)})
+                  </Text>
+                </HStack>
 
-          <div>
-            <label htmlFor="change-order-hours">Estimated hours (entered by freelancer)</label>
-            <input
-              id="change-order-hours"
-              type="number"
-              min="0"
-              step="0.25"
-              value={hoursInput}
-              onChange={(e) => {
-                setHoursInput(e.target.value);
-              }}
-            />
-          </div>
+                {scopeResult.quote ? (
+                  <Blockquote>
+                    <Text>{scopeResult.quote}</Text>
+                  </Blockquote>
+                ) : (
+                  <Text type="supporting" color="secondary">
+                    Verified quote: No verified quote in message
+                  </Text>
+                )}
 
-          <div>
-            <input
-              id="change-order-extra-round"
-              type="checkbox"
-              checked={includeExtraRound}
-              onChange={(e) => {
-                setIncludeExtraRound(e.target.checked);
-              }}
-            />
-            <label htmlFor="change-order-extra-round">
-              Include extra revision round fee ({project.currency} {String(project.extra_round_fee)}
-              )
-            </label>
-          </div>
+                <Text>
+                  <Text weight="semibold">Reason:</Text> {scopeResult.reason}
+                </Text>
 
-          <output htmlFor="change-order-hours change-order-extra-round">
-            {changePreview.valid ? (
-              <span>
-                Amount:{' '}
-                <strong>
-                  {project.currency} {String(changePreview.amount)}
-                </strong>{' '}
-                — Formula: <code>{changePreview.formula}</code>
-                {roundingMode !== 'none'
-                  ? ` (Display rounded to ${roundingMode}: ${project.currency} ${String(formatDisplayAmount(changePreview.amount, roundingMode))})`
-                  : ''}
-              </span>
-            ) : (
-              <span>{changePreview.error}</span>
-            )}
-          </output>
-
-          <div>
-            <button type="submit" disabled={busyAction !== null || !changePreview.valid}>
-              Save draft change order
-            </button>
-            <button
-              type="button"
-              disabled={busyAction !== null || !changePreview.valid}
-              onClick={() => {
-                void handleDraftChangeOrder('proposed');
-              }}
-            >
-              Approve &amp; propose change order
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section aria-label="Change orders and client responses">
-        <h3>Change Orders ({String(changeRequests.length)})</h3>
-        {changeRequests.length === 0 ? (
-          <p>No change orders or unplanned items logged yet.</p>
-        ) : (
-          <ul>
-            {changeRequests.map((cr) => (
-              <li key={cr.id}>
-                <p>
-                  <strong>{cr.item}</strong> — Status: <strong>[{cr.status.toUpperCase()}]</strong>{' '}
-                  | Verdict: [{getScopeVerdictText(cr.verdict)}]
-                </p>
-                <p>
-                  Quote: {cr.quote ? `"${cr.quote}"` : 'None'} | Estimate:{' '}
-                  {formatSavedChangeOrderFormula(cr, project)} | Paid: {cr.paid ? 'Yes' : 'No'}
-                </p>
-                {cr.order_text.trim().length > 0 ? (
-                  <details>
-                    <summary>Change order details</summary>
-                    <pre>{cr.order_text}</pre>
-                  </details>
+                {scopeResult.aiNotice ? (
+                  <Banner
+                    status="info"
+                    role="status"
+                    title={scopeResult.aiNotice}
+                    collapsible={false}
+                  />
                 ) : null}
-                <div>
-                  {cr.status === 'draft' ? (
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={() => {
-                        void handleApproveDraftForClient(cr.id);
-                      }}
-                    >
-                      Approve for client
-                    </button>
-                  ) : null}
-                  {cr.status === 'draft' || cr.status === 'proposed' ? (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
+
+                {scopeResult.verdict === 'ambiguous' ? (
+                  <VStack gap={2}>
+                    <Text type="label" weight="semibold">
+                      Freelancer decision required (ambiguous):
+                    </Text>
+                    <HStack gap={2} wrap="wrap">
+                      <Button
+                        label="Mark as in scope"
+                        variant="secondary"
+                        isDisabled={busyAction !== null}
+                        isLoading={busyAction === 'mark_in_scope'}
                         onClick={() => {
-                          void handleRespondToChangeOrder(cr.id, true);
+                          void handleMarkAmbiguousInScope();
                         }}
-                      >
-                        Client accepted
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => {
-                          void handleRespondToChangeOrder(cr.id, false);
-                        }}
-                      >
-                        Client rejected
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                      />
+                      <Button
+                        label="Draft change order"
+                        variant="primary"
+                        isDisabled={busyAction !== null}
+                        onClick={handlePrefillChangeOrderFromScope}
+                      />
+                    </HStack>
+                  </VStack>
+                ) : null}
+              </VStack>
+            </Card>
+          ) : null}
+        </VStack>
+      </Card>
 
-      <section aria-label="Unplanned work tracker">
-        <h3>Unplanned Work Tracker</h3>
-        <dl>
-          <dt>Unpaid unplanned hours</dt>
-          <dd>{String(unplannedSummary.unpaidHours)}</dd>
-          <dt>Paid unplanned hours</dt>
-          <dd>{String(unplannedSummary.paidHours)}</dd>
-          <dt>Total unplanned hours</dt>
-          <dd>{String(unplannedSummary.totalHours)}</dd>
-        </dl>
+      <Card padding={4} aria-label="Change order builder">
+        <VStack gap={3}>
+          <VStack gap={1}>
+            <Heading level={3}>Change Order Builder</Heading>
+            <Text type="supporting" color="secondary">
+              Amount is computed deterministically as hours × project hourly rate
+              {project.extra_round_fee > 0
+                ? ` (+ optional ${project.currency} ${String(project.extra_round_fee)} extra round fee)`
+                : ''}
+              . AI never sets a price or number.
+            </Text>
+            <Text type="supporting" color="secondary">
+              Revision policy: {policyPreview}
+            </Text>
+          </VStack>
 
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleLogUnplannedWork();
-          }}
-        >
-          <div>
-            <label htmlFor="unplanned-work-item">Unplanned work item</label>
-            <input
-              id="unplanned-work-item"
-              type="text"
-              value={unplannedItem}
-              onChange={(e) => {
-                setUnplannedItem(e.target.value);
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleDraftChangeOrder('draft');
+            }}
+          >
+            <VStack gap={3}>
+              <TextInput
+                label="Requested item"
+                width="100%"
+                value={orderItem}
+                onChange={setOrderItem}
+              />
+
+              <TextInput
+                label="Client quote"
+                width="100%"
+                value={orderQuote}
+                onChange={setOrderQuote}
+              />
+
+              <TextInput
+                label="Reason"
+                width="100%"
+                value={orderReason}
+                onChange={setOrderReason}
+              />
+
+              <Selector
+                label="Scope verdict"
+                width="100%"
+                options={VERDICT_OPTIONS}
+                value={orderVerdict}
+                onChange={(val) => {
+                  setOrderVerdict(val as ScopeVerdict);
+                }}
+              />
+
+              <TextInput
+                id={hoursInputId}
+                label="Estimated hours (entered by freelancer)"
+                inputMode="decimal"
+                width="100%"
+                value={hoursInput}
+                status={
+                  !changePreview.valid ? { type: 'error', message: changePreview.error } : undefined
+                }
+                onChange={setHoursInput}
+              />
+
+              <CheckboxInput
+                id={extraRoundId}
+                label={`Include extra revision round fee (${project.currency} ${String(project.extra_round_fee)})`}
+                value={includeExtraRound}
+                onChange={setIncludeExtraRound}
+              />
+
+              <output htmlFor={`${hoursInputId} ${extraRoundId}`}>
+                <Card variant={changePreview.valid ? 'muted' : 'red'} padding={3}>
+                  {changePreview.valid ? (
+                    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                      <HStack gap={2} vAlign="center">
+                        <Text type="label" color="secondary">
+                          Amount
+                        </Text>
+                        <Text size="lg" weight="bold" hasTabularNumbers>
+                          {project.currency} {String(changePreview.amount)}
+                        </Text>
+                      </HStack>
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <Text type="supporting" color="secondary">
+                          Formula:
+                        </Text>
+                        <Code>{changePreview.formula}</Code>
+                        {roundingMode !== 'none' ? (
+                          <Text type="supporting" color="secondary" hasTabularNumbers>
+                            (Display rounded to {roundingMode}: {project.currency}{' '}
+                            {String(formatDisplayAmount(changePreview.amount, roundingMode))})
+                          </Text>
+                        ) : null}
+                      </HStack>
+                    </HStack>
+                  ) : (
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon="error" color="error" size="sm" />
+                      <Text>{changePreview.error}</Text>
+                    </HStack>
+                  )}
+                </Card>
+              </output>
+
+              <HStack gap={2} wrap="wrap">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  label="Save draft change order"
+                  isDisabled={busyAction !== null || !changePreview.valid}
+                  isLoading={busyAction === 'draft_order'}
+                />
+                <Button
+                  variant="primary"
+                  label="Approve & propose change order"
+                  isDisabled={busyAction !== null || !changePreview.valid}
+                  onClick={() => {
+                    void handleDraftChangeOrder('proposed');
+                  }}
+                />
+              </HStack>
+            </VStack>
+          </form>
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-label="Change orders and client responses">
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <Heading level={3}>Change Orders</Heading>
+            <Badge label={String(changeRequests.length)} variant="neutral" />
+          </HStack>
+
+          {changeRequests.length === 0 ? (
+            <Text color="secondary">No change orders or unplanned items logged yet.</Text>
+          ) : (
+            <List hasDividers edge="flush">
+              {changeRequests.map((cr) => {
+                const statusMeta = getChangeStatusMeta(cr.status);
+                const formula = formatSavedChangeOrderFormula(cr, project);
+                return (
+                  <ListItem
+                    key={cr.id}
+                    align="start"
+                    label={
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <Text weight="semibold">{cr.item}</Text>
+                        <HStack gap={1} vAlign="center">
+                          <Icon icon={statusMeta.icon} color={statusMeta.color} size="sm" />
+                          <Text type="label" weight="semibold">
+                            {statusMeta.text}
+                          </Text>
+                        </HStack>
+                        <VerdictIndicator verdict={cr.verdict} />
+                      </HStack>
+                    }
+                    description={
+                      <VStack gap={2}>
+                        <Text type="supporting" color="secondary">
+                          Quote: {cr.quote ? `"${cr.quote}"` : 'None'} · Paid:{' '}
+                          {cr.paid ? 'Yes' : 'No'}
+                        </Text>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Text size="sm" weight="bold" hasTabularNumbers>
+                            {project.currency} {String(cr.amount)}
+                          </Text>
+                          <Code>{formula}</Code>
+                        </HStack>
+                        {cr.order_text.trim().length > 0 ? (
+                          <Collapsible
+                            defaultIsOpen={false}
+                            trigger={
+                              <Text type="label" weight="medium">
+                                Change order details
+                              </Text>
+                            }
+                          >
+                            <CodeBlock
+                              code={cr.order_text}
+                              language="plaintext"
+                              isWrapped
+                              width="100%"
+                              hasCopyButton
+                            />
+                          </Collapsible>
+                        ) : null}
+                        <HStack gap={2} wrap="wrap">
+                          {cr.status === 'draft' ? (
+                            <Button
+                              label="Approve for client"
+                              variant="secondary"
+                              size="sm"
+                              isDisabled={busyAction !== null}
+                              isLoading={busyAction === `approve_${cr.id}`}
+                              onClick={() => {
+                                void handleApproveDraftForClient(cr.id);
+                              }}
+                            />
+                          ) : null}
+                          {cr.status === 'draft' || cr.status === 'proposed' ? (
+                            <>
+                              <Button
+                                label="Client accepted"
+                                variant="primary"
+                                size="sm"
+                                isDisabled={busyAction !== null}
+                                isLoading={busyAction === `respond_${cr.id}`}
+                                onClick={() => {
+                                  void handleRespondToChangeOrder(cr.id, true);
+                                }}
+                              />
+                              <Button
+                                label="Client rejected"
+                                variant="destructive"
+                                size="sm"
+                                isDisabled={busyAction !== null}
+                                onClick={() => {
+                                  void handleRespondToChangeOrder(cr.id, false);
+                                }}
+                              />
+                            </>
+                          ) : null}
+                        </HStack>
+                      </VStack>
+                    }
+                  />
+                );
+              })}
+            </List>
+          )}
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-label="Unplanned work tracker">
+        <VStack gap={3}>
+          <Heading level={3}>Unplanned Work Tracker</Heading>
+          <MetadataList orientation="horizontal" aria-label="Unplanned work hours summary">
+            <MetadataListItem label="Unpaid unplanned hours">
+              <Text weight="semibold" hasTabularNumbers>
+                {String(unplannedSummary.unpaidHours)}
+              </Text>
+            </MetadataListItem>
+            <MetadataListItem label="Paid unplanned hours">
+              <Text weight="semibold" hasTabularNumbers>
+                {String(unplannedSummary.paidHours)}
+              </Text>
+            </MetadataListItem>
+            <MetadataListItem label="Total unplanned hours">
+              <Text weight="semibold" hasTabularNumbers>
+                {String(unplannedSummary.totalHours)}
+              </Text>
+            </MetadataListItem>
+          </MetadataList>
+
+          <Divider />
+
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleLogUnplannedWork();
+            }}
+          >
+            <VStack gap={3}>
+              <TextInput
+                label="Unplanned work item"
+                width="100%"
+                value={unplannedItem}
+                onChange={setUnplannedItem}
+              />
+              <TextInput
+                label="Client quote or reference"
+                width="100%"
+                value={unplannedQuote}
+                onChange={setUnplannedQuote}
+              />
+              <TextInput
+                label="Estimated hours"
+                inputMode="decimal"
+                width="100%"
+                value={unplannedHoursInput}
+                onChange={setUnplannedHoursInput}
+              />
+              <CheckboxInput
+                label="Paid unplanned work"
+                value={unplannedPaid}
+                onChange={setUnplannedPaid}
+              />
+              <HStack gap={2}>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  label="Log unplanned work"
+                  isDisabled={busyAction !== null}
+                  isLoading={busyAction === 'unplanned'}
+                />
+              </HStack>
+            </VStack>
+          </form>
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-label="Audit log and evidence pack">
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+            <HStack gap={2} vAlign="center">
+              <Heading level={3}>Audit Log &amp; Evidence Pack</Heading>
+              <Badge label={String(auditEvents.length)} variant="neutral" />
+            </HStack>
+            <Button
+              label="Export evidence pack"
+              variant="secondary"
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'export_evidence'}
+              onClick={() => {
+                void handleExportEvidence();
               }}
             />
-          </div>
-          <div>
-            <label htmlFor="unplanned-work-quote">Client quote or reference</label>
-            <input
-              id="unplanned-work-quote"
-              type="text"
-              value={unplannedQuote}
-              onChange={(e) => {
-                setUnplannedQuote(e.target.value);
-              }}
-            />
-          </div>
-          <div>
-            <label htmlFor="unplanned-work-hours">Estimated hours</label>
-            <input
-              id="unplanned-work-hours"
-              type="number"
-              min="0"
-              step="0.25"
-              value={unplannedHoursInput}
-              onChange={(e) => {
-                setUnplannedHoursInput(e.target.value);
-              }}
-            />
-          </div>
-          <div>
-            <input
-              id="unplanned-work-paid"
-              type="checkbox"
-              checked={unplannedPaid}
-              onChange={(e) => {
-                setUnplannedPaid(e.target.checked);
-              }}
-            />
-            <label htmlFor="unplanned-work-paid">Paid unplanned work</label>
-          </div>
-          <button type="submit" disabled={busyAction !== null}>
-            Log unplanned work
-          </button>
-        </form>
-      </section>
+          </HStack>
 
-      <section aria-label="Audit log and evidence pack">
-        <h3>Audit Log ({String(auditEvents.length)}) &amp; Evidence Pack</h3>
-        <button
-          type="button"
-          disabled={busyAction !== null}
-          onClick={() => {
-            void handleExportEvidence();
-          }}
-        >
-          Export evidence pack
-        </button>
+          {evidencePreview ? (
+            <VStack gap={2}>
+              <Heading level={4}>Evidence Pack Markdown Preview</Heading>
+              <CodeBlock
+                code={evidencePreview}
+                language="markdown"
+                isWrapped
+                width="100%"
+                hasCopyButton
+                maxHeight={320}
+              />
+            </VStack>
+          ) : null}
 
-        {evidencePreview ? (
-          <div>
-            <h4>Evidence Pack Markdown Preview</h4>
-            <pre>{evidencePreview}</pre>
-          </div>
-        ) : null}
-
-        {auditEvents.length === 0 ? (
-          <p>No audit events recorded yet.</p>
-        ) : (
-          <ul>
-            {auditEvents.map((ev) => (
-              <li key={ev.id}>
-                <span>{new Date(ev.created_at).toISOString()}</span> — <strong>[{ev.type}]</strong>{' '}
-                — {formatAuditEventSummary(ev)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </section>
+          {auditEvents.length === 0 ? (
+            <Text color="secondary">No audit events recorded yet.</Text>
+          ) : (
+            <List hasDividers edge="flush" density="compact">
+              {auditEvents.map((ev) => (
+                <ListItem
+                  key={ev.id}
+                  label={
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Code>{ev.type}</Code>
+                      <Text type="supporting" color="secondary" hasTabularNumbers>
+                        {new Date(ev.created_at).toISOString()}
+                      </Text>
+                    </HStack>
+                  }
+                  description={
+                    <Text type="supporting" color="secondary">
+                      {formatAuditEventSummary(ev)}
+                    </Text>
+                  }
+                />
+              ))}
+            </List>
+          )}
+        </VStack>
+      </Card>
+    </VStack>
   );
 }

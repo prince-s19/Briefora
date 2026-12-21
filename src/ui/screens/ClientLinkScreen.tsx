@@ -1,4 +1,16 @@
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import { createTranslator } from '@/i18n';
 import { copyTextToClipboard } from '@/services/runtime';
 import {
@@ -12,8 +24,6 @@ import {
   type DecryptedProject,
 } from '@/services/share';
 import type { UiLanguage } from '@/shared/schemas';
-
-/* TODO(ui-brief): awaiting user instructions (AGENTS.md §2.9) */
 
 export interface ClientLinkScreenProps {
   store: BrieforaStore | null;
@@ -195,71 +205,95 @@ export function ClientLinkScreen({
     : [];
 
   return (
-    <section aria-labelledby={`${baseId}-title`}>
-      {/* TODO(ui-brief): awaiting user instructions */}
-      <header>
-        <h2 id={`${baseId}-title`}>{tr('clientLink.title')}</h2>
-        <p>{tr('clientLink.subtitle')}</p>
-      </header>
+    <VStack as="section" gap={5} aria-labelledby={`${baseId}-title`}>
+      <VStack as="header" gap={2}>
+        <Heading level={2} id={`${baseId}-title`}>
+          {tr('clientLink.title')}
+        </Heading>
+        <Text color="secondary">{tr('clientLink.subtitle')}</Text>
+      </VStack>
 
-      <aside aria-labelledby={`${baseId}-privacy-heading`}>
-        <h3 id={`${baseId}-privacy-heading`}>{tr('clientLink.privacyHeading')}</h3>
-        <p>{CLIENT_LINK_PRIVACY_WARNING}</p>
-        <p>{tr('clientLink.privacyBody')}</p>
-      </aside>
+      <VStack as="aside" aria-labelledby={`${baseId}-privacy-heading`}>
+        <Banner
+          status="warning"
+          title={tr('clientLink.privacyHeading')}
+          description={CLIENT_LINK_PRIVACY_WARNING}
+          collapsible={false}
+        >
+          <Text type="supporting">{tr('clientLink.privacyBody')}</Text>
+        </Banner>
+      </VStack>
 
-      <section aria-labelledby={`${baseId}-load-heading`}>
-        <h3 id={`${baseId}-load-heading`}>{tr('clientLink.loadSectionTitle')}</h3>
-        <form onSubmit={handleLoadQuestions}>
-          <div>
-            <label htmlFor={`${baseId}-hash-input`}>{tr('clientLink.hashInputLabel')}</label>
-            <input
-              id={`${baseId}-hash-input`}
-              type="text"
-              value={hashInput}
-              onChange={(event) => {
-                setHashInput(event.target.value);
-              }}
-              placeholder="#q=..."
-            />
-          </div>
-          <button type="submit">{tr('clientLink.loadButton')}</button>
-        </form>
+      <Card padding={4} aria-labelledby={`${baseId}-load-heading`}>
+        <VStack gap={4}>
+          <Heading level={3} id={`${baseId}-load-heading`}>
+            {tr('clientLink.loadSectionTitle')}
+          </Heading>
 
-        {decodeError ? <p role="alert">{decodeError}</p> : null}
-        {!decodedPayload && !decodeError ? <p>{tr('clientLink.emptyLinkInfo')}</p> : null}
+          <form onSubmit={handleLoadQuestions}>
+            <VStack gap={3}>
+              <TextInput
+                label={tr('clientLink.hashInputLabel')}
+                value={hashInput}
+                width="100%"
+                onChange={setHashInput}
+                placeholder="#q=..."
+              />
+              <HStack gap={2}>
+                <Button type="submit" variant="primary" label={tr('clientLink.loadButton')} />
+              </HStack>
+            </VStack>
+          </form>
 
-        {decodedPayload ? (
-          <form onSubmit={handleBuildReplyCode}>
-            <fieldset>
-              <legend>
-                {decodedPayload.projectTitle
-                  ? `${tr('clientLink.projectTitleLabel')}: ${decodedPayload.projectTitle}`
-                  : `${tr('clientLink.projectTitleLabel')}: ${decodedPayload.projectId}`}
-              </legend>
-              <p>
-                {tr('clientLink.questionCountLabel', {
-                  count: visibleQuestions.length,
-                  max: MAX_CLIENT_QUESTIONS,
-                })}
-              </p>
+          {decodeError ? (
+            <Banner status="error" role="alert" title={decodeError} collapsible={false} />
+          ) : null}
 
-              {visibleQuestions.map((question, index) => {
-                const inputId = `${baseId}-q-${question.id}`;
-                return (
-                  <div key={question.id}>
-                    <label htmlFor={inputId}>
-                      <span>{`${String(index + 1)}. ${question.text}`}</span>
-                      {question.slot ? (
-                        <span>{` (${tr('clientLink.slotLabel', { slot: question.slot })})`}</span>
-                      ) : null}
-                    </label>
-                    <textarea
-                      id={inputId}
+          {!decodedPayload && !decodeError ? (
+            <Card variant="muted" padding={3}>
+              <HStack gap={2} vAlign="center">
+                <Icon icon="info" color="secondary" size="sm" />
+                <Text color="secondary">{tr('clientLink.emptyLinkInfo')}</Text>
+              </HStack>
+            </Card>
+          ) : null}
+
+          {decodedPayload ? (
+            <form onSubmit={handleBuildReplyCode}>
+              <VStack as="fieldset" gap={4}>
+                <VStack gap={2}>
+                  <legend>
+                    <Text as="h3" type="large" weight="semibold">
+                      {decodedPayload.projectTitle
+                        ? `${tr('clientLink.projectTitleLabel')}: ${decodedPayload.projectTitle}`
+                        : `${tr('clientLink.projectTitleLabel')}: ${decodedPayload.projectId}`}
+                    </Text>
+                  </legend>
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Badge label={String(visibleQuestions.length)} variant="info" />
+                    <Text type="supporting" color="secondary">
+                      {tr('clientLink.questionCountLabel', {
+                        count: visibleQuestions.length,
+                        max: MAX_CLIENT_QUESTIONS,
+                      })}
+                    </Text>
+                  </HStack>
+                </VStack>
+
+                <VStack gap={3}>
+                  {visibleQuestions.map((question, index) => (
+                    <TextArea
+                      key={question.id}
+                      label={`${String(index + 1)}. ${question.text}`}
+                      description={
+                        question.slot
+                          ? tr('clientLink.slotLabel', { slot: question.slot })
+                          : undefined
+                      }
                       rows={2}
+                      width="100%"
                       value={answers[question.id] ?? ''}
-                      onChange={(event) => {
-                        const value = event.target.value;
+                      onChange={(value) => {
                         setAnswers((prev) => ({
                           ...prev,
                           [question.id]: value,
@@ -267,121 +301,172 @@ export function ClientLinkScreen({
                       }}
                       placeholder={tr('clientLink.answerPlaceholder')}
                     />
-                  </div>
-                );
-              })}
-            </fieldset>
+                  ))}
+                </VStack>
 
-            {replyBuildError ? <p role="alert">{replyBuildError}</p> : null}
+                {replyBuildError ? (
+                  <Banner status="error" role="alert" title={replyBuildError} collapsible={false} />
+                ) : null}
 
-            <button type="submit">{tr('clientLink.buildReplyButton')}</button>
-          </form>
-        ) : null}
+                <HStack gap={2}>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    label={tr('clientLink.buildReplyButton')}
+                  />
+                </HStack>
+              </VStack>
+            </form>
+          ) : null}
 
-        {replyOutput ? (
-          <section aria-labelledby={`${baseId}-reply-result-heading`}>
-            <h4 id={`${baseId}-reply-result-heading`}>{tr('clientLink.replyResultHeading')}</h4>
-            {replyOutput.totalParts === 1 ? (
-              <div>
-                <p>{tr('clientLink.singlePartNote')}</p>
-                <textarea
-                  aria-label={tr('clientLink.replyResultHeading')}
-                  readOnly
-                  rows={3}
-                  value={replyOutput.fullCode}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleCopyText(replyOutput.fullCode);
-                  }}
-                >
-                  {tr('clientLink.copyFullCode')}
-                </button>
-              </div>
-            ) : (
-              <div>
-                <p>
-                  {tr('clientLink.multiPartNote', {
-                    total: replyOutput.totalParts,
-                  })}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleCopyText(replyOutput.parts.join('\n'));
-                  }}
-                >
-                  {tr('clientLink.copyAllParts')}
-                </button>
-                <ol>
-                  {replyOutput.parts.map((part, idx) => {
-                    const partNum = idx + 1;
-                    return (
-                      <li key={partNum}>
-                        <label htmlFor={`${baseId}-part-${String(partNum)}`}>
-                          {tr('clientLink.partLabel', {
-                            index: partNum,
-                            total: replyOutput.totalParts,
-                          })}
-                        </label>
-                        <textarea
-                          id={`${baseId}-part-${String(partNum)}`}
-                          readOnly
-                          rows={2}
-                          value={part}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleCopyText(part);
-                          }}
-                        >
-                          {tr('clientLink.copyPart', {
-                            index: partNum,
-                            total: replyOutput.totalParts,
-                          })}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            )}
-            {copyStatus ? <p role="status">{copyStatus}</p> : null}
-          </section>
-        ) : null}
-      </section>
+          {replyOutput ? (
+            <Card variant="muted" padding={3} aria-labelledby={`${baseId}-reply-result-heading`}>
+              <VStack gap={3}>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Heading level={4} id={`${baseId}-reply-result-heading`}>
+                    {tr('clientLink.replyResultHeading')}
+                  </Heading>
+                  <Badge label={String(replyOutput.totalParts)} variant="info" />
+                </HStack>
 
-      <section aria-labelledby={`${baseId}-freelancer-heading`}>
-        <h3 id={`${baseId}-freelancer-heading`}>{tr('clientLink.freelancerSectionTitle')}</h3>
-        {!store || !project ? <p>{tr('clientLink.freelancerNoProject')}</p> : null}
-        <form
-          onSubmit={(event) => {
-            void handleApplyReplyCode(event);
-          }}
-        >
-          <div>
-            <label htmlFor={`${baseId}-reply-code-input`}>
-              {tr('clientLink.replyCodeInputLabel')}
-            </label>
-            <textarea
-              id={`${baseId}-reply-code-input`}
-              rows={4}
-              value={replyCodeInput}
-              onChange={(event) => {
-                setReplyCodeInput(event.target.value);
-              }}
-              placeholder="BR1:..."
+                {replyOutput.totalParts === 1 ? (
+                  <VStack gap={3}>
+                    <Text type="supporting" color="secondary">
+                      {tr('clientLink.singlePartNote')}
+                    </Text>
+                    <TextArea
+                      label={tr('clientLink.replyResultHeading')}
+                      isLabelHidden
+                      isReadOnly
+                      rows={3}
+                      width="100%"
+                      value={replyOutput.fullCode}
+                    />
+                    <HStack gap={2}>
+                      <Button
+                        variant="primary"
+                        icon={<Icon icon="copy" size="sm" />}
+                        label={tr('clientLink.copyFullCode')}
+                        onClick={() => {
+                          void handleCopyText(replyOutput.fullCode);
+                        }}
+                      />
+                    </HStack>
+                  </VStack>
+                ) : (
+                  <VStack gap={3}>
+                    <Text type="supporting" color="secondary">
+                      {tr('clientLink.multiPartNote', {
+                        total: replyOutput.totalParts,
+                      })}
+                    </Text>
+                    <HStack gap={2}>
+                      <Button
+                        variant="primary"
+                        icon={<Icon icon="copy" size="sm" />}
+                        label={tr('clientLink.copyAllParts')}
+                        onClick={() => {
+                          void handleCopyText(replyOutput.parts.join('\n'));
+                        }}
+                      />
+                    </HStack>
+                    <List listStyle="decimal" hasDividers edge="flush">
+                      {replyOutput.parts.map((part, idx) => {
+                        const partNum = idx + 1;
+                        return (
+                          <ListItem
+                            key={partNum}
+                            label={
+                              <VStack gap={2}>
+                                <TextArea
+                                  label={tr('clientLink.partLabel', {
+                                    index: partNum,
+                                    total: replyOutput.totalParts,
+                                  })}
+                                  isReadOnly
+                                  rows={2}
+                                  width="100%"
+                                  value={part}
+                                />
+                                <HStack gap={2}>
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    icon={<Icon icon="copy" size="sm" />}
+                                    label={tr('clientLink.copyPart', {
+                                      index: partNum,
+                                      total: replyOutput.totalParts,
+                                    })}
+                                    onClick={() => {
+                                      void handleCopyText(part);
+                                    }}
+                                  />
+                                </HStack>
+                              </VStack>
+                            }
+                          />
+                        );
+                      })}
+                    </List>
+                  </VStack>
+                )}
+
+                {copyStatus ? (
+                  <Banner status="success" role="status" title={copyStatus} collapsible={false} />
+                ) : null}
+              </VStack>
+            </Card>
+          ) : null}
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-labelledby={`${baseId}-freelancer-heading`}>
+        <VStack gap={3}>
+          <Heading level={3} id={`${baseId}-freelancer-heading`}>
+            {tr('clientLink.freelancerSectionTitle')}
+          </Heading>
+          {!store || !project ? (
+            <Banner
+              status="info"
+              title={tr('clientLink.freelancerNoProject')}
+              collapsible={false}
             />
-          </div>
-          <button type="submit" disabled={!store || !project || isApplying}>
-            {tr('clientLink.applyReplyButton')}
-          </button>
-        </form>
-        {applyError ? <p role="alert">{applyError}</p> : null}
-        {applyStatus ? <p role="status">{applyStatus}</p> : null}
-      </section>
-    </section>
+          ) : null}
+
+          <form
+            onSubmit={(event) => {
+              void handleApplyReplyCode(event);
+            }}
+          >
+            <VStack gap={3}>
+              <TextArea
+                label={tr('clientLink.replyCodeInputLabel')}
+                rows={4}
+                width="100%"
+                value={replyCodeInput}
+                onChange={setReplyCodeInput}
+                placeholder="BR1:..."
+              />
+              <HStack gap={2}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  label={tr('clientLink.applyReplyButton')}
+                  isDisabled={!store || !project || isApplying}
+                  isLoading={isApplying}
+                />
+              </HStack>
+            </VStack>
+          </form>
+
+          {applyError ? (
+            <Banner status="error" role="alert" title={applyError} collapsible={false} />
+          ) : null}
+          {applyStatus ? (
+            <Banner status="success" role="status" title={applyStatus} collapsible={false} />
+          ) : null}
+        </VStack>
+      </Card>
+    </VStack>
   );
 }

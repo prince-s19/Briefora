@@ -89,7 +89,7 @@ describe('i18n dictionaries and fallback (BP §10; AGENTS.md §2.4)', () => {
   });
 });
 
-describe('ClientLink and ShareImport services & neutral UI (F19, F20, F26)', () => {
+describe('ClientLink and ShareImport services & Astryx UI (F19, F20, F26)', () => {
   const stores: BrieforaStore[] = [];
 
   afterEach(() => {
@@ -184,7 +184,7 @@ describe('ClientLink and ShareImport services & neutral UI (F19, F20, F26)', () 
     expect(restored?.client_label).toBe('Dr. Kavitha');
   });
 
-  it('renders ClientLinkScreen and ShareImportScreen neutrally with privacy warnings and decoded hash state', async () => {
+  it('renders ClientLinkScreen and ShareImportScreen with Astryx components, privacy warnings, and decoded hash state', async () => {
     const store = createTestStore();
     stores.push(store);
 
@@ -217,9 +217,8 @@ describe('ClientLink and ShareImport services & neutral UI (F19, F20, F26)', () 
     expect(clientHtml).toContain('Is the 15k budget in INR?');
     expect(clientHtml).toContain('Questions (2 of max 20)');
     expect(clientHtml).toContain('Apply reply code to project');
-    // Neutral UI check: no class= or style= attributes chosen while Q-001 is unanswered
-    expect(clientHtml).not.toContain('class=');
-    expect(clientHtml).not.toContain('style=');
+    // Astryx UI check (Q-001 resolved via docs/ui-brief.md): renders themed Astryx classes
+    expect(clientHtml).toContain('class=');
 
     const badClientHtml = renderToStaticMarkup(
       createElement(ClientLinkScreen, {
@@ -241,7 +240,6 @@ describe('ClientLink and ShareImport services & neutral UI (F19, F20, F26)', () 
     expect(shareHtml).toContain(SHARE_EXPORT_WARNING);
     expect(shareHtml).toContain('Bakery Redesign');
     expect(shareHtml).toContain('value="#share=testkey123"');
-    expect(shareHtml).not.toContain('class=');
-    expect(shareHtml).not.toContain('style=');
+    expect(shareHtml).toContain('class=');
   });
 });

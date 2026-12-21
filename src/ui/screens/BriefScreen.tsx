@@ -1,4 +1,19 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { CodeBlock } from '@astryxdesign/core/CodeBlock';
+import { Divider } from '@astryxdesign/core/Divider';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VStack } from '@astryxdesign/core/VStack';
 import type { AnalyzeRequestResult } from '@/services/analysis';
 import type { createProject } from '@/services/project';
 import { copyTextToClipboard } from '@/services/runtime';
@@ -8,8 +23,6 @@ import {
   respondToStyleProposal,
   type StyleUpdateProposal,
 } from '@/services/style';
-
-/* TODO(ui-brief): awaiting user instructions (AGENTS.md §2.9, Q-001) */
 
 type BrieforaStore = Parameters<typeof createProject>[0];
 type DecryptedProject = Awaited<ReturnType<typeof createProject>>;
@@ -226,6 +239,86 @@ function triggerTextDownload(filename: string, content: string, mimeType: string
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+function getReadinessCardVariant(readiness: ComposedBriefView['readiness']) {
+  if (readiness === 'ready_to_quote') return 'green' as const;
+  if (readiness === 'partly_ready') return 'yellow' as const;
+  return 'red' as const;
+}
+
+function getReadinessIcon(readiness: ComposedBriefView['readiness']) {
+  if (readiness === 'ready_to_quote') return 'success' as const;
+  if (readiness === 'partly_ready') return 'warning' as const;
+  return 'error' as const;
+}
+
+function getReadinessIconColor(readiness: ComposedBriefView['readiness']) {
+  if (readiness === 'ready_to_quote') return 'success' as const;
+  if (readiness === 'partly_ready') return 'warning' as const;
+  return 'error' as const;
+}
+
+function getChecklistStatusMeta(status: ComposedBriefView['checklist'][number]['status']) {
+  if (status === 'confirmed') {
+    return {
+      variant: 'green' as const,
+      icon: 'success' as const,
+      color: 'success' as const,
+      text: 'Confirmed',
+    };
+  }
+  if (status === 'unclear') {
+    return {
+      variant: 'yellow' as const,
+      icon: 'warning' as const,
+      color: 'warning' as const,
+      text: 'Unclear',
+    };
+  }
+  return {
+    variant: 'red' as const,
+    icon: 'error' as const,
+    color: 'error' as const,
+    text: 'Missing',
+  };
+}
+
+function ToBeConfirmedBox({ slotName }: { slotName: string }) {
+  return (
+    <Card
+      variant="transparent"
+      padding={2}
+      className="border border-dashed border-neutral-500 rounded-lg"
+      role="note"
+      aria-label={`${slotName}: ${TO_BE_CONFIRMED_LABEL}`}
+    >
+      <HStack gap={2} vAlign="center">
+        <Icon icon="info" color="secondary" size="sm" />
+        <Text type="supporting" color="secondary">
+          {slotName}: {TO_BE_CONFIRMED_LABEL}
+        </Text>
+      </HStack>
+    </Card>
+  );
+}
+
+function ChecklistStatusIndicator({
+  status,
+}: {
+  status: ComposedBriefView['checklist'][number]['status'];
+}) {
+  const meta = getChecklistStatusMeta(status);
+  return (
+    <Card variant={meta.variant} padding={1}>
+      <HStack gap={1} vAlign="center">
+        <Icon icon={meta.icon} color={meta.color} size="sm" />
+        <Text type="label" weight="semibold">
+          {meta.text}
+        </Text>
+      </HStack>
+    </Card>
+  );
 }
 
 export function BriefScreen({
@@ -477,389 +570,516 @@ export function BriefScreen({
 
   if (!analysis || !brief) {
     return (
-      <section aria-labelledby={headingId}>
-        <h2 id={headingId}>Project Brief — {project.name}</h2>
-        <p>TODO(ui-brief): awaiting user instructions</p>
-        <p role="status">
-          No analysed request yet for {project.name} ({project.client_label}). Analyse a client
-          request first to compose a verified brief, checklist, and ranked questions.
-        </p>
-      </section>
+      <VStack as="section" gap={4} aria-labelledby={headingId}>
+        <Heading level={2} id={headingId}>
+          Project Brief — {project.name}
+        </Heading>
+        <Card variant="muted" padding={4}>
+          <VStack gap={2} role="status">
+            <HStack gap={2} vAlign="center">
+              <Icon icon="info" color="secondary" size="sm" />
+              <Text weight="semibold">No analysed request yet</Text>
+            </HStack>
+            <Text color="secondary">
+              No analysed request yet for {project.name} ({project.client_label}). Analyse a client
+              request first to compose a verified brief, checklist, and ranked questions.
+            </Text>
+          </VStack>
+        </Card>
+      </VStack>
     );
   }
 
+  const timelineEmpty =
+    brief.timeline.trim().length === 0 ||
+    brief.timeline.trim().toLowerCase() === TO_BE_CONFIRMED_LABEL.toLowerCase();
+  const styleEmpty =
+    brief.styleNotes.trim().length === 0 ||
+    brief.styleNotes.trim().toLowerCase() === TO_BE_CONFIRMED_LABEL.toLowerCase();
+
   return (
-    <section aria-labelledby={headingId}>
-      <header>
-        <h2 id={headingId}>Project Brief — {brief.projectTitle}</h2>
-        <p>TODO(ui-brief): awaiting user instructions</p>
-        <p>
-          Client: <strong>{brief.clientLabel}</strong> | Quote readiness:{' '}
-          <strong>{getReadinessText(brief.readiness)}</strong>
-        </p>
-        {analysis.aiNotice ? <p role="status">{analysis.aiNotice}</p> : null}
-      </header>
+    <VStack as="section" gap={5} aria-labelledby={headingId}>
+      <VStack as="header" gap={2}>
+        <Heading level={2} id={headingId}>
+          Project Brief — {brief.projectTitle}
+        </Heading>
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Text color="secondary">
+            Client:{' '}
+            <Text weight="semibold" color="primary">
+              {brief.clientLabel}
+            </Text>
+          </Text>
+          <Card variant={getReadinessCardVariant(brief.readiness)} padding={1}>
+            <HStack gap={1} vAlign="center">
+              <Icon
+                icon={getReadinessIcon(brief.readiness)}
+                color={getReadinessIconColor(brief.readiness)}
+                size="sm"
+              />
+              <Text type="label" weight="semibold">
+                {getReadinessText(brief.readiness)}
+              </Text>
+            </HStack>
+          </Card>
+        </HStack>
+        {analysis.aiNotice ? (
+          <Banner status="info" role="status" title={analysis.aiNotice} collapsible={false} />
+        ) : null}
+      </VStack>
 
-      {statusMessage ? <p role="status">{statusMessage}</p> : null}
-      {errorMessage ? <p role="alert">{errorMessage}</p> : null}
-
-      {styleProposal ? (
-        <aside role="status" aria-label="Style profile suggestion">
-          <p>{styleProposal.reason}</p>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleRespondStyleProposal(true);
-            }}
-          >
-            Accept style suggestion
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleRespondStyleProposal(false);
-            }}
-          >
-            Dismiss suggestion
-          </button>
-        </aside>
+      {statusMessage ? (
+        <Banner status="success" role="status" title={statusMessage} collapsible={false} />
+      ) : null}
+      {errorMessage ? (
+        <Banner status="error" role="alert" title={errorMessage} collapsible={false} />
       ) : null}
 
-      <section aria-label="Quote readiness summary">
-        <h3>Quote Readiness: {getReadinessText(brief.readiness)}</h3>
-        {pendingChecklist.length > 0 ? (
-          <div>
-            <p>Missing or unclear items before quoting:</p>
-            <ul>
-              {pendingChecklist.map((item, idx) => (
-                <li key={`${item.label}-${String(idx)}`}>
-                  [{item.status.toUpperCase()}] {item.label}
-                </li>
+      {styleProposal ? (
+        <VStack as="aside" role="status" aria-label="Style profile suggestion">
+          <Banner
+            status="info"
+            title="Style profile suggestion"
+            description={styleProposal.reason}
+            collapsible={false}
+          >
+            <HStack gap={2} wrap="wrap">
+              <Button
+                label="Accept style suggestion"
+                variant="primary"
+                isDisabled={busyAction !== null}
+                onClick={() => {
+                  void handleRespondStyleProposal(true);
+                }}
+              />
+              <Button
+                label="Dismiss suggestion"
+                variant="secondary"
+                isDisabled={busyAction !== null}
+                onClick={() => {
+                  void handleRespondStyleProposal(false);
+                }}
+              />
+            </HStack>
+          </Banner>
+        </VStack>
+      ) : null}
+
+      <Card padding={4} aria-label="Quote readiness summary">
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+            <HStack gap={2} vAlign="center">
+              <Heading level={3}>Quote Readiness</Heading>
+              <Badge
+                label={String(pendingChecklist.length)}
+                variant={pendingChecklist.length > 0 ? 'warning' : 'success'}
+              />
+            </HStack>
+            <Card variant={getReadinessCardVariant(brief.readiness)} padding={1.5}>
+              <HStack gap={1} vAlign="center">
+                <Icon
+                  icon={getReadinessIcon(brief.readiness)}
+                  color={getReadinessIconColor(brief.readiness)}
+                  size="sm"
+                />
+                <Text type="label" weight="semibold">
+                  {getReadinessText(brief.readiness)}
+                </Text>
+              </HStack>
+            </Card>
+          </HStack>
+
+          {pendingChecklist.length > 0 ? (
+            <VStack gap={2}>
+              <Text type="supporting" color="secondary">
+                Missing or unclear items before quoting:
+              </Text>
+              <List hasDividers edge="flush" density="compact">
+                {pendingChecklist.map((item, idx) => (
+                  <ListItem
+                    key={`${item.label}-${String(idx)}`}
+                    label={item.label}
+                    startContent={<ChecklistStatusIndicator status={item.status} />}
+                  />
+                ))}
+              </List>
+            </VStack>
+          ) : (
+            <HStack gap={2} vAlign="center">
+              <Icon icon="success" color="success" size="sm" />
+              <Text>All checklist items are confirmed.</Text>
+            </HStack>
+          )}
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-label="Editable brief">
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={3}>Editable Brief</Heading>
+            <Text type="supporting" color="secondary">
+              Confirmed items only. Unconfirmed slots show &ldquo;{TO_BE_CONFIRMED_LABEL}&rdquo;.
+            </Text>
+          </VStack>
+
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSaveEdits();
+            }}
+          >
+            <VStack gap={4}>
+              <TextInput
+                label="Project title"
+                value={brief.projectTitle}
+                width="100%"
+                onChange={(val) => {
+                  setBrief({ ...brief, projectTitle: val });
+                }}
+              />
+
+              <TextInput
+                label="Client label"
+                value={brief.clientLabel}
+                width="100%"
+                onChange={(val) => {
+                  setBrief({ ...brief, clientLabel: val });
+                }}
+              />
+
+              <VStack gap={2}>
+                <TextArea
+                  label="Confirmed scope (one item per line)"
+                  rows={4}
+                  width="100%"
+                  value={scopeRaw}
+                  placeholder={TO_BE_CONFIRMED_LABEL}
+                  onChange={(nextRaw) => {
+                    setScopeRaw(nextRaw);
+                    setBrief({ ...brief, scopeConfirmed: parseEditableLines(nextRaw) });
+                  }}
+                />
+                {brief.scopeConfirmed.length === 0 ? (
+                  <ToBeConfirmedBox slotName="Scope status" />
+                ) : null}
+              </VStack>
+
+              <VStack gap={2}>
+                <TextArea
+                  label="Confirmed payment (one item per line)"
+                  rows={3}
+                  width="100%"
+                  value={paymentRaw}
+                  placeholder={TO_BE_CONFIRMED_LABEL}
+                  onChange={(nextRaw) => {
+                    setPaymentRaw(nextRaw);
+                    setBrief({ ...brief, paymentConfirmed: parseEditableLines(nextRaw) });
+                  }}
+                />
+                {brief.paymentConfirmed.length === 0 ? (
+                  <ToBeConfirmedBox slotName="Payment status" />
+                ) : null}
+              </VStack>
+
+              <VStack gap={2}>
+                <TextInput
+                  label="Timeline"
+                  width="100%"
+                  value={brief.timeline}
+                  placeholder={TO_BE_CONFIRMED_LABEL}
+                  onChange={(val) => {
+                    setBrief({ ...brief, timeline: val });
+                  }}
+                />
+                {timelineEmpty ? <ToBeConfirmedBox slotName="Timeline status" /> : null}
+              </VStack>
+
+              <VStack gap={2}>
+                <TextArea
+                  label="Client responsibilities (one item per line)"
+                  rows={3}
+                  width="100%"
+                  value={responsibilitiesRaw}
+                  placeholder={TO_BE_CONFIRMED_LABEL}
+                  onChange={(nextRaw) => {
+                    setResponsibilitiesRaw(nextRaw);
+                    setBrief({ ...brief, clientResponsibilities: parseEditableLines(nextRaw) });
+                  }}
+                />
+                {brief.clientResponsibilities.length === 0 ? (
+                  <ToBeConfirmedBox slotName="Client responsibilities status" />
+                ) : null}
+              </VStack>
+
+              <VStack gap={2}>
+                <TextInput
+                  label="Style notes"
+                  width="100%"
+                  value={brief.styleNotes}
+                  placeholder={TO_BE_CONFIRMED_LABEL}
+                  onChange={(val) => {
+                    setBrief({ ...brief, styleNotes: val });
+                  }}
+                />
+                {styleEmpty ? <ToBeConfirmedBox slotName="Style notes status" /> : null}
+              </VStack>
+
+              <VStack gap={2}>
+                <TextArea
+                  label="Other notes: revisions, hosting, domain, sign-off (one item per line)"
+                  rows={3}
+                  width="100%"
+                  value={otherNotesRaw}
+                  placeholder={TO_BE_CONFIRMED_LABEL}
+                  onChange={(nextRaw) => {
+                    setOtherNotesRaw(nextRaw);
+                    setBrief({ ...brief, otherNotes: parseEditableLines(nextRaw) });
+                  }}
+                />
+                {brief.otherNotes.length === 0 ? (
+                  <ToBeConfirmedBox slotName="Other notes status" />
+                ) : null}
+              </VStack>
+
+              <HStack gap={2}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  label="Save brief edits"
+                  isDisabled={busyAction !== null}
+                  isLoading={busyAction === 'save'}
+                />
+              </HStack>
+            </VStack>
+          </form>
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-label="Deliverables checklist">
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <Heading level={3}>Deliverables Checklist</Heading>
+            <Badge label={String(brief.checklist.length)} variant="neutral" />
+          </HStack>
+          {brief.checklist.length === 0 ? (
+            <Text color="secondary">No checklist items generated.</Text>
+          ) : (
+            <List hasDividers edge="flush">
+              {brief.checklist.map((item, idx) => (
+                <ListItem
+                  key={`${item.label}-${String(idx)}`}
+                  align="start"
+                  startContent={<ChecklistStatusIndicator status={item.status} />}
+                  label={<Text weight="medium">{item.label}</Text>}
+                  description={
+                    item.quote ? (
+                      <Text type="supporting" color="secondary">
+                        Quote: &ldquo;{item.quote}&rdquo;
+                      </Text>
+                    ) : undefined
+                  }
+                />
               ))}
-            </ul>
-          </div>
-        ) : (
-          <p>All checklist items are confirmed.</p>
-        )}
-      </section>
+            </List>
+          )}
+        </VStack>
+      </Card>
 
-      <section aria-label="Editable brief">
-        <h3>Editable Brief (Confirmed items only; unconfirmed slots show To be confirmed)</h3>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSaveEdits();
-          }}
-        >
-          <div>
-            <label htmlFor="brief-project-title">Project title</label>
-            <input
-              id="brief-project-title"
-              type="text"
-              value={brief.projectTitle}
-              onChange={(e) => {
-                setBrief({ ...brief, projectTitle: e.target.value });
+      <Card padding={4} aria-label="Ranked client questions">
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <Heading level={3}>Ranked Client Questions</Heading>
+            <Badge label={String(rankedQuestions.length)} variant="neutral" />
+          </HStack>
+          <Text type="supporting" color="secondary">
+            Questions affecting price or date are placed first.
+          </Text>
+
+          {rankedQuestions.length === 0 ? (
+            <Text color="secondary">No open client questions.</Text>
+          ) : (
+            <List hasDividers listStyle="decimal" edge="flush">
+              {rankedQuestions.map((q, idx) => {
+                const checked = selectedQuestionIndices.includes(idx);
+                return (
+                  <ListItem
+                    key={`${q.question}-${String(idx)}`}
+                    label={
+                      <CheckboxInput
+                        label={q.question}
+                        description={q.impactsPriceOrDate ? 'Affects price or date' : undefined}
+                        value={checked}
+                        onChange={() => {
+                          handleToggleQuestion(idx);
+                        }}
+                      />
+                    }
+                  />
+                );
+              })}
+            </List>
+          )}
+
+          <Divider />
+
+          <VStack gap={3}>
+            <TextInput
+              label="Add question"
+              value={customQuestionText}
+              width="100%"
+              placeholder="Ask the client to clarify a missing detail..."
+              onChange={setCustomQuestionText}
+              onEnter={handleAddQuestion}
+            />
+            <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+              <CheckboxInput
+                label="Affects price or date"
+                value={customQuestionPriceOrDate}
+                onChange={setCustomQuestionPriceOrDate}
+              />
+              <Button
+                label="Add question"
+                variant="secondary"
+                isDisabled={customQuestionText.trim().length === 0}
+                onClick={handleAddQuestion}
+              />
+            </HStack>
+          </VStack>
+        </VStack>
+      </Card>
+
+      <Card padding={4} aria-label="Copy, export, and client link actions">
+        <VStack gap={3}>
+          <Heading level={3}>Copy, Export, and Client Link</Heading>
+          <HStack gap={2} wrap="wrap">
+            <Button
+              label="Copy brief"
+              variant="primary"
+              icon={<Icon icon="copy" size="sm" />}
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'copy'}
+              onClick={() => {
+                void handleCopyBriefAndQuestions();
               }}
             />
-          </div>
-
-          <div>
-            <label htmlFor="brief-client-label">Client label</label>
-            <input
-              id="brief-client-label"
-              type="text"
-              value={brief.clientLabel}
-              onChange={(e) => {
-                setBrief({ ...brief, clientLabel: e.target.value });
+            <Button
+              label="Export Markdown (.md)"
+              variant="secondary"
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'export_md'}
+              onClick={() => {
+                void handleExport('md');
               }}
             />
-          </div>
-
-          <div>
-            <label htmlFor="brief-scope-confirmed">Confirmed scope (one item per line)</label>
-            <textarea
-              id="brief-scope-confirmed"
-              rows={4}
-              value={scopeRaw}
-              placeholder={TO_BE_CONFIRMED_LABEL}
-              onChange={(e) => {
-                const nextRaw = e.target.value;
-                setScopeRaw(nextRaw);
-                setBrief({ ...brief, scopeConfirmed: parseEditableLines(nextRaw) });
+            <Button
+              label="Export Text (.txt)"
+              variant="secondary"
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'export_txt'}
+              onClick={() => {
+                void handleExport('txt');
               }}
             />
-            {brief.scopeConfirmed.length === 0 ? (
-              <p>Scope status: {TO_BE_CONFIRMED_LABEL}</p>
-            ) : null}
-          </div>
-
-          <div>
-            <label htmlFor="brief-payment-confirmed">Confirmed payment (one item per line)</label>
-            <textarea
-              id="brief-payment-confirmed"
-              rows={3}
-              value={paymentRaw}
-              placeholder={TO_BE_CONFIRMED_LABEL}
-              onChange={(e) => {
-                const nextRaw = e.target.value;
-                setPaymentRaw(nextRaw);
-                setBrief({ ...brief, paymentConfirmed: parseEditableLines(nextRaw) });
+            <Button
+              label="Export PDF (.pdf)"
+              variant="secondary"
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'export_pdf'}
+              onClick={() => {
+                void handleExport('pdf');
               }}
             />
-            {brief.paymentConfirmed.length === 0 ? (
-              <p>Payment status: {TO_BE_CONFIRMED_LABEL}</p>
-            ) : null}
-          </div>
-
-          <div>
-            <label htmlFor="brief-timeline">Timeline</label>
-            <input
-              id="brief-timeline"
-              type="text"
-              value={brief.timeline}
-              onChange={(e) => {
-                setBrief({ ...brief, timeline: e.target.value });
+            <Button
+              label="Export DOCX (.docx)"
+              variant="secondary"
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'export_docx'}
+              onClick={() => {
+                void handleExport('docx');
               }}
             />
-          </div>
-
-          <div>
-            <label htmlFor="brief-client-responsibilities">
-              Client responsibilities (one item per line)
-            </label>
-            <textarea
-              id="brief-client-responsibilities"
-              rows={3}
-              value={responsibilitiesRaw}
-              placeholder={TO_BE_CONFIRMED_LABEL}
-              onChange={(e) => {
-                const nextRaw = e.target.value;
-                setResponsibilitiesRaw(nextRaw);
-                setBrief({ ...brief, clientResponsibilities: parseEditableLines(nextRaw) });
+            <Button
+              label="Create client link"
+              variant="secondary"
+              icon={<Icon icon="externalLink" size="sm" />}
+              isDisabled={busyAction !== null || rankedQuestions.length === 0}
+              isLoading={busyAction === 'client_link'}
+              onClick={() => {
+                void handleCreateClientLink();
               }}
             />
-            {brief.clientResponsibilities.length === 0 ? (
-              <p>Client responsibilities status: {TO_BE_CONFIRMED_LABEL}</p>
-            ) : null}
-          </div>
+          </HStack>
 
-          <div>
-            <label htmlFor="brief-style-notes">Style notes</label>
-            <input
-              id="brief-style-notes"
-              type="text"
-              value={brief.styleNotes}
-              onChange={(e) => {
-                setBrief({ ...brief, styleNotes: e.target.value });
-              }}
+          {rankedQuestions.length > MAX_CLIENT_LINK_QUESTIONS ? (
+            <Banner
+              status="warning"
+              title={`Only the first ${String(MAX_CLIENT_LINK_QUESTIONS)} selected questions will be included in the client link.`}
+              collapsible={false}
             />
-          </div>
+          ) : null}
 
-          <div>
-            <label htmlFor="brief-other-notes">
-              Other notes: revisions, hosting, domain, sign-off (one item per line)
-            </label>
-            <textarea
-              id="brief-other-notes"
-              rows={3}
-              value={otherNotesRaw}
-              placeholder={TO_BE_CONFIRMED_LABEL}
-              onChange={(e) => {
-                const nextRaw = e.target.value;
-                setOtherNotesRaw(nextRaw);
-                setBrief({ ...brief, otherNotes: parseEditableLines(nextRaw) });
-              }}
-            />
-            {brief.otherNotes.length === 0 ? (
-              <p>Other notes status: {TO_BE_CONFIRMED_LABEL}</p>
-            ) : null}
-          </div>
-
-          <button type="submit" disabled={busyAction !== null}>
-            Save brief edits
-          </button>
-        </form>
-      </section>
-
-      <section aria-label="Deliverables checklist">
-        <h3>Deliverables Checklist</h3>
-        {brief.checklist.length === 0 ? (
-          <p>No checklist items generated.</p>
-        ) : (
-          <ul>
-            {brief.checklist.map((item, idx) => (
-              <li key={`${item.label}-${String(idx)}`}>
-                <strong>[{item.status.toUpperCase()}]</strong> {item.label}
-                {item.quote ? <span> — Quote: &ldquo;{item.quote}&rdquo;</span> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label="Ranked client questions">
-        <h3>Ranked Client Questions (price and date first)</h3>
-        {rankedQuestions.length === 0 ? (
-          <p>No open client questions.</p>
-        ) : (
-          <ol>
-            {rankedQuestions.map((q, idx) => {
-              const checked = selectedQuestionIndices.includes(idx);
-              const checkboxId = `brief-question-${String(idx)}`;
-              return (
-                <li key={`${q.question}-${String(idx)}`}>
-                  <input
-                    id={checkboxId}
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => {
-                      handleToggleQuestion(idx);
+          {clientLink ? (
+            <Card variant="muted" padding={3} role="region" aria-label="Generated client link">
+              <VStack gap={3}>
+                <Banner
+                  status="warning"
+                  title="Privacy notice"
+                  description={clientLink.privacyWarning}
+                  collapsible={false}
+                />
+                <TextInput
+                  label={`Client link (${String(clientLink.questionCount)} questions)`}
+                  value={clientLink.url}
+                  width="100%"
+                  isReadOnly
+                />
+                <HStack gap={2} wrap="wrap">
+                  <Button
+                    label="Copy client link"
+                    variant="secondary"
+                    icon={<Icon icon="copy" size="sm" />}
+                    onClick={() => {
+                      void writeTextToClipboard(clientLink.url)
+                        .then(() => {
+                          setStatusMessage('Client link copied to clipboard.');
+                        })
+                        .catch((err: unknown) => {
+                          setErrorMessage(
+                            err instanceof Error ? err.message : 'Failed to copy client link.',
+                          );
+                        });
                     }}
                   />
-                  <label htmlFor={checkboxId}>
-                    {q.question}
-                    {q.impactsPriceOrDate ? ' [Affects price or date]' : ''}
-                  </label>
-                </li>
-              );
-            })}
-          </ol>
-        )}
+                  {onOpenClientLink ? (
+                    <Button
+                      label="Open client link"
+                      variant="primary"
+                      icon={<Icon icon="externalLink" size="sm" />}
+                      onClick={() => {
+                        onOpenClientLink(clientLink.url);
+                      }}
+                    />
+                  ) : null}
+                </HStack>
+              </VStack>
+            </Card>
+          ) : null}
+        </VStack>
+      </Card>
 
-        <div>
-          <label htmlFor="brief-add-question">Add question</label>
-          <input
-            id="brief-add-question"
-            type="text"
-            value={customQuestionText}
-            onChange={(e) => {
-              setCustomQuestionText(e.target.value);
-            }}
+      <Card padding={4} aria-label="Original client request">
+        <VStack gap={3}>
+          <Heading level={3}>Original Request Text (Source Reference)</Heading>
+          <CodeBlock
+            code={analysis.originalText}
+            language="plaintext"
+            isWrapped
+            width="100%"
+            hasCopyButton
+            maxHeight={320}
           />
-          <input
-            id="brief-add-question-price-date"
-            type="checkbox"
-            checked={customQuestionPriceOrDate}
-            onChange={(e) => {
-              setCustomQuestionPriceOrDate(e.target.checked);
-            }}
-          />
-          <label htmlFor="brief-add-question-price-date">Affects price or date</label>
-          <button type="button" onClick={handleAddQuestion}>
-            Add question
-          </button>
-        </div>
-      </section>
-
-      <section aria-label="Copy, export, and client link actions">
-        <h3>Copy, Export, and Client Link</h3>
-        <div>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleCopyBriefAndQuestions();
-            }}
-          >
-            Copy brief + questions
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleExport('md');
-            }}
-          >
-            Export Markdown (.md)
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleExport('txt');
-            }}
-          >
-            Export Text (.txt)
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleExport('pdf');
-            }}
-          >
-            Export PDF (.pdf)
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null}
-            onClick={() => {
-              void handleExport('docx');
-            }}
-          >
-            Export DOCX (.docx)
-          </button>
-          <button
-            type="button"
-            disabled={busyAction !== null || rankedQuestions.length === 0}
-            onClick={() => {
-              void handleCreateClientLink();
-            }}
-          >
-            Create client link
-          </button>
-        </div>
-
-        {rankedQuestions.length > MAX_CLIENT_LINK_QUESTIONS ? (
-          <p>
-            Only the first {String(MAX_CLIENT_LINK_QUESTIONS)} selected questions will be included
-            in the client link.
-          </p>
-        ) : null}
-
-        {clientLink ? (
-          <div role="region" aria-label="Generated client link">
-            <p role="note">{clientLink.privacyWarning}</p>
-            <label htmlFor="brief-generated-client-link">
-              Client link ({String(clientLink.questionCount)} questions)
-            </label>
-            <input id="brief-generated-client-link" type="text" readOnly value={clientLink.url} />
-            <button
-              type="button"
-              onClick={() => {
-                void writeTextToClipboard(clientLink.url)
-                  .then(() => {
-                    setStatusMessage('Client link copied to clipboard.');
-                  })
-                  .catch((err: unknown) => {
-                    setErrorMessage(
-                      err instanceof Error ? err.message : 'Failed to copy client link.',
-                    );
-                  });
-              }}
-            >
-              Copy client link
-            </button>
-            {onOpenClientLink ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenClientLink(clientLink.url);
-                }}
-              >
-                Open client link
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-
-      <section aria-label="Original client request">
-        <h3>Original Request Text (Source Reference)</h3>
-        <pre>{analysis.originalText}</pre>
-      </section>
-    </section>
+        </VStack>
+      </Card>
+    </VStack>
   );
 }
