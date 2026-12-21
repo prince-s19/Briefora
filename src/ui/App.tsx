@@ -9,18 +9,16 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Icon, type IconProps } from '@astryxdesign/core/Icon';
-import { Item } from '@astryxdesign/core/Item';
-import {
-  Layout,
-  LayoutContent,
-  LayoutFooter,
-  LayoutHeader,
-  LayoutPanel,
-} from '@astryxdesign/core/Layout';
-import { List } from '@astryxdesign/core/List';
+import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from '@astryxdesign/core/Layout';
 import { MobileNav } from '@astryxdesign/core/MobileNav';
 import { Section } from '@astryxdesign/core/Section';
-import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
+import {
+  SideNav,
+  SideNavCollapseButton,
+  SideNavHeading,
+  SideNavItem,
+  SideNavSection,
+} from '@astryxdesign/core/SideNav';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
@@ -148,6 +146,7 @@ export function App() {
 
   const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSideNavCollapsed, setIsSideNavCollapsed] = useState(false);
   const [currentHash, setCurrentHash] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.hash : '',
   );
@@ -403,32 +402,11 @@ export function App() {
     </VStack>
   );
 
-  const renderProjectQuickList = () => {
-    if (state.projects.length === 0) {
-      return (
-        <Text type="supporting" color="secondary">
-          No projects saved on this device yet.
-        </Text>
-      );
-    }
-    return (
-      <List density="compact" edge="flush">
-        {state.projects.map((proj) => (
-          <Item
-            key={proj.id}
-            as="li"
-            density="compact"
-            label={proj.name}
-            description={proj.client_label}
-            isSelected={proj.id === state.activeProjectId}
-            onClick={() => {
-              void selectProject(proj.id);
-              setIsMobileMenuOpen(false);
-            }}
-          />
-        ))}
-      </List>
-    );
+  const sideNavCollapsible = {
+    isCollapsed: isSideNavCollapsed,
+    onCollapsedChange: setIsSideNavCollapsed,
+    hasButton: false,
+    buttonLabel: isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
   };
 
   const renderSideNavItems = () => (
@@ -472,6 +450,12 @@ export function App() {
             <SideNavItem
               key={proj.id}
               label={proj.name}
+              icon={
+                <Icon
+                  icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'}
+                  size="sm"
+                />
+              }
               isSelected={proj.id === state.activeProjectId}
               onClick={() => {
                 void selectProject(proj.id);
@@ -813,7 +797,7 @@ export function App() {
       );
     }
 
-    // Tablet layout (640–1024px): two columns — project/item list on the left, active screen on the right.
+    // Tablet layout (640–1024px): collapsible SideNav rail on the left, active screen on the right.
     if (isTablet) {
       return (
         <AppShell
@@ -832,62 +816,33 @@ export function App() {
               }
             />
           }
-        >
-          <Layout
-            height="fill"
-            start={
-              <LayoutPanel
-                width={240}
-                hasDivider
-                isScrollable
-                padding={3}
-                label="Navigation and projects"
-              >
-                <VStack gap={4} width="100%">
-                  <VStack gap={1} as="nav" aria-label="Primary navigation" width="100%">
-                    <Heading level={5} color="secondary">
-                      Navigation
-                    </Heading>
-                    <List density="compact" edge="flush">
-                      {APP_SCREENS.map((screenId) => (
-                        <Item
-                          key={screenId}
-                          as="li"
-                          density="compact"
-                          label={SCREEN_LABELS[screenId]}
-                          startContent={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
-                          endContent={
-                            screenId === 'projects' && state.projects.length > 0 ? (
-                              <Badge label={state.projects.length} variant="neutral" />
-                            ) : undefined
-                          }
-                          isSelected={state.screen === screenId}
-                          onClick={() => {
-                            handleNavigate(screenId);
-                          }}
-                        />
-                      ))}
-                    </List>
-                  </VStack>
-
-                  <Divider />
-
-                  <VStack gap={2} width="100%">
-                    <Heading level={5} color="secondary">
-                      Projects
-                    </Heading>
-                    {renderProjectQuickList()}
-                  </VStack>
-
-                  <Divider />
-
-                  <VStack gap={3} width="100%">
+          sideNav={
+            <SideNav
+              aria-label="Navigation and projects"
+              collapsible={sideNavCollapsible}
+              footer={
+                isSideNavCollapsed ? undefined : (
+                  <VStack gap={3} padding={3} width="100%">
+                    <Divider />
                     {activeProjectSummary}
                     {renderAiSwitch('sm')}
                   </VStack>
-                </VStack>
-              </LayoutPanel>
-            }
+                )
+              }
+              footerIcons={
+                <SideNavCollapseButton
+                  collapsible={sideNavCollapsible}
+                  label={isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  size="sm"
+                />
+              }
+            >
+              {renderSideNavItems()}
+            </SideNav>
+          }
+        >
+          <Layout
+            height="fill"
             content={
               <LayoutContent padding={0} isScrollable>
                 {mainWorkspaceContent}
@@ -898,7 +853,7 @@ export function App() {
       );
     }
 
-    // Desktop layout (> 1024px): projects & navigation sidebar + active workspace with keyboard shortcuts.
+    // Desktop layout (> 1024px): collapsible & resizable SideNav + active workspace with shortcuts.
     return (
       <AppShell
         height="fill"
@@ -907,6 +862,13 @@ export function App() {
         sideNav={
           <SideNav
             aria-label="Primary navigation"
+            collapsible={sideNavCollapsible}
+            resizable={{
+              defaultWidth: 260,
+              minWidth: 200,
+              maxWidth: 360,
+              autoSaveId: 'briefora-desktop-sidenav',
+            }}
             header={
               <SideNavHeading
                 heading="Briefora"
@@ -918,21 +880,30 @@ export function App() {
               />
             }
             footer={
-              <VStack gap={3} padding={3} width="100%">
-                <Divider />
-                {networkStatusIndicator}
-                <HStack hAlign="between" vAlign="center" gap={2} width="100%">
-                  <Text type="supporting" color="secondary">
-                    Theme
+              isSideNavCollapsed ? undefined : (
+                <VStack gap={3} padding={3} width="100%">
+                  <Divider />
+                  {networkStatusIndicator}
+                  <HStack hAlign="between" vAlign="center" gap={2} width="100%">
+                    <Text type="supporting" color="secondary">
+                      Theme
+                    </Text>
+                    <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
+                  </HStack>
+                  {renderAiSwitch('sm')}
+                  {activeProjectSummary}
+                  <Text type="supporting" color="secondary" textWrap="pretty">
+                    Shortcuts: Alt+Shift+C copy brief · Alt+Down next item · Alt+Shift+F filter
                   </Text>
-                  <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
-                </HStack>
-                {renderAiSwitch('sm')}
-                {activeProjectSummary}
-                <Text type="supporting" color="secondary" textWrap="pretty">
-                  Shortcuts: Alt+Shift+C copy brief · Alt+Down next item · Alt+Shift+F filter
-                </Text>
-              </VStack>
+                </VStack>
+              )
+            }
+            footerIcons={
+              <SideNavCollapseButton
+                collapsible={sideNavCollapsible}
+                label={isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                size="sm"
+              />
             }
           >
             {renderSideNavItems()}

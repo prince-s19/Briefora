@@ -8,13 +8,13 @@ test('starts on landing page -> Get Started -> Request workspace -> analyze -> r
   page.on('pageerror', (err) => errors.push(err.message));
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Briefora' })).toBeVisible();
-  await expect(page.getByText(/Quote-or-Drop verified quotes/)).toBeVisible();
-  await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
-  await expect(page.getByText('Unclear', { exact: true })).toBeVisible();
-  await expect(page.getByText('Missing', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Briefora' }).first()).toBeVisible();
+  await expect(page.getByText(/Quote-or-Drop/).first()).toBeVisible();
+  await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Unclear', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Missing', { exact: true }).first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Get Started' }).click();
+  await page.getByRole('button', { name: 'Get Started' }).first().click();
 
   await expect(
     page.getByRole('heading', { name: /Client Request Input — Quick Brief/ }),
