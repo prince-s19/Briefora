@@ -289,7 +289,7 @@ function ToBeConfirmedBox({ slotName }: { slotName: string }) {
     <Card
       variant="transparent"
       padding={2}
-      className="border border-dashed border-neutral-500 rounded-lg"
+      className="border border-dashed border-strong rounded-lg"
       role="note"
       aria-label={`${slotName}: ${TO_BE_CONFIRMED_LABEL}`}
     >

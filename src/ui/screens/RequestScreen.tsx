@@ -169,7 +169,7 @@ export function RequestScreen({
       );
       onAnalysisComplete(result);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to analyze client request.');
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to analyse client request.');
       setStatusMessage(null);
     } finally {
       setIsAnalyzing(false);
@@ -187,7 +187,7 @@ export function RequestScreen({
           </Heading>
           <Token
             size="sm"
-            color={isOnline ? 'green' : 'orange'}
+            color={isOnline ? 'green' : 'yellow'}
             icon={<Icon icon={isOnline ? 'check' : 'warning'} size="xsm" />}
             label={isOnline ? 'Online' : 'Offline'}
           />
@@ -326,10 +326,10 @@ export function RequestScreen({
                   isDisabled={busy}
                   label={
                     isAnalyzing
-                      ? 'Analyzing request...'
+                      ? 'Analysing request...'
                       : isParsingFile
                         ? 'Reading file...'
-                        : 'Analyze request'
+                        : 'Analyse request'
                   }
                 />
               </HStack>

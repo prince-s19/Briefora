@@ -24,7 +24,7 @@ const LABEL_PRESENTATION: Record<ClaimLabel, LabelPresentation> = {
   Unclear: {
     icon: 'warning',
     iconColor: 'warning',
-    tokenColor: 'orange',
+    tokenColor: 'yellow',
     description: 'Unclear — needs client clarification',
   },
   Missing: {
