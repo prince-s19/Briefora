@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnalyzeRequestResult } from '@/services/analysis';
-import { listProjects, switchProject } from '@/services/project';
+import { createProject, listProjects, switchProject } from '@/services/project';
 import {
   createAppStore,
   type BrieforaStore,
@@ -17,14 +17,22 @@ import type { UiLanguage } from '@/shared/schemas';
 
 /**
  * Shared application state and pure UI view-model helpers.
- * Governing spec: BP §7 (F01, F02, F22), §8.2, §12, §15.2, §19; AGENTS.md §2.9.
- * Note: Visual tokens, theme, layout, and copy tone remain neutral until `Q-001` (`docs/ui-brief.md`) is answered.
+ * Governing spec: BP §7 (F01, F02, F22), §8.2, §12, §15.2, §19; docs/ui-brief.md §2.
  */
 
 export type AppScreen =
-  'projects' | 'request' | 'review' | 'brief' | 'changes' | 'client_link' | 'share' | 'settings';
+  | 'landing'
+  | 'projects'
+  | 'request'
+  | 'review'
+  | 'brief'
+  | 'changes'
+  | 'client_link'
+  | 'share'
+  | 'settings';
 
 export const APP_SCREENS: readonly AppScreen[] = [
+  'landing',
   'projects',
   'request',
   'review',
@@ -36,6 +44,7 @@ export const APP_SCREENS: readonly AppScreen[] = [
 ];
 
 export const SCREEN_LABELS: Record<AppScreen, string> = {
+  landing: 'Overview',
   projects: 'Projects',
   request: 'Request',
   review: 'Review',
@@ -61,6 +70,7 @@ export interface AppShellState {
 
 /**
  * Determines the starting screen from the URL `#` fragment (Fig 7 `#q=...`, Fig 9 `#share=...`).
+ * Defaults to `'landing'` when no direct link fragment is present (docs/ui-brief.md §2).
  */
 export function deriveInitialScreenFromHash(hash: string): AppScreen {
   const trimmed = hash.trim();
@@ -71,7 +81,7 @@ export function deriveInitialScreenFromHash(hash: string): AppScreen {
   if (fragment.startsWith('share=')) {
     return 'share';
   }
-  return 'projects';
+  return 'landing';
 }
 
 export function createInitialAppState(initialOnline = true, initialHash = ''): AppShellState {
@@ -94,6 +104,7 @@ export function getScreenAvailability(
   activeProject: DecryptedProject | null,
 ): { available: boolean; reason?: string } {
   if (
+    screen === 'landing' ||
     screen === 'projects' ||
     screen === 'client_link' ||
     screen === 'share' ||
@@ -204,9 +215,47 @@ export interface UseBrieforaAppResult {
   setAiEnabled: (enabled: boolean) => void;
   setLatestAnalysis: (analysis: AnalyzeRequestResult | null) => void;
   selectProject: (projectId: string) => Promise<void>;
+  startWorkspace: () => Promise<DecryptedProject | null>;
   refreshProjects: () => Promise<void>;
   refreshActiveProject: () => Promise<void>;
   changeUiLanguage: (lang: UiLanguage) => Promise<void>;
+}
+
+/**
+ * Pure async helper used by `startWorkspace()` so the "Get Started" entry flow
+ * selects the active/first project or creates a default "Quick Brief" project.
+ * Governing spec: docs/ui-brief.md §2; BP §7 (F01).
+ */
+export async function ensureQuickStartProject(
+  store: BrieforaStore,
+  activeProject: DecryptedProject | null,
+): Promise<{ project: DecryptedProject; projects: DecryptedProject[] }> {
+  if (activeProject !== null) {
+    const projects = await listProjects(store);
+    const matching = projects.find((project) => project.id === activeProject.id);
+    if (matching) {
+      return { project: matching, projects };
+    }
+  }
+
+  const existing = await listProjects(store);
+  const first = existing[0];
+  if (first !== undefined) {
+    return { project: first, projects: existing };
+  }
+
+  const created = await createProject(store, {
+    name: 'Quick Brief',
+    clientLabel: 'Client',
+    language: 'en',
+    hourlyRate: 0,
+    currency: 'INR',
+  });
+  const updatedProjects = await listProjects(store);
+  return {
+    project: created,
+    projects: updatedProjects.length > 0 ? updatedProjects : [created],
+  };
 }
 
 export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaAppResult {
@@ -224,6 +273,8 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
   const [state, setState] = useState<AppShellState>(() =>
     createInitialAppState(readBrowserOnline(), readBrowserHash()),
   );
+  const activeProjectRef = useRef<DecryptedProject | null>(null);
+  activeProjectRef.current = state.activeProject;
 
   useEffect(() => {
     return () => {
@@ -341,6 +392,26 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     [store],
   );
 
+  const startWorkspace = useCallback(async (): Promise<DecryptedProject | null> => {
+    try {
+      const { project, projects } = await ensureQuickStartProject(store, activeProjectRef.current);
+      setState((prev) => ({
+        ...prev,
+        projects,
+        activeProjectId: project.id,
+        activeProject: project,
+        screen: 'request',
+        loading: false,
+        error: null,
+      }));
+      return project;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to open the Request workspace.';
+      setState((prev) => ({ ...prev, loading: false, error: message }));
+      return null;
+    }
+  }, [store]);
+
   const refreshActiveProject = useCallback(async () => {
     await refreshProjects();
   }, [refreshProjects]);
@@ -377,6 +448,7 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     setAiEnabled,
     setLatestAnalysis,
     selectProject,
+    startWorkspace,
     refreshProjects,
     refreshActiveProject,
     changeUiLanguage,

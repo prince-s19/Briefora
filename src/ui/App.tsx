@@ -1,6 +1,32 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppShell } from '@astryxdesign/core/AppShell';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Divider } from '@astryxdesign/core/Divider';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Icon, type IconProps } from '@astryxdesign/core/Icon';
+import { Item } from '@astryxdesign/core/Item';
+import {
+  Layout,
+  LayoutContent,
+  LayoutFooter,
+  LayoutHeader,
+  LayoutPanel,
+} from '@astryxdesign/core/Layout';
+import { List } from '@astryxdesign/core/List';
+import { MobileNav } from '@astryxdesign/core/MobileNav';
+import { Section } from '@astryxdesign/core/Section';
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
+import { Switch } from '@astryxdesign/core/Switch';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { Text } from '@astryxdesign/core/Text';
 import { Theme } from '@astryxdesign/core/theme';
-import { defaultThemeSlug, themes } from '@/astryx-themes';
+import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
+import { VStack } from '@astryxdesign/core/VStack';
+import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
 import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
 import {
   copyTextToClipboard,
@@ -16,6 +42,7 @@ import {
 } from '@/ui/screens/BriefScreen';
 import { ChangesScreen } from '@/ui/screens/ChangesScreen';
 import { ClientLinkScreen } from '@/ui/screens/ClientLinkScreen';
+import { LandingScreen } from '@/ui/screens/LandingScreen';
 import { ProjectsScreen } from '@/ui/screens/ProjectsScreen';
 import { RequestScreen } from '@/ui/screens/RequestScreen';
 import { ReviewScreen } from '@/ui/screens/ReviewScreen';
@@ -26,17 +53,79 @@ import {
   SCREEN_LABELS,
   getScreenAvailability,
   useBrieforaAppState,
+  type AppScreen,
 } from '@/ui/state/app-state';
+import { brieforaTheme } from '@/ui/theme/brieforaTheme';
 
 const EMPTY_RESOLVED_CLAIM_IDS: ReadonlySet<string> = new Set();
 
+const PRIMARY_MOBILE_SCREENS: readonly AppScreen[] = [
+  'projects',
+  'request',
+  'brief',
+  'changes',
+  'settings',
+];
+
+const WORKSPACE_SCREENS: readonly AppScreen[] = [
+  'projects',
+  'request',
+  'review',
+  'brief',
+  'changes',
+];
+
+const UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings', 'landing'];
+
+const SCREEN_ICONS: Record<AppScreen, IconProps['icon']> = {
+  landing: 'info',
+  projects: 'viewColumns',
+  request: 'upload',
+  review: 'search',
+  brief: 'copy',
+  changes: 'arrowsUpDown',
+  client_link: 'externalLink',
+  share: 'chevronRight',
+  settings: 'wrench',
+};
+
+function isAppScreen(value: string): value is AppScreen {
+  return APP_SCREENS.some((screen) => screen === value);
+}
+
+function focusNextFocusableItem(): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const candidates = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-claim-label], [role="listitem"] button, main button, main [tabindex="0"]',
+    ),
+  ).filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0);
+  if (candidates.length === 0) {
+    return;
+  }
+  const active = document.activeElement;
+  const currentIndex = active instanceof HTMLElement ? candidates.indexOf(active) : -1;
+  const next = candidates[(currentIndex + 1) % candidates.length];
+  next?.focus();
+}
+
+function focusLabelFilterControl(): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const filterTarget = document.querySelector<HTMLElement>(
+    'button[aria-label*="filter" i], [role="tablist"] button, [aria-label*="Label filter" i]',
+  );
+  filterTarget?.focus();
+}
+
 /**
- * Briefora Root Shell (neutral semantic HTML pending `Q-001` / `docs/ui-brief.md`).
- * Governing spec: BP §8.2, §19, §20.1; Fig 2, Fig 7, Fig 9, Fig 10; AGENTS.md §2.9.
- * TODO(ui-brief): awaiting user instructions for theme, typography, colours, layout, icons, copy, and motion.
+ * Briefora Root Shell styled with Astryx Design (`brieforaTheme` extending Neutral).
+ * Governing spec: BP §8.2, §19.1, §20.1, §20.2; Fig 2, Fig 7, Fig 9, Fig 10; docs/ui-brief.md.
  */
 export function App() {
-  const headingId = useId();
   const {
     store,
     state,
@@ -44,11 +133,18 @@ export function App() {
     setAiEnabled,
     setLatestAnalysis,
     selectProject,
+    startWorkspace,
     refreshProjects,
     refreshActiveProject,
     changeUiLanguage,
   } = useBrieforaAppState();
 
+  const isPhone = useMediaQuery('(max-width: 639px)', false);
+  const isTablet = useMediaQuery('(min-width: 640px) and (max-width: 1024px)', false);
+  const isDesktop = !isPhone && !isTablet;
+
+  const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [currentHash, setCurrentHash] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.hash : '',
   );
@@ -69,6 +165,21 @@ export function App() {
       window.removeEventListener('hashchange', handleHashSync);
     };
   }, []);
+
+  const handleGetStarted = useCallback(() => {
+    setIsStartingWorkspace(true);
+    void startWorkspace().finally(() => {
+      setIsStartingWorkspace(false);
+    });
+  }, [startWorkspace]);
+
+  const handleNavigate = useCallback(
+    (screen: AppScreen) => {
+      setScreen(screen);
+      setIsMobileMenuOpen(false);
+    },
+    [setScreen],
+  );
 
   const handleParseFile = useCallback(
     async (
@@ -222,6 +333,39 @@ export function App() {
     [refreshProjects, selectProject],
   );
 
+  // Desktop keyboard shortcuts (modifier-based for WCAG 2.1.4 compliance).
+  useHotkeys([
+    {
+      keys: 'alt+shift+c',
+      isDisabled: !isDesktop || state.screen === 'landing',
+      onPress: () => {
+        if (typeof document === 'undefined') {
+          return;
+        }
+        const copyButton = document.querySelector<HTMLButtonElement>(
+          'button[aria-label*="Copy brief" i], main button',
+        );
+        if (copyButton && /copy/i.test(copyButton.textContent)) {
+          copyButton.click();
+        }
+      },
+    },
+    {
+      keys: 'alt+arrowdown',
+      isDisabled: !isDesktop || state.screen === 'landing',
+      onPress: () => {
+        focusNextFocusableItem();
+      },
+    },
+    {
+      keys: 'alt+shift+f',
+      isDisabled: !isDesktop || state.screen !== 'review',
+      onPress: () => {
+        focusLabelFilterControl();
+      },
+    },
+  ]);
+
   const availability = getScreenAvailability(state.screen, state.activeProject);
   const activeRequestId = state.latestAnalysis?.requestId ?? null;
   const activeResolvedClaimIds =
@@ -229,170 +373,545 @@ export function App() {
       ? (resolvedClaimsByRequest[activeRequestId] ?? EMPTY_RESOLVED_CLAIM_IDS)
       : EMPTY_RESOLVED_CLAIM_IDS;
 
-  return (
-    <Theme theme={themes[defaultThemeSlug]}>
-      <div>
-        {/* TODO(ui-brief): awaiting full UI brief answers in ASK_USER.md Q-001 */}
-        <header aria-labelledby={headingId}>
-          <h1 id={headingId}>Briefora</h1>
+  const networkStatusIndicator = (
+    <HStack gap={1.5} vAlign="center" role="status" aria-live="polite" className="shrink-0">
+      <Icon
+        icon={state.isOnline ? 'check' : 'warning'}
+        color={state.isOnline ? 'success' : 'warning'}
+        size="sm"
+      />
+      <Text type="supporting" color="secondary" textWrap="nowrap">
+        {state.isOnline ? 'Online' : 'Offline — local rules active'}
+      </Text>
+    </HStack>
+  );
 
-          <div role="status" aria-live="polite">
-            {state.isOnline
-              ? 'Network status: Online'
-              : 'Network status: Offline — local rules and briefs work without network; AI features are unavailable.'}
-          </div>
+  const activeProjectSummary = (
+    <VStack gap={1}>
+      <Text type="supporting" color="secondary">
+        Active project:{' '}
+        {state.activeProject
+          ? `${state.activeProject.name} (${state.activeProject.client_label})`
+          : 'None selected'}
+      </Text>
+      <Text type="supporting" color="secondary">
+        UI language: {state.uiLanguage}
+      </Text>
+    </VStack>
+  );
 
-          <div>
-            <input
-              id="briefora-ai-toggle"
-              type="checkbox"
-              checked={state.aiEnabled}
-              onChange={(e) => {
-                setAiEnabled(e.target.checked);
+  const renderProjectQuickList = () => {
+    if (state.projects.length === 0) {
+      return (
+        <Text type="supporting" color="secondary">
+          No projects saved on this device yet.
+        </Text>
+      );
+    }
+    return (
+      <List density="compact" edge="flush">
+        {state.projects.map((proj) => (
+          <Item
+            key={proj.id}
+            as="li"
+            density="compact"
+            label={proj.name}
+            description={proj.client_label}
+            isSelected={proj.id === state.activeProjectId}
+            onClick={() => {
+              void selectProject(proj.id);
+              setIsMobileMenuOpen(false);
+            }}
+          />
+        ))}
+      </List>
+    );
+  };
+
+  const renderSideNavItems = () => (
+    <>
+      <SideNavSection title="Workspace">
+        {WORKSPACE_SCREENS.map((screenId) => (
+          <SideNavItem
+            key={screenId}
+            label={SCREEN_LABELS[screenId]}
+            icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+            isSelected={state.screen === screenId}
+            endContent={
+              screenId === 'projects' && state.projects.length > 0 ? (
+                <Badge label={state.projects.length} variant="neutral" />
+              ) : undefined
+            }
+            onClick={() => {
+              handleNavigate(screenId);
+            }}
+          />
+        ))}
+      </SideNavSection>
+
+      <SideNavSection title="Tools & Settings">
+        {UTILITY_SCREENS.map((screenId) => (
+          <SideNavItem
+            key={screenId}
+            label={SCREEN_LABELS[screenId]}
+            icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+            isSelected={state.screen === screenId}
+            onClick={() => {
+              handleNavigate(screenId);
+            }}
+          />
+        ))}
+      </SideNavSection>
+
+      {state.projects.length > 0 ? (
+        <SideNavSection title="Saved Projects">
+          {state.projects.map((proj) => (
+            <SideNavItem
+              key={proj.id}
+              label={proj.name}
+              isSelected={proj.id === state.activeProjectId}
+              onClick={() => {
+                void selectProject(proj.id);
+                setIsMobileMenuOpen(false);
               }}
             />
-            <label htmlFor="briefora-ai-toggle">
-              Enable optional AI assistance (masked text only)
-            </label>
-          </div>
+          ))}
+        </SideNavSection>
+      ) : null}
+    </>
+  );
 
-          <p>
-            Active project:{' '}
-            {state.activeProject
-              ? `${state.activeProject.name} (${state.activeProject.client_label})`
-              : 'None selected'}{' '}
-            | UI language: {state.uiLanguage}
-          </p>
-
-          <nav aria-label="Primary navigation">
-            <ul>
-              {APP_SCREENS.map((screenId) => (
-                <li key={screenId}>
-                  <button
-                    type="button"
-                    aria-current={state.screen === screenId ? 'page' : undefined}
-                    onClick={() => {
-                      setScreen(screenId);
-                    }}
-                  >
-                    {SCREEN_LABELS[screenId]}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </header>
-
-        <main>
-          {state.error && (
-            <div role="alert" aria-live="assertive">
-              {state.error}
-            </div>
-          )}
-
-          {!availability.available ? (
-            <section aria-label="Project required">
-              <h2>Project Required</h2>
-              <p role="status">{availability.reason}</p>
-              <button
-                type="button"
+  const renderActiveScreen = () => {
+    if (!availability.available) {
+      return (
+        <Section variant="transparent" padding={4} aria-label="Project required">
+          <Card padding={6} maxWidth={640} className="mx-auto">
+            <VStack gap={3} hAlign="start">
+              <Heading level={2}>Project Required</Heading>
+              <Text as="p" role="status" color="secondary">
+                {availability.reason}
+              </Text>
+              <Button
+                label="Go to Projects"
+                variant="primary"
                 onClick={() => {
-                  setScreen('projects');
+                  handleNavigate('projects');
                 }}
+              />
+            </VStack>
+          </Card>
+        </Section>
+      );
+    }
+
+    if (state.screen === 'projects') {
+      return (
+        <ProjectsScreen
+          store={store}
+          activeProjectId={state.activeProjectId}
+          onSelectProject={(id) => {
+            void selectProject(id);
+          }}
+          onProjectsChanged={() => {
+            void refreshProjects();
+          }}
+        />
+      );
+    }
+
+    if (state.screen === 'request' && state.activeProject !== null) {
+      return (
+        <RequestScreen
+          store={store}
+          project={state.activeProject}
+          aiEnabled={state.aiEnabled}
+          onToggleAi={setAiEnabled}
+          onParseFile={handleParseFile}
+          onAnalysisComplete={(result) => {
+            setLatestAnalysis(result);
+            setScreen('review');
+          }}
+        />
+      );
+    }
+
+    if (state.screen === 'review' && state.activeProject !== null) {
+      return (
+        <ReviewScreen
+          project={state.activeProject}
+          analysis={state.latestAnalysis}
+          resolvedClaimIds={activeResolvedClaimIds}
+          onResolveClaim={handleResolveClaim}
+          onOverrideLabel={handleOverrideLabel}
+          onProceedToBrief={() => {
+            setScreen('brief');
+          }}
+        />
+      );
+    }
+
+    if (state.screen === 'brief' && state.activeProject !== null) {
+      return (
+        <BriefScreen
+          store={store}
+          project={state.activeProject}
+          analysis={state.latestAnalysis}
+          onExportBrief={handleExportBrief}
+          onCopyText={handleCopyText}
+          onOpenClientLink={handleOpenClientLink}
+        />
+      );
+    }
+
+    if (state.screen === 'changes' && state.activeProject !== null) {
+      return (
+        <ChangesScreen
+          store={store}
+          project={state.activeProject}
+          aiEnabled={state.aiEnabled && state.isOnline}
+          onProjectUpdated={() => {
+            void refreshActiveProject();
+          }}
+        />
+      );
+    }
+
+    if (state.screen === 'client_link') {
+      return (
+        <ClientLinkScreen
+          store={store}
+          project={state.activeProject}
+          initialHash={currentHash}
+          onReplyApplied={() => {
+            void refreshActiveProject();
+          }}
+          uiLanguage={state.uiLanguage}
+        />
+      );
+    }
+
+    if (state.screen === 'share') {
+      return (
+        <ShareImportScreen
+          store={store}
+          project={state.activeProject}
+          initialHash={currentHash}
+          onProjectImported={(projectId) => {
+            void handleProjectImported(projectId);
+          }}
+          uiLanguage={state.uiLanguage}
+        />
+      );
+    }
+
+    return (
+      <SettingsScreen
+        store={store}
+        project={state.activeProject}
+        uiLanguage={state.uiLanguage}
+        onUiLanguageChange={(lang) => {
+          void changeUiLanguage(lang);
+        }}
+        onProjectUpdated={() => {
+          void refreshActiveProject();
+        }}
+        onOpenShareExport={() => {
+          setScreen('share');
+        }}
+      />
+    );
+  };
+
+  const mainWorkspaceContent = (
+    <VStack
+      gap={4}
+      padding={isPhone ? 3 : 4}
+      width="100%"
+      className="max-w-full overflow-x-clip transition-opacity duration-150 ease-out motion-reduce:transition-none"
+    >
+      {state.error !== null ? <Banner status="error" role="alert" title={state.error} /> : null}
+
+      {!state.isOnline ? (
+        <Banner
+          status="warning"
+          role="status"
+          title="Offline mode"
+          description="Local rules, quotes, briefs, and change orders work without a network. AI features are unavailable."
+        />
+      ) : null}
+
+      {renderActiveScreen()}
+    </VStack>
+  );
+
+  // Landing screen: calm, focused overview with a single primary "Get Started" CTA.
+  if (state.screen === 'landing') {
+    return (
+      <Theme theme={brieforaTheme}>
+        <AppShell
+          height="auto"
+          variant="surface"
+          mobileNav={false}
+          topNav={
+            <TopNav
+              label="Briefora header"
+              heading={<TopNavHeading heading="Briefora" />}
+              endContent={networkStatusIndicator}
+            />
+          }
+        >
+          <Layout
+            height="auto"
+            content={
+              <LayoutContent isScrollable={false} padding={0}>
+                <LandingScreen onGetStarted={handleGetStarted} isStarting={isStartingWorkspace} />
+              </LayoutContent>
+            }
+          />
+        </AppShell>
+      </Theme>
+    );
+  }
+
+  // Phone layout (< 640px): single column + bottom tab bar (Projects, Request, Brief, Changes, Settings)
+  // plus drawer menu for secondary screens (Overview, Review, Client Link, Share & Import).
+  if (isPhone) {
+    return (
+      <Theme theme={brieforaTheme}>
+        <AppShell
+          height="fill"
+          variant="section"
+          mobileNav={
+            <MobileNav
+              isOpen={isMobileMenuOpen}
+              onOpenChange={setIsMobileMenuOpen}
+              header="Briefora"
+              label="More navigation"
+            >
+              <VStack gap={4} padding={2}>
+                {activeProjectSummary}
+                <Switch
+                  label="Enable optional AI assistance (masked text only)"
+                  value={state.aiEnabled}
+                  onChange={setAiEnabled}
+                />
+                <Divider />
+                {renderSideNavItems()}
+              </VStack>
+            </MobileNav>
+          }
+          topNav={
+            <TopNav
+              label="Workspace header"
+              heading={
+                <TopNavHeading
+                  heading="Briefora"
+                  subheading={
+                    state.activeProject
+                      ? `${state.activeProject.name} (${state.activeProject.client_label})`
+                      : 'No project selected'
+                  }
+                />
+              }
+              endContent={
+                <Button
+                  label="Menu"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon="menu" size="sm" />}
+                  isIconOnly
+                  onClick={() => {
+                    setIsMobileMenuOpen(true);
+                  }}
+                />
+              }
+            />
+          }
+        >
+          <Layout
+            height="fill"
+            header={
+              <LayoutHeader hasDivider padding={2}>
+                <HStack hAlign="between" vAlign="center" gap={2}>
+                  {networkStatusIndicator}
+                  <Text type="supporting" color="secondary">
+                    {state.uiLanguage}
+                  </Text>
+                </HStack>
+              </LayoutHeader>
+            }
+            content={
+              <LayoutContent padding={0} isScrollable className="max-w-full overflow-x-clip">
+                {mainWorkspaceContent}
+              </LayoutContent>
+            }
+            footer={
+              <LayoutFooter hasDivider padding={0}>
+                <TabList
+                  aria-label="Primary navigation"
+                  layout="fill"
+                  size="lg"
+                  value={state.screen}
+                  onChange={(value) => {
+                    if (isAppScreen(value)) {
+                      handleNavigate(value);
+                    }
+                  }}
+                >
+                  {PRIMARY_MOBILE_SCREENS.map((screenId) => (
+                    <Tab
+                      key={screenId}
+                      value={screenId}
+                      label={SCREEN_LABELS[screenId]}
+                      icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+                    />
+                  ))}
+                </TabList>
+              </LayoutFooter>
+            }
+          />
+        </AppShell>
+      </Theme>
+    );
+  }
+
+  // Tablet layout (640–1024px): two columns — project/item list on the left, active screen on the right.
+  if (isTablet) {
+    return (
+      <Theme theme={brieforaTheme}>
+        <AppShell
+          height="fill"
+          variant="section"
+          mobileNav={false}
+          topNav={
+            <TopNav
+              label="Workspace header"
+              heading={<TopNavHeading heading="Briefora" />}
+              endContent={networkStatusIndicator}
+            />
+          }
+        >
+          <Layout
+            height="fill"
+            start={
+              <LayoutPanel
+                width={240}
+                hasDivider
+                isScrollable
+                padding={3}
+                label="Navigation and projects"
               >
-                Go to Projects
-              </button>
-            </section>
-          ) : state.screen === 'projects' ? (
-            <ProjectsScreen
-              store={store}
-              activeProjectId={state.activeProjectId}
-              onSelectProject={(id) => {
-                void selectProject(id);
-              }}
-              onProjectsChanged={() => {
-                void refreshProjects();
-              }}
-            />
-          ) : state.screen === 'request' && state.activeProject !== null ? (
-            <RequestScreen
-              store={store}
-              project={state.activeProject}
-              aiEnabled={state.aiEnabled}
-              onToggleAi={setAiEnabled}
-              onParseFile={handleParseFile}
-              onAnalysisComplete={(result) => {
-                setLatestAnalysis(result);
-                setScreen('review');
-              }}
-            />
-          ) : state.screen === 'review' && state.activeProject !== null ? (
-            <ReviewScreen
-              project={state.activeProject}
-              analysis={state.latestAnalysis}
-              resolvedClaimIds={activeResolvedClaimIds}
-              onResolveClaim={handleResolveClaim}
-              onOverrideLabel={handleOverrideLabel}
-              onProceedToBrief={() => {
-                setScreen('brief');
-              }}
-            />
-          ) : state.screen === 'brief' && state.activeProject !== null ? (
-            <BriefScreen
-              store={store}
-              project={state.activeProject}
-              analysis={state.latestAnalysis}
-              onExportBrief={handleExportBrief}
-              onCopyText={handleCopyText}
-              onOpenClientLink={handleOpenClientLink}
-            />
-          ) : state.screen === 'changes' && state.activeProject !== null ? (
-            <ChangesScreen
-              store={store}
-              project={state.activeProject}
-              aiEnabled={state.aiEnabled && state.isOnline}
-              onProjectUpdated={() => {
-                void refreshActiveProject();
-              }}
-            />
-          ) : state.screen === 'client_link' ? (
-            <ClientLinkScreen
-              store={store}
-              project={state.activeProject}
-              initialHash={currentHash}
-              onReplyApplied={() => {
-                void refreshActiveProject();
-              }}
-              uiLanguage={state.uiLanguage}
-            />
-          ) : state.screen === 'share' ? (
-            <ShareImportScreen
-              store={store}
-              project={state.activeProject}
-              initialHash={currentHash}
-              onProjectImported={(projectId) => {
-                void handleProjectImported(projectId);
-              }}
-              uiLanguage={state.uiLanguage}
-            />
-          ) : (
-            <SettingsScreen
-              store={store}
-              project={state.activeProject}
-              uiLanguage={state.uiLanguage}
-              onUiLanguageChange={(lang) => {
-                void changeUiLanguage(lang);
-              }}
-              onProjectUpdated={() => {
-                void refreshActiveProject();
-              }}
-              onOpenShareExport={() => {
-                setScreen('share');
-              }}
-            />
-          )}
-        </main>
-      </div>
+                <VStack gap={4}>
+                  <VStack gap={1} as="nav" aria-label="Primary navigation">
+                    <Heading level={5} color="secondary">
+                      Navigation
+                    </Heading>
+                    <List density="compact" edge="flush">
+                      {APP_SCREENS.map((screenId) => (
+                        <Item
+                          key={screenId}
+                          as="li"
+                          density="compact"
+                          label={SCREEN_LABELS[screenId]}
+                          startContent={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+                          endContent={
+                            screenId === 'projects' && state.projects.length > 0 ? (
+                              <Badge label={state.projects.length} variant="neutral" />
+                            ) : undefined
+                          }
+                          isSelected={state.screen === screenId}
+                          onClick={() => {
+                            handleNavigate(screenId);
+                          }}
+                        />
+                      ))}
+                    </List>
+                  </VStack>
+
+                  <Divider />
+
+                  <VStack gap={2}>
+                    <Heading level={5} color="secondary">
+                      Projects
+                    </Heading>
+                    {renderProjectQuickList()}
+                  </VStack>
+
+                  <Divider />
+
+                  <VStack gap={2}>
+                    {activeProjectSummary}
+                    <Switch
+                      label="Enable optional AI assistance (masked text only)"
+                      size="sm"
+                      value={state.aiEnabled}
+                      onChange={setAiEnabled}
+                    />
+                  </VStack>
+                </VStack>
+              </LayoutPanel>
+            }
+            content={
+              <LayoutContent padding={0} isScrollable>
+                {mainWorkspaceContent}
+              </LayoutContent>
+            }
+          />
+        </AppShell>
+      </Theme>
+    );
+  }
+
+  // Desktop layout (> 1024px): projects & navigation sidebar + active workspace with keyboard shortcuts.
+  return (
+    <Theme theme={brieforaTheme}>
+      <AppShell
+        height="fill"
+        variant="elevated"
+        mobileNav={false}
+        sideNav={
+          <SideNav
+            aria-label="Primary navigation"
+            header={
+              <SideNavHeading
+                heading="Briefora"
+                subheading={
+                  state.activeProject
+                    ? `${state.activeProject.name} (${state.activeProject.client_label})`
+                    : 'No project selected'
+                }
+              />
+            }
+            footer={
+              <VStack gap={3} padding={3}>
+                <Divider />
+                {networkStatusIndicator}
+                <Switch
+                  label="Enable optional AI assistance (masked text only)"
+                  size="sm"
+                  value={state.aiEnabled}
+                  onChange={setAiEnabled}
+                />
+                {activeProjectSummary}
+                <Text type="supporting" color="secondary">
+                  Shortcuts: Alt+Shift+C copy brief · Alt+Down next item · Alt+Shift+F filter
+                </Text>
+              </VStack>
+            }
+          >
+            {renderSideNavItems()}
+          </SideNav>
+        }
+      >
+        <Layout
+          height="fill"
+          content={
+            <LayoutContent padding={0} isScrollable>
+              {mainWorkspaceContent}
+            </LayoutContent>
+          }
+        />
+      </AppShell>
     </Theme>
   );
 }

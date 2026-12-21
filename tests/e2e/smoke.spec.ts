@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import LZString from 'lz-string';
 
-test('completes create project -> paste request -> analyze -> review -> brief -> client link', async ({
+test('starts on landing page -> Get Started -> Request workspace -> analyze -> review -> brief -> client link', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -9,20 +9,15 @@ test('completes create project -> paste request -> analyze -> review -> brief ->
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Briefora' })).toBeVisible();
+  await expect(page.getByText(/Quote-or-Drop verified quotes/)).toBeVisible();
+  await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Unclear', { exact: true })).toBeVisible();
+  await expect(page.getByText('Missing', { exact: true })).toBeVisible();
 
-  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
-  await nav.getByRole('button', { name: 'Request' }).click();
-  await expect(page.getByRole('heading', { name: 'Project Required' })).toBeVisible();
-  await page.getByRole('button', { name: 'Go to Projects' }).click();
+  await page.getByRole('button', { name: 'Get Started' }).click();
 
-  await page.getByLabel('Project name').fill('Bakery Website');
-  await page.getByLabel('Client label').fill('Meera');
-  await page.getByRole('button', { name: 'Create project' }).click();
-  await expect(page.getByText(/Active project:\s*Bakery Website \(Meera\)/)).toBeVisible();
-
-  await nav.getByRole('button', { name: 'Request' }).click();
   await expect(
-    page.getByRole('heading', { name: /Client Request Input — Bakery Website/ }),
+    page.getByRole('heading', { name: /Client Request Input — Quick Brief/ }),
   ).toBeVisible();
 
   await page.getByLabel(/Use AI review when online/).uncheck();
@@ -31,17 +26,17 @@ test('completes create project -> paste request -> analyze -> review -> brief ->
     .fill(
       'We need 5 pages: home, menu, gallery, about, contact. Budget is INR 15000 with 50% advance. Launch ASAP please.',
     );
-  await page.getByRole('button', { name: 'Analyze request' }).click();
+  await page.getByRole('button', { name: /Analy[sz]e request/ }).click();
 
   await expect(
-    page.getByRole('heading', { name: /Review Extracted Points — Bakery Website/ }),
+    page.getByRole('heading', { name: /Review Extracted Points — Quick Brief/ }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Original request text' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Set Unclear' }).first().click();
   await page.getByRole('button', { name: 'Proceed to brief' }).click();
 
-  await expect(page.getByRole('heading', { name: /Project Brief — Bakery Website/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Project Brief — Quick Brief/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Deliverables Checklist' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Ranked Client Questions/ })).toBeVisible();
 

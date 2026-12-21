@@ -29,6 +29,7 @@ import {
   APP_SCREENS,
   createInitialAppState,
   deriveInitialScreenFromHash,
+  ensureQuickStartProject,
   getPendingStyleProposals,
   getScreenAvailability,
   validateDeleteConfirmation,
@@ -53,8 +54,9 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
     }
   });
 
-  it('exposes all 8 shell screens and derives initial screen from URL hash', () => {
+  it('exposes all 9 shell screens (including landing) and derives initial screen from URL hash', () => {
     expect(APP_SCREENS).toEqual([
+      'landing',
       'projects',
       'request',
       'review',
@@ -65,9 +67,12 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
       'settings',
     ]);
 
-    expect(deriveInitialScreenFromHash('')).toBe('projects');
+    expect(deriveInitialScreenFromHash('')).toBe('landing');
     expect(deriveInitialScreenFromHash('#q=abc123')).toBe('client_link');
     expect(deriveInitialScreenFromHash('#share=keyXYZ')).toBe('share');
+
+    const defaultState = createInitialAppState(true, '');
+    expect(defaultState.screen).toBe('landing');
 
     const offlineState = createInitialAppState(false, '#q=test');
     expect(offlineState.isOnline).toBe(false);
@@ -75,6 +80,7 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
   });
 
   it('gates project-scoped screens until an active project is selected', () => {
+    expect(getScreenAvailability('landing', null).available).toBe(true);
     expect(getScreenAvailability('projects', null).available).toBe(true);
     expect(getScreenAvailability('settings', null).available).toBe(true);
     expect(getScreenAvailability('client_link', null).available).toBe(true);
@@ -84,6 +90,32 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
     expect(getScreenAvailability('review', null).available).toBe(false);
     expect(getScreenAvailability('brief', null).available).toBe(false);
     expect(getScreenAvailability('changes', null).available).toBe(false);
+  });
+
+  it('creates a default Quick Brief project or reuses the active/first project for startWorkspace()', async () => {
+    const store = createTestStore();
+    stores.push(store);
+
+    const firstStart = await ensureQuickStartProject(store, null);
+    expect(firstStart.project.name).toBe('Quick Brief');
+    expect(firstStart.project.language).toBe('en');
+    expect(firstStart.project.hourly_rate).toBe(0);
+    expect(firstStart.projects).toHaveLength(1);
+
+    const reuseFirst = await ensureQuickStartProject(store, null);
+    expect(reuseFirst.project.id).toBe(firstStart.project.id);
+    expect(reuseFirst.projects).toHaveLength(1);
+
+    const custom = await createProject(store, {
+      name: 'Bakery Site',
+      clientLabel: 'Meera',
+      language: 'en',
+      hourlyRate: 1500,
+      currency: 'INR',
+    });
+    const reuseActive = await ensureQuickStartProject(store, custom);
+    expect(reuseActive.project.id).toBe(custom.id);
+    expect(reuseActive.projects).toHaveLength(2);
   });
 
   it('requires both checkbox confirmation and exact typed project name for permanent delete (BP §8.2)', () => {
