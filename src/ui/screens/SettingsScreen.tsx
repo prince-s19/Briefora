@@ -1,4 +1,18 @@
 import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { FormLayout } from '@astryxdesign/core/FormLayout';
+import { Grid } from '@astryxdesign/core/Grid';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Heading, Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { revisionPolicy } from '@/services/change';
 import { updateProject } from '@/services/project';
 import type { BrieforaStore, DecryptedProject, DeviceStyleProfileRow } from '@/services/runtime';
@@ -21,8 +35,7 @@ import { getPendingStyleProposals } from '@/ui/state/app-state';
 /**
  * Settings Screen — Project rate/language/revision policy (F25), device-wide StyleProfile (F22),
  * and explicit user approval/rejection of style proposals.
- * Governing spec: BP §7 (F01, F22, F25), §8.2, §12, §12.2, §12.3, §20.1; Fig 8; AGENTS.md §2.9.
- * TODO(ui-brief): awaiting user instructions (neutral unstyled semantic HTML only).
+ * Governing spec: BP §7 (F01, F22, F25), §8.2, §12, §12.2, §12.3, §20.1, §20.2; Fig 8; docs/ui-brief.md.
  */
 
 export interface SettingsScreenProps {
@@ -48,6 +61,34 @@ const PROJECT_LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   hinglish: 'Hinglish (hinglish)',
 };
 
+const UI_LANGUAGE_OPTIONS = UiLanguageSchema.options.map((lang) => ({
+  value: lang,
+  label: UI_LANGUAGE_LABELS[lang],
+}));
+
+const PROJECT_LANGUAGE_OPTIONS = SupportedLanguageSchema.options.map((lang) => ({
+  value: lang,
+  label: PROJECT_LANGUAGE_LABELS[lang],
+}));
+
+const TONE_OPTIONS = [
+  { value: 'formal', label: 'Formal' },
+  { value: 'friendly', label: 'Friendly' },
+  { value: 'short', label: 'Short' },
+];
+
+const REPLY_LENGTH_OPTIONS = [
+  { value: 'short', label: 'Short' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'detailed', label: 'Detailed' },
+];
+
+const ROUNDING_OPTIONS = [
+  { value: 'none', label: 'Exact (no rounding)' },
+  { value: '100', label: 'Nearest 100' },
+  { value: '500', label: 'Nearest 500' },
+];
+
 export function SettingsScreen({
   store,
   project,
@@ -61,11 +102,11 @@ export function SettingsScreen({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Project settings fields
-  const [hourlyRate, setHourlyRate] = useState('0');
+  const [hourlyRate, setHourlyRate] = useState<number>(0);
   const [currency, setCurrency] = useState('INR');
   const [projectLanguage, setProjectLanguage] = useState<SupportedLanguage>('en');
-  const [revisionRounds, setRevisionRounds] = useState('2');
-  const [extraRoundFee, setExtraRoundFee] = useState('0');
+  const [revisionRounds, setRevisionRounds] = useState<number>(2);
+  const [extraRoundFee, setExtraRoundFee] = useState<number>(0);
   const [savingProject, setSavingProject] = useState(false);
 
   // Device-wide StyleProfile fields (never linked to a project)
@@ -81,11 +122,11 @@ export function SettingsScreen({
     if (!project) {
       return;
     }
-    setHourlyRate(String(project.hourly_rate));
+    setHourlyRate(project.hourly_rate);
     setCurrency(project.currency);
     setProjectLanguage(project.language);
-    setRevisionRounds(String(project.revision_rounds));
-    setExtraRoundFee(String(project.extra_round_fee));
+    setRevisionRounds(project.revision_rounds);
+    setExtraRoundFee(project.extra_round_fee);
   }, [project]);
 
   const loadStyleProfile = useCallback(async () => {
@@ -114,19 +155,15 @@ export function SettingsScreen({
     setErrorMessage(null);
     setStatusMessage(null);
 
-    const parsedRate = Number(hourlyRate);
-    const parsedRounds = Number(revisionRounds);
-    const parsedExtraFee = Number(extraRoundFee);
-
-    if (!Number.isFinite(parsedRate) || parsedRate < 0) {
+    if (!Number.isFinite(hourlyRate) || hourlyRate < 0) {
       setErrorMessage('Hourly rate must be a non-negative number.');
       return;
     }
-    if (!Number.isInteger(parsedRounds) || parsedRounds < 0) {
+    if (!Number.isInteger(revisionRounds) || revisionRounds < 0) {
       setErrorMessage('Included revision rounds must be a non-negative whole number.');
       return;
     }
-    if (!Number.isFinite(parsedExtraFee) || parsedExtraFee < 0) {
+    if (!Number.isFinite(extraRoundFee) || extraRoundFee < 0) {
       setErrorMessage('Extra-round fee must be a non-negative number.');
       return;
     }
@@ -134,11 +171,11 @@ export function SettingsScreen({
     setSavingProject(true);
     try {
       await updateProject(store, project.id, {
-        hourlyRate: parsedRate,
+        hourlyRate,
         currency: currency.trim() || 'INR',
         language: projectLanguage,
-        revisionRounds: parsedRounds,
-        extraRoundFee: parsedExtraFee,
+        revisionRounds,
+        extraRoundFee,
       });
       setStatusMessage(`Saved settings for project "${project.name}".`);
       onProjectUpdated();
@@ -194,8 +231,11 @@ export function SettingsScreen({
     }
   };
 
-  const parsedRoundsPreview = Math.max(0, Math.floor(Number(revisionRounds) || 0));
-  const parsedFeePreview = Math.max(0, Number(extraRoundFee) || 0);
+  const parsedRoundsPreview = Math.max(
+    0,
+    Math.floor(Number.isFinite(revisionRounds) ? revisionRounds : 0),
+  );
+  const parsedFeePreview = Math.max(0, Number.isFinite(extraRoundFee) ? extraRoundFee : 0);
   const policyPreview = revisionPolicy(
     parsedRoundsPreview,
     parsedFeePreview,
@@ -206,284 +246,317 @@ export function SettingsScreen({
 
   return (
     <section aria-labelledby={`${sectionId}-heading`}>
-      {/* TODO(ui-brief): awaiting user instructions */}
-      <h2 id={`${sectionId}-heading`}>Settings</h2>
+      <VStack gap={5}>
+        <Heading level={2} id={`${sectionId}-heading`}>
+          Settings
+        </Heading>
 
-      {errorMessage && (
-        <div role="alert" aria-live="assertive">
-          {errorMessage}
-        </div>
-      )}
+        {errorMessage && (
+          <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />
+        )}
 
-      {statusMessage && (
-        <div role="status" aria-live="polite">
-          {statusMessage}
-        </div>
-      )}
+        {statusMessage && (
+          <Banner status="success" role="status" aria-live="polite" title={statusMessage} />
+        )}
 
-      <section aria-labelledby={`${sectionId}-project-heading`}>
-        <h3 id={`${sectionId}-project-heading`}>Active Project Settings (Rate &amp; Revisions)</h3>
-        {!project ? (
-          <p role="status">No active project selected. Open or create a project first.</p>
-        ) : (
-          <>
-            <p>
-              Editing settings for <strong>{project.name}</strong> ({project.client_label}).
-            </p>
-            <form
-              onSubmit={(e) => {
-                void handleSaveProjectSettings(e);
-              }}
-            >
-              <div>
-                <label htmlFor={`${sectionId}-hourly-rate`}>Hourly rate</label>
-                <input
-                  id={`${sectionId}-hourly-rate`}
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={hourlyRate}
-                  onChange={(e) => {
-                    setHourlyRate(e.target.value);
-                  }}
+        <section aria-labelledby={`${sectionId}-project-heading`}>
+          <Card>
+            <VStack gap={4}>
+              <Heading level={3} id={`${sectionId}-project-heading`}>
+                Active Project Settings (Rate &amp; Revisions)
+              </Heading>
+
+              {!project ? (
+                <EmptyState
+                  isCompact
+                  title="No active project selected"
+                  description="Open or create a project first to edit rate and revision settings."
                 />
-              </div>
+              ) : (
+                <>
+                  <Text color="secondary">
+                    Editing settings for <Text weight="semibold">{project.name}</Text> (
+                    {project.client_label}).
+                  </Text>
 
-              <div>
-                <label htmlFor={`${sectionId}-currency`}>Currency</label>
-                <input
-                  id={`${sectionId}-currency`}
-                  type="text"
-                  required
-                  value={currency}
-                  onChange={(e) => {
-                    setCurrency(e.target.value);
-                  }}
+                  <form
+                    onSubmit={(e) => {
+                      void handleSaveProjectSettings(e);
+                    }}
+                  >
+                    <FormLayout>
+                      <Grid columns={{ minWidth: 180, max: 3 }} gap={3}>
+                        <NumberInput
+                          id={`${sectionId}-hourly-rate`}
+                          label="Hourly rate"
+                          min={0}
+                          step={1}
+                          isRequired
+                          value={hourlyRate}
+                          onChange={setHourlyRate}
+                        />
+                        <TextInput
+                          id={`${sectionId}-currency`}
+                          label="Currency"
+                          isRequired
+                          value={currency}
+                          onChange={setCurrency}
+                        />
+                        <Selector
+                          id={`${sectionId}-project-lang`}
+                          label="Project input/output language"
+                          options={PROJECT_LANGUAGE_OPTIONS}
+                          value={projectLanguage}
+                          onChange={(value) => {
+                            const parsed = SupportedLanguageSchema.safeParse(value);
+                            if (parsed.success) {
+                              setProjectLanguage(parsed.data);
+                            }
+                          }}
+                        />
+                      </Grid>
+
+                      <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                        <NumberInput
+                          id={`${sectionId}-rev-rounds`}
+                          label="Included revision rounds"
+                          min={0}
+                          step={1}
+                          isIntegerOnly
+                          isRequired
+                          value={revisionRounds}
+                          onChange={setRevisionRounds}
+                        />
+                        <NumberInput
+                          id={`${sectionId}-extra-fee`}
+                          label="Extra revision round fee"
+                          min={0}
+                          step={1}
+                          isRequired
+                          value={extraRoundFee}
+                          onChange={setExtraRoundFee}
+                        />
+                      </Grid>
+
+                      <Card variant="muted" padding={3}>
+                        <Text aria-live="polite">
+                          <Text weight="semibold">Standard revision text (F25): </Text>
+                          {policyPreview}
+                        </Text>
+                      </Card>
+
+                      <HStack gap={2} wrap="wrap">
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          isLoading={savingProject}
+                          isDisabled={savingProject}
+                          label={
+                            savingProject ? 'Saving project settings...' : 'Save project settings'
+                          }
+                        />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          label="Open share export / import"
+                          onClick={onOpenShareExport}
+                        />
+                      </HStack>
+                    </FormLayout>
+                  </form>
+                </>
+              )}
+            </VStack>
+          </Card>
+        </section>
+
+        <section aria-labelledby={`${sectionId}-style-heading`}>
+          <Card>
+            <VStack gap={4}>
+              <VStack gap={1}>
+                <Heading level={3} id={`${sectionId}-style-heading`}>
+                  Device-Wide Style &amp; Language Preferences
+                </Heading>
+                <Text type="supporting" color="secondary">
+                  These preferences apply only to reply tone and formatting on this device. They
+                  carry no facts from any project.
+                </Text>
+              </VStack>
+
+              <form
+                onSubmit={(e) => {
+                  void handleSaveStyleSettings(e);
+                }}
+              >
+                <FormLayout>
+                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                    <Selector
+                      id={`${sectionId}-ui-lang`}
+                      label="Interface language"
+                      options={UI_LANGUAGE_OPTIONS}
+                      value={uiLanguage}
+                      onChange={(value) => {
+                        const parsed = UiLanguageSchema.safeParse(value);
+                        if (parsed.success) {
+                          onUiLanguageChange(parsed.data);
+                        }
+                      }}
+                    />
+                    <Selector
+                      id={`${sectionId}-tone`}
+                      label="Default reply tone"
+                      options={TONE_OPTIONS}
+                      value={tone}
+                      onChange={(value) => {
+                        const parsed = StyleProfileSchema.shape.tone.safeParse(value);
+                        if (parsed.success) {
+                          setTone(parsed.data);
+                        }
+                      }}
+                    />
+                  </Grid>
+
+                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                    <Selector
+                      id={`${sectionId}-reply-length`}
+                      label="Default reply length"
+                      options={REPLY_LENGTH_OPTIONS}
+                      value={replyLength}
+                      onChange={(value) => {
+                        const parsed = StyleProfileSchema.shape.reply_length.safeParse(value);
+                        if (parsed.success) {
+                          setReplyLength(parsed.data);
+                        }
+                      }}
+                    />
+                    <Selector
+                      id={`${sectionId}-rounding`}
+                      label="Amount display rounding"
+                      options={ROUNDING_OPTIONS}
+                      value={rounding}
+                      onChange={(value) => {
+                        const parsed = StyleProfileSchema.shape.rounding.safeParse(value);
+                        if (parsed.success) {
+                          setRounding(parsed.data);
+                        }
+                      }}
+                    />
+                  </Grid>
+
+                  <TextArea
+                    id={`${sectionId}-revision-text`}
+                    label="Default revision note"
+                    maxLength={500}
+                    htmlMaxLength={500}
+                    rows={3}
+                    value={revisionText}
+                    onChange={setRevisionText}
+                  />
+
+                  <HStack>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      isLoading={savingStyle}
+                      isDisabled={savingStyle}
+                      label={savingStyle ? 'Saving preferences...' : 'Save style preferences'}
+                    />
+                  </HStack>
+                </FormLayout>
+              </form>
+            </VStack>
+          </Card>
+        </section>
+
+        <section aria-labelledby={`${sectionId}-proposals-heading`}>
+          <Card>
+            <VStack gap={4}>
+              <HStack gap={2} align="center">
+                <Heading level={3} id={`${sectionId}-proposals-heading`}>
+                  Style Update Proposals
+                </Heading>
+                <Badge label={pendingProposals.length} />
+              </HStack>
+
+              <Text type="supporting" color="secondary">
+                Changes to your style profile are never applied silently. Proposals appear after 5
+                or more edits in the same direction for your explicit approval.
+              </Text>
+
+              {profile && (
+                <Card variant="muted" padding={3}>
+                  <HStack gap={3} wrap="wrap" align="center">
+                    <HStack gap={1} align="center">
+                      <Text type="supporting">Shorter:</Text>
+                      <Badge label={profile.edit_signals.shorter} />
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <Text type="supporting">Longer:</Text>
+                      <Badge label={profile.edit_signals.longer} />
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <Text type="supporting">More formal:</Text>
+                      <Badge label={profile.edit_signals.more_formal} />
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <Text type="supporting">More friendly:</Text>
+                      <Badge label={profile.edit_signals.more_friendly} />
+                    </HStack>
+                    <HStack gap={1} align="center">
+                      <Text type="supporting" weight="semibold">
+                        Total edits:
+                      </Text>
+                      <Badge label={profile.edit_signals.total_edits} variant="info" />
+                    </HStack>
+                  </HStack>
+                </Card>
+              )}
+
+              {pendingProposals.length === 0 ? (
+                <EmptyState
+                  isCompact
+                  title="No pending style proposals"
+                  description="Keep editing drafts and proposals will appear here when a consistent preference is detected."
                 />
-              </div>
-
-              <div>
-                <label htmlFor={`${sectionId}-project-lang`}>Project input/output language</label>
-                <select
-                  id={`${sectionId}-project-lang`}
-                  value={projectLanguage}
-                  onChange={(e) => {
-                    const parsed = SupportedLanguageSchema.safeParse(e.target.value);
-                    if (parsed.success) {
-                      setProjectLanguage(parsed.data);
-                    }
-                  }}
-                >
-                  {SupportedLanguageSchema.options.map((lang) => (
-                    <option key={lang} value={lang}>
-                      {PROJECT_LANGUAGE_LABELS[lang]}
-                    </option>
+              ) : (
+                <List hasDividers edge="flush">
+                  {pendingProposals.map((proposal) => (
+                    <ListItem
+                      key={proposal.direction}
+                      itemKey={proposal.direction}
+                      label={proposal.reason}
+                      endContent={
+                        <HStack gap={2} wrap="wrap">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            isDisabled={resolvingProposal}
+                            label={`Approve (${proposal.field}: ${proposal.suggestedValue})`}
+                            onClick={() => {
+                              void handleProposalDecision(proposal, true);
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            isDisabled={resolvingProposal}
+                            label="Reject"
+                            onClick={() => {
+                              void handleProposalDecision(proposal, false);
+                            }}
+                          />
+                        </HStack>
+                      }
+                    />
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor={`${sectionId}-rev-rounds`}>Included revision rounds</label>
-                <input
-                  id={`${sectionId}-rev-rounds`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-                  value={revisionRounds}
-                  onChange={(e) => {
-                    setRevisionRounds(e.target.value);
-                  }}
-                />
-              </div>
-
-              <div>
-                <label htmlFor={`${sectionId}-extra-fee`}>Extra revision round fee</label>
-                <input
-                  id={`${sectionId}-extra-fee`}
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={extraRoundFee}
-                  onChange={(e) => {
-                    setExtraRoundFee(e.target.value);
-                  }}
-                />
-              </div>
-
-              <p aria-live="polite">
-                <strong>Standard revision text (F25):</strong> {policyPreview}
-              </p>
-
-              <div>
-                <button type="submit" disabled={savingProject}>
-                  {savingProject ? 'Saving project settings...' : 'Save project settings'}
-                </button>
-                <button type="button" onClick={onOpenShareExport}>
-                  Open share export / import
-                </button>
-              </div>
-            </form>
-          </>
-        )}
-      </section>
-
-      <section aria-labelledby={`${sectionId}-style-heading`}>
-        <h3 id={`${sectionId}-style-heading`}>Device-Wide Style &amp; Language Preferences</h3>
-        <p>
-          These preferences apply only to reply tone and formatting on this device. They carry no
-          facts from any project.
-        </p>
-
-        <form
-          onSubmit={(e) => {
-            void handleSaveStyleSettings(e);
-          }}
-        >
-          <div>
-            <label htmlFor={`${sectionId}-ui-lang`}>Interface language</label>
-            <select
-              id={`${sectionId}-ui-lang`}
-              value={uiLanguage}
-              onChange={(e) => {
-                const parsed = UiLanguageSchema.safeParse(e.target.value);
-                if (parsed.success) {
-                  onUiLanguageChange(parsed.data);
-                }
-              }}
-            >
-              {UiLanguageSchema.options.map((lang) => (
-                <option key={lang} value={lang}>
-                  {UI_LANGUAGE_LABELS[lang]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`${sectionId}-tone`}>Default reply tone</label>
-            <select
-              id={`${sectionId}-tone`}
-              value={tone}
-              onChange={(e) => {
-                const parsed = StyleProfileSchema.shape.tone.safeParse(e.target.value);
-                if (parsed.success) {
-                  setTone(parsed.data);
-                }
-              }}
-            >
-              <option value="formal">Formal</option>
-              <option value="friendly">Friendly</option>
-              <option value="short">Short</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`${sectionId}-reply-length`}>Default reply length</label>
-            <select
-              id={`${sectionId}-reply-length`}
-              value={replyLength}
-              onChange={(e) => {
-                const parsed = StyleProfileSchema.shape.reply_length.safeParse(e.target.value);
-                if (parsed.success) {
-                  setReplyLength(parsed.data);
-                }
-              }}
-            >
-              <option value="short">Short</option>
-              <option value="medium">Medium</option>
-              <option value="detailed">Detailed</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`${sectionId}-rounding`}>Amount display rounding</label>
-            <select
-              id={`${sectionId}-rounding`}
-              value={rounding}
-              onChange={(e) => {
-                const parsed = StyleProfileSchema.shape.rounding.safeParse(e.target.value);
-                if (parsed.success) {
-                  setRounding(parsed.data);
-                }
-              }}
-            >
-              <option value="none">Exact (no rounding)</option>
-              <option value="100">Nearest 100</option>
-              <option value="500">Nearest 500</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`${sectionId}-revision-text`}>Default revision note</label>
-            <textarea
-              id={`${sectionId}-revision-text`}
-              maxLength={500}
-              rows={3}
-              value={revisionText}
-              onChange={(e) => {
-                setRevisionText(e.target.value);
-              }}
-            />
-          </div>
-
-          <button type="submit" disabled={savingStyle}>
-            {savingStyle ? 'Saving preferences...' : 'Save style preferences'}
-          </button>
-        </form>
-      </section>
-
-      <section aria-labelledby={`${sectionId}-proposals-heading`}>
-        <h3 id={`${sectionId}-proposals-heading`}>Style Update Proposals</h3>
-        <p>
-          Changes to your style profile are never applied silently. Proposals appear after 5 or more
-          edits in the same direction for your explicit approval.
-        </p>
-
-        {profile && (
-          <p>
-            Edit signals recorded — shorter: {String(profile.edit_signals.shorter)}, longer:{' '}
-            {String(profile.edit_signals.longer)}, more formal:{' '}
-            {String(profile.edit_signals.more_formal)}, more friendly:{' '}
-            {String(profile.edit_signals.more_friendly)} (total edits:{' '}
-            {String(profile.edit_signals.total_edits)}).
-          </p>
-        )}
-
-        {pendingProposals.length === 0 ? (
-          <p role="status">No pending style proposals.</p>
-        ) : (
-          <ul>
-            {pendingProposals.map((proposal) => (
-              <li key={proposal.direction}>
-                <p>{proposal.reason}</p>
-                <div>
-                  <button
-                    type="button"
-                    disabled={resolvingProposal}
-                    onClick={() => {
-                      void handleProposalDecision(proposal, true);
-                    }}
-                  >
-                    Approve ({proposal.field}: {proposal.suggestedValue})
-                  </button>
-                  <button
-                    type="button"
-                    disabled={resolvingProposal}
-                    onClick={() => {
-                      void handleProposalDecision(proposal, false);
-                    }}
-                  >
-                    Reject
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                </List>
+              )}
+            </VStack>
+          </Card>
+        </section>
+      </VStack>
     </section>
   );
 }

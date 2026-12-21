@@ -1,6 +1,10 @@
+import { Blockquote } from '@astryxdesign/core/Blockquote';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Icon } from '@astryxdesign/core/Icon';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Text } from '@astryxdesign/core/Text';
 import type { MatchType } from '@/shared/schemas';
-
-/* TODO(ui-brief): awaiting user instructions (AGENTS.md §2.9) */
 
 export interface QuoteBlockProps {
   quote: string;
@@ -19,9 +23,9 @@ const MATCH_TYPE_LABEL: Record<MatchType, string> = {
 };
 
 /**
- * Neutral accessible block displaying a verified quote, match type, sentence/span info,
+ * Accessible Astryx block displaying a verified quote, match type, sentence/span info,
  * and click/keyboard jump control to highlight the span in the original request text.
- * Governing spec: BP §8.2, §9.1, §20.1; Fig 5; AGENTS.md §2.9, §2.10.
+ * Governing spec: BP §8.2, §9.1, §20.1, §20.2; Fig 5; docs/ui-brief.md.
  */
 export function QuoteBlock({
   quote,
@@ -37,37 +41,52 @@ export function QuoteBlock({
 
   if (!hasVerifiedSpan) {
     return (
-      <div data-quote-match={matchType}>
-        <p>
-          <span>No verified quote in original text</span> ({MATCH_TYPE_LABEL[matchType]})
-        </p>
-      </div>
+      <Card variant="muted" padding={3} data-quote-match={matchType}>
+        <HStack gap={2} align="center" wrap="wrap">
+          <Icon icon="info" color="secondary" size="sm" />
+          <Text type="supporting" color="secondary">
+            No verified quote in original text ({MATCH_TYPE_LABEL[matchType]})
+          </Text>
+        </HStack>
+      </Card>
     );
   }
 
   return (
-    <div data-quote-match={matchType}>
-      <blockquote>{quote}</blockquote>
-      <p>
-        <span>{MATCH_TYPE_LABEL[matchType]}</span>
-        {sentenceNumber !== null ? <span> · Sentence {sentenceNumber}</span> : null}
-        <span>
-          {' '}
-          · Characters {spanStart}–{spanEnd}
-        </span>
-      </p>
-      {onJumpToSpan ? (
-        <button
-          type="button"
-          aria-pressed={isActive}
-          aria-label={`Jump to quote in request (characters ${String(spanStart)} to ${String(spanEnd)})`}
-          onClick={() => {
-            onJumpToSpan(spanStart, spanEnd);
-          }}
-        >
-          {isActive ? 'Highlighted in request' : 'Jump to quote in request'}
-        </button>
-      ) : null}
-    </div>
+    <Card variant={isActive ? 'green' : 'muted'} padding={3} data-quote-match={matchType}>
+      <VStack gap={2}>
+        <Blockquote>{quote}</Blockquote>
+
+        <HStack gap={2} wrap="wrap" align="center">
+          <Icon
+            icon={matchType === 'exact' ? 'check' : 'info'}
+            color={matchType === 'exact' ? 'green' : 'secondary'}
+            size="xsm"
+          />
+          <Text type="supporting" color="secondary">
+            {MATCH_TYPE_LABEL[matchType]}
+            {sentenceNumber !== null ? ` · Sentence ${String(sentenceNumber)}` : ''}
+            {` · Characters ${String(spanStart)}–${String(spanEnd)}`}
+          </Text>
+        </HStack>
+
+        {onJumpToSpan ? (
+          <HStack>
+            <Button
+              type="button"
+              size="sm"
+              variant={isActive ? 'primary' : 'secondary'}
+              icon={<Icon icon={isActive ? 'check' : 'search'} size="sm" />}
+              aria-pressed={isActive}
+              aria-label={`Jump to quote in request (characters ${String(spanStart)} to ${String(spanEnd)})`}
+              label={isActive ? 'Highlighted in request' : 'Jump to quote in request'}
+              onClick={() => {
+                onJumpToSpan(spanStart, spanEnd);
+              }}
+            />
+          </HStack>
+        ) : null}
+      </VStack>
+    </Card>
   );
 }

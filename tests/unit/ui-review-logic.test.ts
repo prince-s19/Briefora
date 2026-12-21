@@ -1,5 +1,9 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { GatedClaim, VerifierDropLogEntry } from '@/services/analysis';
+import { LabelBadge } from '@/ui/components/LabelBadge';
+import { QuoteBlock } from '@/ui/components/QuoteBlock';
 import {
   buildHighlightSegments,
   computeSentenceNumber,
@@ -168,6 +172,63 @@ describe('ReviewScreen pure view-model helpers (BP §8.2, §9, §11.1)', () => {
       expect(computeSentenceNumber(text, 45)).toBe(4);
       expect(computeSentenceNumber(text, -1)).toBeNull();
       expect(computeSentenceNumber(text, text.length)).toBeNull();
+    });
+  });
+
+  describe('LabelBadge and QuoteBlock Astryx components (BP §20.1, §20.2)', () => {
+    it('renders explicit text, icon, and ARIA metadata for each claim label', () => {
+      const confirmed = renderToStaticMarkup(createElement(LabelBadge, { label: 'Confirmed' }));
+      expect(confirmed).toContain('data-claim-label="Confirmed"');
+      expect(confirmed).toContain('Confirmed with verified quote');
+      expect(confirmed).toContain('>Confirmed<');
+      expect(confirmed).toContain('<svg');
+
+      const unclear = renderToStaticMarkup(createElement(LabelBadge, { label: 'Unclear' }));
+      expect(unclear).toContain('data-claim-label="Unclear"');
+      expect(unclear).toContain('Unclear — needs client clarification');
+      expect(unclear).toContain('>Unclear<');
+      expect(unclear).toContain('<svg');
+
+      const missing = renderToStaticMarkup(createElement(LabelBadge, { label: 'Missing' }));
+      expect(missing).toContain('data-claim-label="Missing"');
+      expect(missing).toContain('Missing — not stated in request');
+      expect(missing).toContain('>Missing<');
+      expect(missing).toContain('<svg');
+    });
+
+    it('renders verified quote block with match type, span, and jump action', () => {
+      const html = renderToStaticMarkup(
+        createElement(QuoteBlock, {
+          quote: 'Need 5 pages by 10 May.',
+          matchType: 'exact',
+          spanStart: 0,
+          spanEnd: 23,
+          sentenceNumber: 1,
+          isActive: false,
+          onJumpToSpan: () => undefined,
+        }),
+      );
+      expect(html).toContain('data-quote-match="exact"');
+      expect(html).toContain('<blockquote');
+      expect(html).toContain('Need 5 pages by 10 May.');
+      expect(html).toContain('Exact quote match');
+      expect(html).toContain('Sentence 1');
+      expect(html).toContain('Characters 0–23');
+      expect(html).toContain('Jump to quote in request');
+    });
+
+    it('renders explicit fallback when no verified quote exists', () => {
+      const html = renderToStaticMarkup(
+        createElement(QuoteBlock, {
+          quote: '',
+          matchType: 'none',
+          spanStart: -1,
+          spanEnd: -1,
+        }),
+      );
+      expect(html).toContain('data-quote-match="none"');
+      expect(html).toContain('No verified quote in original text');
+      expect(html).not.toContain('<blockquote');
     });
   });
 });

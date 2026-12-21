@@ -1,4 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Grid } from '@astryxdesign/core/Grid';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { Heading, Text } from '@astryxdesign/core/Text';
+import { Token } from '@astryxdesign/core/Token';
 import {
   applyConfidenceGate,
   type AnalyzeRequestResult,
@@ -10,8 +23,6 @@ import type { switchProject } from '@/services/project';
 import type { ClaimLabel } from '@/shared/schemas';
 import { LabelBadge } from '@/ui/components/LabelBadge';
 import { QuoteBlock } from '@/ui/components/QuoteBlock';
-
-/* TODO(ui-brief): awaiting user instructions (AGENTS.md §2.9) */
 
 type DecryptedProject = NonNullable<Awaited<ReturnType<typeof switchProject>>>;
 
@@ -228,10 +239,14 @@ function hasVerifiedQuote(
   );
 }
 
+function isLabelFilter(value: string): value is LabelFilter {
+  return value === 'all' || value === 'Confirmed' || value === 'Unclear' || value === 'Missing';
+}
+
 /**
- * Neutral accessible Review screen showing original request text alongside extracted claims,
- * label filters, active quote `<mark>` highlighting, vague-term flags, and confidence gating controls.
- * Governing spec: BP §7 (F07-F10), §8.2, §9, §9.1, §11.1, §19, §20.1; Fig 4, Fig 5, Fig 10; AGENTS.md §2.9, §2.10.
+ * Accessible Astryx Review screen showing original request text alongside extracted claims,
+ * label filter tabs, active quote `<mark>` highlighting, vague-term flags, and confidence gating controls.
+ * Governing spec: BP §7 (F07-F10), §8.2, §9, §9.1, §11.1, §19, §20.1, §20.2; Fig 4, Fig 5, Fig 10; docs/ui-brief.md.
  */
 export function ReviewScreen({
   project,
@@ -263,13 +278,18 @@ export function ReviewScreen({
   if (analysis === null) {
     return (
       <section aria-labelledby="review-screen-heading">
-        <h2 id="review-screen-heading">Review Extracted Points — {project.name}</h2>
-        <p role="status">
-          No request has been analyzed yet. Paste or upload a client request first.
-        </p>
-        <button type="button" disabled>
-          Proceed to brief
-        </button>
+        <VStack gap={4}>
+          <Heading level={2} id="review-screen-heading">
+            Review Extracted Points — {project.name}
+          </Heading>
+          <Card>
+            <EmptyState
+              title="No request analyzed yet"
+              description="Paste or upload a client request first."
+              actions={<Button type="button" isDisabled label="Proceed to brief" />}
+            />
+          </Card>
+        </VStack>
       </section>
     );
   }
@@ -331,215 +351,346 @@ export function ReviewScreen({
 
   return (
     <section aria-labelledby="review-screen-heading">
-      <h2 id="review-screen-heading">Review Extracted Points — {project.name}</h2>
+      <VStack gap={5}>
+        <Heading level={2} id="review-screen-heading">
+          Review Extracted Points — {project.name}
+        </Heading>
 
-      <p role="status" aria-live="polite">
-        {analysis.aiUsed
-          ? 'Reviewed with AI on masked text and verified on device with Quote-or-Drop.'
-          : (analysis.aiNotice ?? 'Reviewed locally in rule-only mode with Quote-or-Drop.')}
-      </p>
+        <Banner
+          status={analysis.aiUsed ? 'info' : 'warning'}
+          role="status"
+          aria-live="polite"
+          title={
+            analysis.aiUsed
+              ? 'Reviewed with AI on masked text and verified on device with Quote-or-Drop.'
+              : (analysis.aiNotice ?? 'Reviewed locally in rule-only mode with Quote-or-Drop.')
+          }
+        />
 
-      <section aria-labelledby="confidence-summary-heading">
-        <h3 id="confidence-summary-heading">Confidence gating summary</h3>
-        <ul>
-          <li>Applied (&gt;= 0.80): {bucketGroups.auto_apply.length}</li>
-          <li>Quick check (0.50–0.79): {bucketGroups.quick_check.length}</li>
-          <li>
-            Manual decision required (&lt; 0.50): {bucketGroups.manual_decision.length} (
-            {unresolvedManualCount} remaining)
-          </li>
-          <li>Unscored (offline / unconfigured): {bucketGroups.unscored.length}</li>
-        </ul>
-      </section>
-
-      <div role="group" aria-label="Filter claims by label">
-        {(['all', 'Confirmed', 'Unclear', 'Missing'] as const).map((filterOption) => (
-          <button
-            key={filterOption}
-            type="button"
-            aria-pressed={labelFilter === filterOption}
-            onClick={() => {
-              setLabelFilter(filterOption);
-            }}
-          >
-            {filterOption === 'all' ? 'All' : filterOption} ({labelCounts[filterOption]})
-          </button>
-        ))}
-      </div>
-
-      {/* TODO(ui-brief): awaiting user instructions for side-by-side desktop / stacked mobile layout (BP §8.2, §19.1) */}
-      <div>
-        <section aria-labelledby="original-request-heading">
-          <h3 id="original-request-heading">Original request text</h3>
-          {jumpAnnouncement !== null ? (
-            <p role="status" aria-live="polite">
-              {jumpAnnouncement}
-            </p>
-          ) : null}
-          <pre>
-            {highlightSegments.map((segment, index) =>
-              segment.highlighted ? (
-                <mark
-                  key={`seg-${String(index)}`}
-                  ref={activeMarkRef}
-                  tabIndex={-1}
-                  aria-label="Selected quote span"
-                >
-                  {segment.text}
-                </mark>
-              ) : (
-                <span key={`seg-${String(index)}`}>{segment.text}</span>
-              ),
-            )}
-          </pre>
-
-          {hasMaskedDiff ? (
-            <details>
-              <summary>Masked request text (PII removed before any AI call)</summary>
-              <pre>{analysis.maskedText}</pre>
-            </details>
-          ) : null}
+        <section aria-labelledby="confidence-summary-heading">
+          <VStack gap={2}>
+            <Heading level={3} id="confidence-summary-heading">
+              Confidence gating summary
+            </Heading>
+            <Grid columns={{ minWidth: 180, max: 4 }} gap={3}>
+              <Card variant="green" padding={3}>
+                <HStack justify="between" align="center" gap={2}>
+                  <Text type="supporting" weight="medium">
+                    Applied (&gt;= 0.80)
+                  </Text>
+                  <Badge variant="success" label={bucketGroups.auto_apply.length} />
+                </HStack>
+              </Card>
+              <Card variant="yellow" padding={3}>
+                <HStack justify="between" align="center" gap={2}>
+                  <Text type="supporting" weight="medium">
+                    Quick check (0.50–0.79)
+                  </Text>
+                  <Badge variant="warning" label={bucketGroups.quick_check.length} />
+                </HStack>
+              </Card>
+              <Card variant={unresolvedManualCount > 0 ? 'red' : 'muted'} padding={3}>
+                <HStack justify="between" align="center" gap={2}>
+                  <Text type="supporting" weight="medium">
+                    Manual (&lt; 0.50, {String(unresolvedManualCount)} left)
+                  </Text>
+                  <Badge variant="error" label={bucketGroups.manual_decision.length} />
+                </HStack>
+              </Card>
+              <Card variant="muted" padding={3}>
+                <HStack justify="between" align="center" gap={2}>
+                  <Text type="supporting" weight="medium">
+                    Unscored (local)
+                  </Text>
+                  <Badge variant="neutral" label={bucketGroups.unscored.length} />
+                </HStack>
+              </Card>
+            </Grid>
+          </VStack>
         </section>
 
-        <section aria-labelledby="extracted-points-heading">
-          <h3 id="extracted-points-heading">Extracted points ({filteredClaims.length})</h3>
-
-          {filteredClaims.length === 0 ? (
-            <p>No points match the selected filter.</p>
-          ) : (
-            <ul>
-              {filteredClaims.map((claim) => {
-                const bucket = getConfidenceBucket(claim);
-                const isResolved = effectiveResolvedClaimIds.has(claim.id);
-                const vagueFlags = extractVagueTermFlags(claim, analysis.dropLog);
-                const quoteVerified = hasVerifiedQuote(claim);
-                const isActive =
-                  activeSpan !== null &&
-                  activeSpan.start === claim.span_start &&
-                  activeSpan.end === claim.span_end;
-                const sentenceNumber =
-                  claim.span_start >= 0
-                    ? computeSentenceNumber(displayText, claim.span_start)
-                    : null;
-
-                return (
-                  <li key={claim.id}>
-                    <article aria-label={claim.point}>
-                      <p>
-                        <LabelBadge label={claim.label} /> <strong>{claim.point}</strong>
-                        {claim.slot !== undefined ? <span> · Slot: {claim.slot}</span> : null}
-                      </p>
-
-                      <p>
-                        <span>{CONFIDENCE_BUCKET_LABEL[bucket]}</span>
-                        {claim.confidence !== null ? (
-                          <span> (score: {claim.confidence.toFixed(2)})</span>
-                        ) : null}
-                        {bucket === 'manual_decision' || bucket === 'quick_check' ? (
-                          <span> · {isResolved ? 'Decision recorded' : 'Needs your review'}</span>
-                        ) : null}
-                      </p>
-
-                      <p>Reason: {claim.reason}</p>
-
-                      {vagueFlags.length > 0 ? (
-                        <p role="note">Vague or relative terms flagged: {vagueFlags.join(', ')}</p>
-                      ) : null}
-
-                      <QuoteBlock
-                        quote={claim.quote}
-                        matchType={claim.match_type}
-                        spanStart={claim.span_start}
-                        spanEnd={claim.span_end}
-                        sentenceNumber={sentenceNumber}
-                        isActive={isActive}
-                        onJumpToSpan={handleJumpToSpan}
-                      />
-
-                      <div role="group" aria-label={`Review actions for ${claim.point}`}>
-                        {bucket === 'quick_check' || bucket === 'manual_decision' ? (
-                          <button
-                            type="button"
-                            disabled={claim.label === 'Confirmed' && !quoteVerified}
-                            onClick={() => {
-                              handleDecision(claim, claim.label);
-                            }}
-                          >
-                            Accept as {claim.label}
-                          </button>
-                        ) : null}
-
-                        {quoteVerified ? (
-                          <button
-                            type="button"
-                            aria-pressed={claim.label === 'Confirmed'}
-                            onClick={() => {
-                              handleDecision(claim, 'Confirmed');
-                            }}
-                          >
-                            Set Confirmed
-                          </button>
-                        ) : null}
-
-                        <button
-                          type="button"
-                          aria-pressed={claim.label === 'Unclear'}
-                          onClick={() => {
-                            handleDecision(claim, 'Unclear');
-                          }}
-                        >
-                          Set Unclear
-                        </button>
-
-                        <button
-                          type="button"
-                          aria-pressed={claim.label === 'Missing'}
-                          onClick={() => {
-                            handleDecision(claim, 'Missing');
-                          }}
-                        >
-                          Set Missing
-                        </button>
-                      </div>
-                    </article>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {analysis.dropLog.length > 0 ? (
-        <details>
-          <summary>Quote-or-Drop verifier log ({analysis.dropLog.length} entries)</summary>
-          <ul>
-            {analysis.dropLog.map((entry, idx) => (
-              <li key={`drop-${String(idx)}`}>
-                <strong>{entry.point}</strong>: {entry.originalLabel} -&gt; {entry.resultingLabel} (
-                {entry.reason})
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-
-      <footer>
-        {!canProceed ? (
-          <p id={manualNoticeId} role="alert">
-            {unresolvedManualCount} low-confidence (&lt; 0.50) claim(s) require a manual decision
-            before proceeding to the brief.
-          </p>
-        ) : null}
-        <button
-          type="button"
-          disabled={!canProceed}
-          aria-describedby={!canProceed ? manualNoticeId : undefined}
-          onClick={onProceedToBrief}
+        <TabList
+          role="tablist"
+          aria-label="Filter claims by label"
+          hasDivider
+          value={labelFilter}
+          onChange={(nextValue) => {
+            if (isLabelFilter(nextValue)) {
+              setLabelFilter(nextValue);
+            }
+          }}
         >
-          Proceed to brief
-        </button>
-      </footer>
+          <Tab value="all" label="All" endContent={<Badge label={labelCounts.all} />} />
+          <Tab
+            value="Confirmed"
+            label="Confirmed"
+            endContent={<Badge variant="success" label={labelCounts.Confirmed} />}
+          />
+          <Tab
+            value="Unclear"
+            label="Unclear"
+            endContent={<Badge variant="warning" label={labelCounts.Unclear} />}
+          />
+          <Tab
+            value="Missing"
+            label="Missing"
+            endContent={<Badge variant="error" label={labelCounts.Missing} />}
+          />
+        </TabList>
+
+        <Grid columns={{ minWidth: 300, max: 2 }} gap={4} align="start">
+          <section aria-labelledby="original-request-heading">
+            <Card>
+              <VStack gap={3}>
+                <Heading level={3} id="original-request-heading">
+                  Original request text
+                </Heading>
+
+                {jumpAnnouncement !== null ? (
+                  <Banner status="info" role="status" aria-live="polite" title={jumpAnnouncement} />
+                ) : null}
+
+                <Card variant="muted" padding={3}>
+                  <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm">
+                    {highlightSegments.map((segment, index) =>
+                      segment.highlighted ? (
+                        <mark
+                          key={`seg-${String(index)}`}
+                          ref={activeMarkRef}
+                          tabIndex={-1}
+                          aria-label="Selected quote span"
+                        >
+                          {segment.text}
+                        </mark>
+                      ) : (
+                        segment.text
+                      ),
+                    )}
+                  </pre>
+                </Card>
+
+                {hasMaskedDiff ? (
+                  <Collapsible
+                    defaultIsOpen={false}
+                    trigger="Masked request text (PII removed before any AI call)"
+                  >
+                    <Card variant="muted" padding={3}>
+                      <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm">
+                        {analysis.maskedText}
+                      </pre>
+                    </Card>
+                  </Collapsible>
+                ) : null}
+              </VStack>
+            </Card>
+          </section>
+
+          <section aria-labelledby="extracted-points-heading">
+            <VStack gap={3}>
+              <HStack gap={2} align="center">
+                <Heading level={3} id="extracted-points-heading">
+                  Extracted points
+                </Heading>
+                <Badge label={filteredClaims.length} />
+              </HStack>
+
+              {filteredClaims.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    isCompact
+                    title="No matching points"
+                    description="No points match the selected label filter."
+                  />
+                </Card>
+              ) : (
+                <VStack gap={3}>
+                  {filteredClaims.map((claim) => {
+                    const bucket = getConfidenceBucket(claim);
+                    const isResolved = effectiveResolvedClaimIds.has(claim.id);
+                    const vagueFlags = extractVagueTermFlags(claim, analysis.dropLog);
+                    const quoteVerified = hasVerifiedQuote(claim);
+                    const isActive =
+                      activeSpan !== null &&
+                      activeSpan.start === claim.span_start &&
+                      activeSpan.end === claim.span_end;
+                    const sentenceNumber =
+                      claim.span_start >= 0
+                        ? computeSentenceNumber(displayText, claim.span_start)
+                        : null;
+
+                    return (
+                      <Card key={claim.id}>
+                        <article aria-label={claim.point}>
+                          <VStack gap={3}>
+                            <HStack gap={2} align="center" wrap="wrap">
+                              <LabelBadge label={claim.label} />
+                              <Text weight="semibold">{claim.point}</Text>
+                              {claim.slot !== undefined ? (
+                                <Token size="sm" color="gray" label={`Slot: ${claim.slot}`} />
+                              ) : null}
+                            </HStack>
+
+                            <HStack gap={2} align="center" wrap="wrap">
+                              <Icon
+                                icon={
+                                  bucket === 'auto_apply'
+                                    ? 'check'
+                                    : bucket === 'quick_check'
+                                      ? 'warning'
+                                      : bucket === 'manual_decision'
+                                        ? 'error'
+                                        : 'info'
+                                }
+                                color={
+                                  bucket === 'auto_apply'
+                                    ? 'green'
+                                    : bucket === 'quick_check'
+                                      ? 'warning'
+                                      : bucket === 'manual_decision'
+                                        ? 'error'
+                                        : 'secondary'
+                                }
+                                size="xsm"
+                              />
+                              <Text type="supporting" color="secondary">
+                                {CONFIDENCE_BUCKET_LABEL[bucket]}
+                                {claim.confidence !== null
+                                  ? ` (score: ${claim.confidence.toFixed(2)})`
+                                  : ''}
+                                {bucket === 'manual_decision' || bucket === 'quick_check'
+                                  ? ` · ${isResolved ? 'Decision recorded' : 'Needs your review'}`
+                                  : ''}
+                              </Text>
+                            </HStack>
+
+                            <Text>Reason: {claim.reason}</Text>
+
+                            {vagueFlags.length > 0 ? (
+                              <Banner
+                                status="warning"
+                                role="note"
+                                title="Vague or relative terms flagged"
+                                description={vagueFlags.join(', ')}
+                              />
+                            ) : null}
+
+                            <QuoteBlock
+                              quote={claim.quote}
+                              matchType={claim.match_type}
+                              spanStart={claim.span_start}
+                              spanEnd={claim.span_end}
+                              sentenceNumber={sentenceNumber}
+                              isActive={isActive}
+                              onJumpToSpan={handleJumpToSpan}
+                            />
+
+                            <HStack
+                              role="group"
+                              aria-label={`Review actions for ${claim.point}`}
+                              gap={2}
+                              wrap="wrap"
+                            >
+                              {bucket === 'quick_check' || bucket === 'manual_decision' ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="primary"
+                                  isDisabled={claim.label === 'Confirmed' && !quoteVerified}
+                                  label={`Accept as ${claim.label}`}
+                                  onClick={() => {
+                                    handleDecision(claim, claim.label);
+                                  }}
+                                />
+                              ) : null}
+
+                              {quoteVerified ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={claim.label === 'Confirmed' ? 'primary' : 'secondary'}
+                                  aria-pressed={claim.label === 'Confirmed'}
+                                  label="Set Confirmed"
+                                  onClick={() => {
+                                    handleDecision(claim, 'Confirmed');
+                                  }}
+                                />
+                              ) : null}
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={claim.label === 'Unclear' ? 'primary' : 'secondary'}
+                                aria-pressed={claim.label === 'Unclear'}
+                                label="Set Unclear"
+                                onClick={() => {
+                                  handleDecision(claim, 'Unclear');
+                                }}
+                              />
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={claim.label === 'Missing' ? 'primary' : 'secondary'}
+                                aria-pressed={claim.label === 'Missing'}
+                                label="Set Missing"
+                                onClick={() => {
+                                  handleDecision(claim, 'Missing');
+                                }}
+                              />
+                            </HStack>
+                          </VStack>
+                        </article>
+                      </Card>
+                    );
+                  })}
+                </VStack>
+              )}
+            </VStack>
+          </section>
+        </Grid>
+
+        {analysis.dropLog.length > 0 ? (
+          <Card>
+            <Collapsible
+              defaultIsOpen={false}
+              trigger={`Quote-or-Drop verifier log (${String(analysis.dropLog.length)} entries)`}
+            >
+              <List hasDividers edge="flush">
+                {analysis.dropLog.map((entry, idx) => (
+                  <ListItem
+                    key={`drop-${String(idx)}`}
+                    label={entry.point}
+                    description={`${entry.originalLabel} -> ${entry.resultingLabel} (${entry.reason})`}
+                  />
+                ))}
+              </List>
+            </Collapsible>
+          </Card>
+        ) : null}
+
+        <footer>
+          <VStack gap={3}>
+            {!canProceed ? (
+              <Banner
+                status="error"
+                role="alert"
+                id={manualNoticeId}
+                title={`${String(unresolvedManualCount)} low-confidence (< 0.50) claim(s) require a manual decision before proceeding to the brief.`}
+              />
+            ) : null}
+            <HStack>
+              <Button
+                type="button"
+                variant="primary"
+                isDisabled={!canProceed}
+                aria-describedby={!canProceed ? manualNoticeId : undefined}
+                label="Proceed to brief"
+                onClick={onProceedToBrief}
+              />
+            </HStack>
+          </VStack>
+        </footer>
+      </VStack>
     </section>
   );
 }
