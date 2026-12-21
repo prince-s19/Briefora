@@ -59,6 +59,15 @@ Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf
 | `lz-string`              | `^1.5.0` | Client answer link `#` fragment & WhatsApp-safe reply code compression (BP §13.2, Fig 7)        | MIT        | Zero dependencies, zero network calls, pure string compression (~1.5 KB gzipped).                                                          |
 | `fake-indexeddb` _(dev)_ | `^6.2.9` | Pure JS in-memory IndexedDB shim for Vitest unit & property tests                               | Apache-2.0 | Dev-only test dependency; never bundled in `dist/`.                                                                                        |
 
+### Design System Dependencies Added (`Q-001` Step 1 — Astryx Design)
+
+| Package                       | Purpose                                                     | Licence | Notes                                                          |
+| ----------------------------- | ----------------------------------------------------------- | ------- | -------------------------------------------------------------- |
+| `@astryxdesign/core`          | Accessible React UI component library & `<Theme>` provider  | MIT     | Zero network telemetry; paired with `reset.css` & `astryx.css` |
+| `@stylexjs/stylex`            | StyleX styling runtime peer dependency                      | MIT     | Required peer dependency for `@astryxdesign/core`              |
+| `@astryxdesign/theme-neutral` | Neutral theme chosen in `Q-001` Step 1                      | MIT     | Restrained true-neutral palette matching BP §20.1              |
+| `@astryxdesign/cli` _(dev)_   | CLI for `astryx init`, `theme add`, `doctor`, and templates | MIT     | Dev-only CLI tool                                              |
+
 ### Core-to-Services & UI Shell Integration (Integrated)
 
 - `src/services/analysis.ts` (`createDefaultAnalysisCorePort`) and `src/services/change.ts` (`createDefaultScopeCorePort`, `computeChangeOrderAmount`, `revisionPolicy`) wire `src/core/` exports directly (`maskPersonalData`, `segment`, `extractPoints`, `labelPoints`, `verifyQuotes`, `composeBrief`, `buildChecklist`, `rankQuestions`, `quoteReadiness`, `checkScopeChange`, `computeChangeOrderAmount`, `revisionPolicy`) while retaining `AnalysisCorePort` and `ScopeCorePort` overrides for isolated unit tests.

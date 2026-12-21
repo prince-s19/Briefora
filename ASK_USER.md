@@ -18,7 +18,13 @@ Question: Please confirm or specify the UI brief (`docs/ui-brief.md`) covering:
 7. Motion: whether any animation/transitions are wanted (confirm BP §20.2 150-200ms fades with reduced-motion support, or disable).
 Blocked: Styled UI screens in P2+ (neutral `TODO(ui-brief)` placeholders are used until answered).
 Default if unanswered: none, blocked
-Answer:
+Answer: RESOLVED in `docs/ui-brief.md` (2026-12-20 via `/grill-me`):
+1. Landing Page with product details + "Get Started" CTA -> Request & Analysis workspace (auto-selecting/creating default project if none).
+2. Astryx `@astryxdesign/theme-neutral` following OS light/dark (`reset.css`) + `defineTheme({ extends: neutralTheme, ... })` for Confirmed/Unclear/Missing semantic tints only.
+3. Bundled Figtree (Latin) + Noto Sans Tamil + Noto Sans Devanagari + `system-ui` fallback.
+4. BP §19.1 responsive layout (Phone <640px 1-col + bottom tabs + sticky action bar; Tablet 640-1024px 2-col; Desktop >1024px 3-col with keyboard shortcuts).
+5. BP §20.2 icons & labels: Confirmed (green check + tint), Unclear (amber triangle + tint), Missing (red circle + tint), "To be confirmed" dashed box.
+6. Plain direct copy (English finalized, TA/HI `TODO(i18n)` fallback) + 150-200ms fades respecting `prefers-reduced-motion`.
 ```
 
 ---

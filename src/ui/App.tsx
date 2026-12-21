@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Theme } from '@astryxdesign/core/theme';
+import { defaultThemeSlug, themes } from '@/astryx-themes';
 import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
 import {
   copyTextToClipboard,
@@ -228,167 +230,169 @@ export function App() {
       : EMPTY_RESOLVED_CLAIM_IDS;
 
   return (
-    <div>
-      {/* TODO(ui-brief): awaiting user instructions */}
-      <header aria-labelledby={headingId}>
-        <h1 id={headingId}>Briefora</h1>
+    <Theme theme={themes[defaultThemeSlug]}>
+      <div>
+        {/* TODO(ui-brief): awaiting full UI brief answers in ASK_USER.md Q-001 */}
+        <header aria-labelledby={headingId}>
+          <h1 id={headingId}>Briefora</h1>
 
-        <div role="status" aria-live="polite">
-          {state.isOnline
-            ? 'Network status: Online'
-            : 'Network status: Offline — local rules and briefs work without network; AI features are unavailable.'}
-        </div>
-
-        <div>
-          <input
-            id="briefora-ai-toggle"
-            type="checkbox"
-            checked={state.aiEnabled}
-            onChange={(e) => {
-              setAiEnabled(e.target.checked);
-            }}
-          />
-          <label htmlFor="briefora-ai-toggle">
-            Enable optional AI assistance (masked text only)
-          </label>
-        </div>
-
-        <p>
-          Active project:{' '}
-          {state.activeProject
-            ? `${state.activeProject.name} (${state.activeProject.client_label})`
-            : 'None selected'}{' '}
-          | UI language: {state.uiLanguage}
-        </p>
-
-        <nav aria-label="Primary navigation">
-          <ul>
-            {APP_SCREENS.map((screenId) => (
-              <li key={screenId}>
-                <button
-                  type="button"
-                  aria-current={state.screen === screenId ? 'page' : undefined}
-                  onClick={() => {
-                    setScreen(screenId);
-                  }}
-                >
-                  {SCREEN_LABELS[screenId]}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
-
-      <main>
-        {state.error && (
-          <div role="alert" aria-live="assertive">
-            {state.error}
+          <div role="status" aria-live="polite">
+            {state.isOnline
+              ? 'Network status: Online'
+              : 'Network status: Offline — local rules and briefs work without network; AI features are unavailable.'}
           </div>
-        )}
 
-        {!availability.available ? (
-          <section aria-label="Project required">
-            <h2>Project Required</h2>
-            <p role="status">{availability.reason}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setScreen('projects');
+          <div>
+            <input
+              id="briefora-ai-toggle"
+              type="checkbox"
+              checked={state.aiEnabled}
+              onChange={(e) => {
+                setAiEnabled(e.target.checked);
               }}
-            >
-              Go to Projects
-            </button>
-          </section>
-        ) : state.screen === 'projects' ? (
-          <ProjectsScreen
-            store={store}
-            activeProjectId={state.activeProjectId}
-            onSelectProject={(id) => {
-              void selectProject(id);
-            }}
-            onProjectsChanged={() => {
-              void refreshProjects();
-            }}
-          />
-        ) : state.screen === 'request' && state.activeProject !== null ? (
-          <RequestScreen
-            store={store}
-            project={state.activeProject}
-            aiEnabled={state.aiEnabled}
-            onToggleAi={setAiEnabled}
-            onParseFile={handleParseFile}
-            onAnalysisComplete={(result) => {
-              setLatestAnalysis(result);
-              setScreen('review');
-            }}
-          />
-        ) : state.screen === 'review' && state.activeProject !== null ? (
-          <ReviewScreen
-            project={state.activeProject}
-            analysis={state.latestAnalysis}
-            resolvedClaimIds={activeResolvedClaimIds}
-            onResolveClaim={handleResolveClaim}
-            onOverrideLabel={handleOverrideLabel}
-            onProceedToBrief={() => {
-              setScreen('brief');
-            }}
-          />
-        ) : state.screen === 'brief' && state.activeProject !== null ? (
-          <BriefScreen
-            store={store}
-            project={state.activeProject}
-            analysis={state.latestAnalysis}
-            onExportBrief={handleExportBrief}
-            onCopyText={handleCopyText}
-            onOpenClientLink={handleOpenClientLink}
-          />
-        ) : state.screen === 'changes' && state.activeProject !== null ? (
-          <ChangesScreen
-            store={store}
-            project={state.activeProject}
-            aiEnabled={state.aiEnabled && state.isOnline}
-            onProjectUpdated={() => {
-              void refreshActiveProject();
-            }}
-          />
-        ) : state.screen === 'client_link' ? (
-          <ClientLinkScreen
-            store={store}
-            project={state.activeProject}
-            initialHash={currentHash}
-            onReplyApplied={() => {
-              void refreshActiveProject();
-            }}
-            uiLanguage={state.uiLanguage}
-          />
-        ) : state.screen === 'share' ? (
-          <ShareImportScreen
-            store={store}
-            project={state.activeProject}
-            initialHash={currentHash}
-            onProjectImported={(projectId) => {
-              void handleProjectImported(projectId);
-            }}
-            uiLanguage={state.uiLanguage}
-          />
-        ) : (
-          <SettingsScreen
-            store={store}
-            project={state.activeProject}
-            uiLanguage={state.uiLanguage}
-            onUiLanguageChange={(lang) => {
-              void changeUiLanguage(lang);
-            }}
-            onProjectUpdated={() => {
-              void refreshActiveProject();
-            }}
-            onOpenShareExport={() => {
-              setScreen('share');
-            }}
-          />
-        )}
-      </main>
-    </div>
+            />
+            <label htmlFor="briefora-ai-toggle">
+              Enable optional AI assistance (masked text only)
+            </label>
+          </div>
+
+          <p>
+            Active project:{' '}
+            {state.activeProject
+              ? `${state.activeProject.name} (${state.activeProject.client_label})`
+              : 'None selected'}{' '}
+            | UI language: {state.uiLanguage}
+          </p>
+
+          <nav aria-label="Primary navigation">
+            <ul>
+              {APP_SCREENS.map((screenId) => (
+                <li key={screenId}>
+                  <button
+                    type="button"
+                    aria-current={state.screen === screenId ? 'page' : undefined}
+                    onClick={() => {
+                      setScreen(screenId);
+                    }}
+                  >
+                    {SCREEN_LABELS[screenId]}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </header>
+
+        <main>
+          {state.error && (
+            <div role="alert" aria-live="assertive">
+              {state.error}
+            </div>
+          )}
+
+          {!availability.available ? (
+            <section aria-label="Project required">
+              <h2>Project Required</h2>
+              <p role="status">{availability.reason}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setScreen('projects');
+                }}
+              >
+                Go to Projects
+              </button>
+            </section>
+          ) : state.screen === 'projects' ? (
+            <ProjectsScreen
+              store={store}
+              activeProjectId={state.activeProjectId}
+              onSelectProject={(id) => {
+                void selectProject(id);
+              }}
+              onProjectsChanged={() => {
+                void refreshProjects();
+              }}
+            />
+          ) : state.screen === 'request' && state.activeProject !== null ? (
+            <RequestScreen
+              store={store}
+              project={state.activeProject}
+              aiEnabled={state.aiEnabled}
+              onToggleAi={setAiEnabled}
+              onParseFile={handleParseFile}
+              onAnalysisComplete={(result) => {
+                setLatestAnalysis(result);
+                setScreen('review');
+              }}
+            />
+          ) : state.screen === 'review' && state.activeProject !== null ? (
+            <ReviewScreen
+              project={state.activeProject}
+              analysis={state.latestAnalysis}
+              resolvedClaimIds={activeResolvedClaimIds}
+              onResolveClaim={handleResolveClaim}
+              onOverrideLabel={handleOverrideLabel}
+              onProceedToBrief={() => {
+                setScreen('brief');
+              }}
+            />
+          ) : state.screen === 'brief' && state.activeProject !== null ? (
+            <BriefScreen
+              store={store}
+              project={state.activeProject}
+              analysis={state.latestAnalysis}
+              onExportBrief={handleExportBrief}
+              onCopyText={handleCopyText}
+              onOpenClientLink={handleOpenClientLink}
+            />
+          ) : state.screen === 'changes' && state.activeProject !== null ? (
+            <ChangesScreen
+              store={store}
+              project={state.activeProject}
+              aiEnabled={state.aiEnabled && state.isOnline}
+              onProjectUpdated={() => {
+                void refreshActiveProject();
+              }}
+            />
+          ) : state.screen === 'client_link' ? (
+            <ClientLinkScreen
+              store={store}
+              project={state.activeProject}
+              initialHash={currentHash}
+              onReplyApplied={() => {
+                void refreshActiveProject();
+              }}
+              uiLanguage={state.uiLanguage}
+            />
+          ) : state.screen === 'share' ? (
+            <ShareImportScreen
+              store={store}
+              project={state.activeProject}
+              initialHash={currentHash}
+              onProjectImported={(projectId) => {
+                void handleProjectImported(projectId);
+              }}
+              uiLanguage={state.uiLanguage}
+            />
+          ) : (
+            <SettingsScreen
+              store={store}
+              project={state.activeProject}
+              uiLanguage={state.uiLanguage}
+              onUiLanguageChange={(lang) => {
+                void changeUiLanguage(lang);
+              }}
+              onProjectUpdated={() => {
+                void refreshActiveProject();
+              }}
+              onOpenShareExport={() => {
+                setScreen('share');
+              }}
+            />
+          )}
+        </main>
+      </div>
+    </Theme>
   );
 }

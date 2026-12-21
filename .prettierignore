@@ -5,3 +5,4 @@ test-results/
 node_modules/
 Docs-references/
 AGENTS.md
+src/astryx-themes.ts
