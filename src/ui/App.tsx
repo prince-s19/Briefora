@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -27,6 +28,7 @@ import { Theme } from '@astryxdesign/core/theme';
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
+import { ThemeToggle, useThemeMode } from '@/ui/components/ThemeToggle';
 import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
 import {
   copyTextToClipboard,
@@ -142,6 +144,7 @@ export function App() {
   const isPhone = useMediaQuery('(max-width: 639px)', false);
   const isTablet = useMediaQuery('(min-width: 640px) and (max-width: 1024px)', false);
   const isDesktop = !isPhone && !isTablet;
+  const { mode: themeMode, setMode: setThemeMode } = useThemeMode();
 
   const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -644,10 +647,22 @@ export function App() {
     </VStack>
   );
 
-  // Landing screen: calm, focused overview with a single primary "Get Started" CTA.
-  if (state.screen === 'landing') {
-    return (
-      <Theme theme={brieforaTheme}>
+  const renderAiSwitch = (size: 'sm' | 'md' = 'sm') => (
+    <Switch
+      label="Optional AI assistance"
+      description="Masked text only"
+      labelSpacing="spread"
+      width="100%"
+      size={size}
+      value={state.aiEnabled}
+      onChange={setAiEnabled}
+    />
+  );
+
+  const renderShell = () => {
+    // Landing screen: clean full-width editorial overview with minimal top bar and ThemeToggle.
+    if (state.screen === 'landing') {
+      return (
         <AppShell
           height="auto"
           variant="surface"
@@ -656,7 +671,17 @@ export function App() {
             <TopNav
               label="Briefora header"
               heading={<TopNavHeading heading="Briefora" />}
-              endContent={networkStatusIndicator}
+              endContent={
+                <HStack gap={isPhone ? 2 : 3} vAlign="center" className="shrink-0">
+                  {!isPhone ? networkStatusIndicator : null}
+                  <ThemeToggle
+                    mode={themeMode}
+                    onChange={setThemeMode}
+                    compact={isPhone}
+                    size="sm"
+                  />
+                </HStack>
+              }
             />
           }
         >
@@ -665,7 +690,13 @@ export function App() {
             content={
               <LayoutContent isScrollable={false} padding={0}>
                 {state.error !== null ? (
-                  <VStack paddingInline={4} paddingBlockStart={4} maxWidth={960} className="mx-auto">
+                  <VStack
+                    paddingInline={4}
+                    paddingBlockStart={4}
+                    maxWidth={960}
+                    width="100%"
+                    className="mx-auto"
+                  >
                     <Banner status="error" role="alert" title={state.error} />
                   </VStack>
                 ) : null}
@@ -674,15 +705,13 @@ export function App() {
             }
           />
         </AppShell>
-      </Theme>
-    );
-  }
+      );
+    }
 
-  // Phone layout (< 640px): single column + bottom tab bar (Projects, Request, Brief, Changes, Settings)
-  // plus drawer menu for secondary screens (Overview, Review, Client Link, Share & Import).
-  if (isPhone) {
-    return (
-      <Theme theme={brieforaTheme}>
+    // Phone layout (< 640px): single column + bottom tab bar (Projects, Request, Brief, Changes, Settings)
+    // plus drawer menu for secondary screens (Overview, Review, Client Link, Share & Import).
+    if (isPhone) {
+      return (
         <AppShell
           height="fill"
           variant="section"
@@ -693,13 +722,15 @@ export function App() {
               header="Briefora"
               label="More navigation"
             >
-              <VStack gap={4} padding={2}>
+              <VStack gap={4} padding={3} width="100%">
                 {activeProjectSummary}
-                <Switch
-                  label="Enable optional AI assistance (masked text only)"
-                  value={state.aiEnabled}
-                  onChange={setAiEnabled}
-                />
+                <HStack hAlign="between" vAlign="center" gap={2} width="100%">
+                  <Text type="supporting" color="secondary">
+                    Theme
+                  </Text>
+                  <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
+                </HStack>
+                {renderAiSwitch('sm')}
                 <Divider />
                 {renderSideNavItems()}
               </VStack>
@@ -719,16 +750,19 @@ export function App() {
                 />
               }
               endContent={
-                <Button
-                  label="Menu"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon="menu" size="sm" />}
-                  isIconOnly
-                  onClick={() => {
-                    setIsMobileMenuOpen(true);
-                  }}
-                />
+                <HStack gap={2} vAlign="center" className="shrink-0">
+                  <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
+                  <Button
+                    label="Menu"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon icon="menu" size="sm" />}
+                    isIconOnly
+                    onClick={() => {
+                      setIsMobileMenuOpen(true);
+                    }}
+                  />
+                </HStack>
               }
             />
           }
@@ -737,9 +771,9 @@ export function App() {
             height="fill"
             header={
               <LayoutHeader hasDivider padding={2}>
-                <HStack hAlign="between" vAlign="center" gap={2}>
+                <HStack hAlign="between" vAlign="center" gap={2} width="100%">
                   {networkStatusIndicator}
-                  <Text type="supporting" color="secondary">
+                  <Text type="supporting" color="secondary" textWrap="nowrap">
                     {state.uiLanguage}
                   </Text>
                 </HStack>
@@ -776,14 +810,12 @@ export function App() {
             }
           />
         </AppShell>
-      </Theme>
-    );
-  }
+      );
+    }
 
-  // Tablet layout (640–1024px): two columns — project/item list on the left, active screen on the right.
-  if (isTablet) {
-    return (
-      <Theme theme={brieforaTheme}>
+    // Tablet layout (640–1024px): two columns — project/item list on the left, active screen on the right.
+    if (isTablet) {
+      return (
         <AppShell
           height="fill"
           variant="section"
@@ -792,7 +824,12 @@ export function App() {
             <TopNav
               label="Workspace header"
               heading={<TopNavHeading heading="Briefora" />}
-              endContent={networkStatusIndicator}
+              endContent={
+                <HStack gap={3} vAlign="center" className="shrink-0">
+                  {networkStatusIndicator}
+                  <ThemeToggle mode={themeMode} onChange={setThemeMode} size="sm" />
+                </HStack>
+              }
             />
           }
         >
@@ -806,8 +843,8 @@ export function App() {
                 padding={3}
                 label="Navigation and projects"
               >
-                <VStack gap={4}>
-                  <VStack gap={1} as="nav" aria-label="Primary navigation">
+                <VStack gap={4} width="100%">
+                  <VStack gap={1} as="nav" aria-label="Primary navigation" width="100%">
                     <Heading level={5} color="secondary">
                       Navigation
                     </Heading>
@@ -835,7 +872,7 @@ export function App() {
 
                   <Divider />
 
-                  <VStack gap={2}>
+                  <VStack gap={2} width="100%">
                     <Heading level={5} color="secondary">
                       Projects
                     </Heading>
@@ -844,14 +881,9 @@ export function App() {
 
                   <Divider />
 
-                  <VStack gap={2}>
+                  <VStack gap={3} width="100%">
                     {activeProjectSummary}
-                    <Switch
-                      label="Enable optional AI assistance (masked text only)"
-                      size="sm"
-                      value={state.aiEnabled}
-                      onChange={setAiEnabled}
-                    />
+                    {renderAiSwitch('sm')}
                   </VStack>
                 </VStack>
               </LayoutPanel>
@@ -863,13 +895,11 @@ export function App() {
             }
           />
         </AppShell>
-      </Theme>
-    );
-  }
+      );
+    }
 
-  // Desktop layout (> 1024px): projects & navigation sidebar + active workspace with keyboard shortcuts.
-  return (
-    <Theme theme={brieforaTheme}>
+    // Desktop layout (> 1024px): projects & navigation sidebar + active workspace with keyboard shortcuts.
+    return (
       <AppShell
         height="fill"
         variant="elevated"
@@ -888,17 +918,18 @@ export function App() {
               />
             }
             footer={
-              <VStack gap={3} padding={3}>
+              <VStack gap={3} padding={3} width="100%">
                 <Divider />
                 {networkStatusIndicator}
-                <Switch
-                  label="Enable optional AI assistance (masked text only)"
-                  size="sm"
-                  value={state.aiEnabled}
-                  onChange={setAiEnabled}
-                />
+                <HStack hAlign="between" vAlign="center" gap={2} width="100%">
+                  <Text type="supporting" color="secondary">
+                    Theme
+                  </Text>
+                  <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
+                </HStack>
+                {renderAiSwitch('sm')}
                 {activeProjectSummary}
-                <Text type="supporting" color="secondary">
+                <Text type="supporting" color="secondary" textWrap="pretty">
                   Shortcuts: Alt+Shift+C copy brief · Alt+Down next item · Alt+Shift+F filter
                 </Text>
               </VStack>
@@ -917,6 +948,14 @@ export function App() {
           }
         />
       </AppShell>
-    </Theme>
+    );
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <Theme theme={brieforaTheme} mode={themeMode}>
+        {renderShell()}
+      </Theme>
+    </MotionConfig>
   );
 }
