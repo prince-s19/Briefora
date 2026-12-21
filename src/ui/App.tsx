@@ -808,6 +808,13 @@ export function App() {
             <TopNav
               label="Workspace header"
               heading={<TopNavHeading heading="Briefora" />}
+              startContent={
+                <SideNavCollapseButton
+                  collapsible={sideNavCollapsible}
+                  label={isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  size="sm"
+                />
+              }
               endContent={
                 <HStack gap={3} vAlign="center" className="shrink-0">
                   {networkStatusIndicator}
@@ -828,13 +835,6 @@ export function App() {
                     {renderAiSwitch('sm')}
                   </VStack>
                 )
-              }
-              footerIcons={
-                <SideNavCollapseButton
-                  collapsible={sideNavCollapsible}
-                  label={isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                  size="sm"
-                />
               }
             >
               {renderSideNavItems()}
@@ -877,7 +877,25 @@ export function App() {
                     ? `${state.activeProject.name} (${state.activeProject.client_label})`
                     : 'No project selected'
                 }
+                headerEndContent={
+                  <SideNavCollapseButton
+                    collapsible={sideNavCollapsible}
+                    label={isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                    size="sm"
+                  />
+                }
               />
+            }
+            topContent={
+              isSideNavCollapsed ? (
+                <HStack hAlign="center" width="100%">
+                  <SideNavCollapseButton
+                    collapsible={sideNavCollapsible}
+                    label="Expand sidebar"
+                    size="sm"
+                  />
+                </HStack>
+              ) : undefined
             }
             footer={
               isSideNavCollapsed ? undefined : (
@@ -897,13 +915,6 @@ export function App() {
                   </Text>
                 </VStack>
               )
-            }
-            footerIcons={
-              <SideNavCollapseButton
-                collapsible={sideNavCollapsible}
-                label={isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                size="sm"
-              />
             }
           >
             {renderSideNavItems()}
