@@ -1,6 +1,42 @@
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/preflight.css' layer(base);
+/*
+ * Load Tailwind theme defaults and preflight inside @layer reset so they can
+ * never outrank @layer astryx-base or @layer astryx-theme even when Astryx
+ * stylesheets (reset.css / astryx.css / theme.css) load earlier in main.tsx.
+ * Root cause fixed: reset.css previously locked `reset, astryx-base, astryx-theme`
+ * first, pushing Tailwind's `layer(base)` preflight above Astryx components —
+ * wiping Button backgrounds/radii and forcing hidden checkbox inputs to opacity: 1.
+ */
+@import 'tailwindcss/theme.css' layer(reset);
+@import 'tailwindcss/preflight.css' layer(reset);
 @import '@astryxdesign/core/tailwind-theme.css';
 @import 'tailwindcss/utilities.css' layer(utilities);
+
+@layer astryx-theme {
+  :where(html[data-theme='light']),
+  :where(html[data-color-scheme='light']) {
+    color-scheme: light;
+  }
+
+  :where(html[data-theme='dark']),
+  :where(html[data-color-scheme='dark']) {
+    color-scheme: dark;
+  }
+
+  :where(html:not([data-theme]):not([data-color-scheme])) {
+    color-scheme: light dark;
+  }
+}
+
+/* Strictly respect prefers-reduced-motion: reduce (BP §20.1, docs/ui-brief.md §6). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

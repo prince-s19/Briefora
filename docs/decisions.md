@@ -68,6 +68,25 @@ Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf
 | `@astryxdesign/theme-neutral` | Neutral theme chosen in `Q-001` Step 1                      | MIT     | Restrained true-neutral palette matching BP §20.1              |
 | `@astryxdesign/cli` _(dev)_   | CLI for `astryx init`, `theme add`, `doctor`, and templates | MIT     | Dev-only CLI tool                                              |
 
+### Animation & Motion Dependencies Added (B&W Landing Page & UI Motion)
+
+| Package         | Version   | Purpose                                                                                       | Licence                                                            | Security / Privacy / Size Review                                                                                                                                              |
+| --------------- | --------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gsap`          | `^3.15.1` | Scroll choreography & timeline animations (guarded by `gsap.matchMedia()` for reduced motion) | Standard 'no charge' license (`https://gsap.com/standard-license`) | Zero network calls (`fetch`/`XMLHttpRequest`/`sendBeacon` absent in `dist/gsap.min.js`), zero telemetry, actively maintained; `gsap.min.js` is 73.4 KB raw / 28.6 KB gzipped. |
+| `framer-motion` | `^15.0.3` | React mount/exit/layout motion (wrapped in `<MotionConfig reducedMotion="user">`)             | MIT                                                                | Zero telemetry, zero third-party data exfiltration, actively maintained, tree-shakeable ESM (`dist/es/index.mjs`). Verify combined initial route budget (<250 KB gz) via CI.  |
+
+### Astryx CSS Cascade Layer Fix & Black & White Theme (2026-12-21)
+
+- **Root cause of transparent primary buttons & blue/invisible checkboxes:** `src/ui/main.tsx` imported `@astryxdesign/core/reset.css` and `@astryxdesign/core/astryx.css` before `./index.css`. Because CSS Cascade Layer ordering locks on first declaration, `reset.css`'s `@layer reset, astryx-base, astryx-theme;` pushed `index.css`'s Tailwind `theme` and `base` (`tailwindcss/preflight.css`) layers _above_ `@layer astryx-base` and `@layer astryx-theme`. Preflight's `button { background-color: transparent; border-radius: 0; color: inherit; }` wiped `<Button variant="primary">`, and `input { opacity: 1; }` forced the browser's native blue checkbox over Astryx's hidden `<input>` (`opacity: 0`) inside `<CheckboxInput>`/`<Switch>`.
+- **Fix:** `src/ui/index.css` loads `tailwindcss/theme.css` and `tailwindcss/preflight.css` inside `@layer reset` so Tailwind base/theme rules can never outrank Astryx components regardless of import order, and maps `html[data-theme]` and `html[data-color-scheme]` cleanly to `color-scheme`. Follow-up recommendation for `src/ui/main.tsx`: move `import './index.css';` to line 1 to match Astryx's official Tailwind setup recipe.
+- **Theme & toggle:** `src/ui/theme/brieforaTheme.ts` extends `themes[defaultThemeSlug]` into a high-contrast pure Black & White theme (Light: `#FFFFFF` bg / `#0A0A0A` ink / solid `#0A0A0A` primary CTA; Dark: `#0A0A0A` bg / `#FAFAFA` ink / solid `#FAFAFA` primary CTA; monochrome info & focus tokens; restrained WCAG 2.2 AA/AAA status tints). `src/ui/components/ThemeToggle.tsx` persists only `'light' | 'dark' | 'system'` in `localStorage` (no project facts per BP §6 principle 5).
+
+### Build Compatibility Override (Windows Application Control)
+
+| Override                            | Version  | Purpose                                                                                                                 | Licence | Notes                                                                        |
+| ----------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------- |
+| `rollup` -> `npm:@rollup/wasm-node` | `4.71.1` | Official Rollup WebAssembly build used in place of unsigned native `.node` addon blocked by Windows Application Control | MIT     | Dev/build-only dependency; matches transitive `rollup@4.71.1` (Vite/Vitest). |
+
 ### Core-to-Services & UI Shell Integration (Integrated)
 
 - `src/services/analysis.ts` (`createDefaultAnalysisCorePort`) and `src/services/change.ts` (`createDefaultScopeCorePort`, `computeChangeOrderAmount`, `revisionPolicy`) wire `src/core/` exports directly (`maskPersonalData`, `segment`, `extractPoints`, `labelPoints`, `verifyQuotes`, `composeBrief`, `buildChecklist`, `rankQuestions`, `quoteReadiness`, `checkScopeChange`, `computeChangeOrderAmount`, `revisionPolicy`) while retaining `AnalysisCorePort` and `ScopeCorePort` overrides for isolated unit tests.

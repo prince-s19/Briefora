@@ -1,6 +1,6 @@
 # Briefora UI Brief (`docs/ui-brief.md`)
 
-Resolved via `/grill-me` interview for `ASK_USER.md` `Q-001` (2026-12-20).
+Resolved via `/grill-me` interview for `ASK_USER.md` `Q-001` (2026-12-20), updated with user visual direction (2026-12-21).
 Governing blueprint sections: `BP §1`, `§5`, `§6`, `§8.2`, `§18.1`, `§19`, `§20`.
 
 ---
@@ -9,12 +9,18 @@ Governing blueprint sections: `BP §1`, `§5`, `§6`, `§8.2`, `§18.1`, `§19`,
 
 - **Component library:** `@astryxdesign/core` (`v0.7.30`) + `@stylexjs/stylex`.
 - **Base theme:** `@astryxdesign/theme-neutral` imported once via generated `src/astryx-themes.ts` (`themes[defaultThemeSlug]`). Never run `theme eject` unless explicitly requested.
-- **Colour mode:** Follow OS light/dark automatically via `@astryxdesign/core/reset.css` + `@astryxdesign/core/astryx.css` (both light and dark must meet WCAG 2.2 AA: 4.5:1 text, 3:1 icons/borders).
-- **Theme extension:** Customize via `defineTheme({ extends: themes[defaultThemeSlug], ... })` ONLY for the semantic status tints (`Confirmed` green, `Unclear` amber, `Missing` red) while preserving Neutral everywhere else.
+- **Visual direction (2026-12-21 user directive):** **Pure Black & White monochrome theme** with a crisp **Light / Dark / System toggler** (`ThemeToggle`, storing only `'light' | 'dark' | 'system'` in `localStorage` — no project facts per BP §6 principle 5).
+  - **Light mode:** `#FFFFFF` page background, `#0A0A0A` primary ink, solid `#0A0A0A` primary button with `#FFFFFF` label (`19.8:1`), crisp neutral hairline borders (`#E5E5E5` / `#737373` controls / `#525252` emphasized).
+  - **Dark mode:** `#0A0A0A` page background, `#FAFAFA` primary ink, solid `#FAFAFA` primary button with `#0A0A0A` label (`19.0:1`), crisp dark neutral borders (`#262626` / `#737373` controls / `#A3A3A3` emphasized).
+  - **Info & focus chrome:** Pure monochrome (no inherited Neutral blue focus rings, insets, or info badges).
+- **Theme extension:** Customize via `defineTheme({ extends: themes[defaultThemeSlug], ... })` in `src/ui/theme/brieforaTheme.ts` for the Black & White surface/ink/accent/border scale, restrained high-contrast semantic status tints (`Confirmed` green, `Unclear` amber, `Missing` red), multilingual font fallbacks, and reduced-motion adaptation.
+- **CSS cascade order:** Tailwind `theme.css` and `preflight.css` stay layered strictly below `@layer astryx-base` and `@layer astryx-theme` (`src/ui/index.css`) so Tailwind preflight never overrides Astryx button fills, radii, or hidden checkbox inputs.
 
 ---
 
-## 2. Entry Flow & Primary Action
+## 2. Rollout Order & Entry Flow
+
+- **Redesign rollout (step-by-step):** Starting with the **Landing Page** redesign in pure Black & White with Light/Dark toggler and purposeful GSAP / Framer Motion choreography, then proceeding screen by screen once reviewed.
 
 1. **Direct link hashes (`#q=...`, `#share=...`):** Route straight to `ClientLinkScreen` or `ShareImportScreen` without requiring a project or login.
 2. **Initial Landing Page (default entry):**
@@ -43,11 +49,11 @@ Governing blueprint sections: `BP §1`, `§5`, `§6`, `§8.2`, `§18.1`, `§19`,
 
 ## 5. Icons & Status Label Treatment (BP §20.1, §20.2)
 
-Colour is **never** the only signal. Every status pairs an Astryx `Icon`, explicit text, and semantic tint:
+Colour is **never** the only signal. Every status pairs an Astryx `Icon`, explicit text, and restrained high-contrast semantic tint:
 
-- **Confirmed:** Green check icon + `"Confirmed"` + green tint.
-- **Unclear:** Amber triangle icon + `"Unclear"` + amber tint.
-- **Missing:** Red circle icon + `"Missing"` + red tint.
+- **Confirmed:** Green check icon + `"Confirmed"` + subtle green tint.
+- **Unclear:** Amber triangle icon + `"Unclear"` + subtle amber tint.
+- **Missing:** Red circle icon + `"Missing"` + subtle red tint.
 - **To be confirmed:** Dashed outline box containing `"To be confirmed"`.
 
 ---
@@ -55,4 +61,4 @@ Colour is **never** the only signal. Every status pairs an Astryx `Icon`, explic
 ## 6. Copy & Motion (BP §20.1, §20.2)
 
 - **Copy:** Plain, direct, concise wording (`"Get Started"`, `"Analyse request"`, `"Copy brief"`, `"Create client link"`, `"Draft change order"`). English UI copy finalized; Tamil & Hindi UI strings retain `TODO(i18n)` English fallback until reviewed.
-- **Motion:** Subtle `150–200 ms` fades, strictly respecting `prefers-reduced-motion: reduce`.
+- **Motion (2026-12-21 user directive):** **GSAP** (`gsap`) and **Framer Motion** (`framer-motion`) approved for tasteful, purposeful motion choreography (starting with the Landing Page hero entrance, scroll reveals, and interactive state transitions). All animations MUST strictly respect `prefers-reduced-motion: reduce` (both via CSS media query in `src/ui/index.css`, Astryx theme `motion: 'reduce'` adaptation, and library-level reduced-motion guards such as `<MotionConfig reducedMotion="user">` / `gsap.matchMedia()`).
