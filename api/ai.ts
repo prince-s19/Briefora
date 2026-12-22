@@ -10,7 +10,7 @@ import {
   type ReviewTaskOutput,
   type ScopeTaskOutput,
   type SupportedLanguage,
-} from '../src/shared/schemas';
+} from '../src/shared/schemas.js';
 
 /**
  * Edge AI proxy for POST /api/ai.

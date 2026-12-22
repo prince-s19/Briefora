@@ -5,7 +5,7 @@ import {
   type ApiErrorCode,
   type ConfidenceRequest,
   type ConfidenceResponse,
-} from '../src/shared/schemas';
+} from '../src/shared/schemas.js';
 import {
   createIpRateLimiter,
   defaultProxyLogger,
@@ -20,7 +20,7 @@ import {
   type ProxyLogEntry,
   type ProxyLogger,
   type RateLimiter,
-} from './ai';
+} from './ai.js';
 
 /**
  * Edge confidence adapter for POST /api/confidence (Laya Studio primary, TypeSafe Jev rollback).
