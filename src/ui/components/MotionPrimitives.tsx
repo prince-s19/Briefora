@@ -54,61 +54,48 @@ export function useEditorialScrollChoreography(rootRef: RefObject<HTMLElement | 
 
         heroTl
           .from('[data-gsap="hero-eyebrow"]', {
-            y: 14,
+            y: 10,
             opacity: 0,
-            duration: 0.5,
+            duration: 0.45,
           })
-          .from(
-            '[data-gsap="hero-wordmark"]',
-            {
-              y: 28,
-              scale: 0.94,
-              opacity: 0,
-              duration: 0.8,
-              ease: 'expo.out',
-            },
-            '-=0.3',
-          )
           .from(
             '[data-gsap="hero-line"]',
             {
-              yPercent: 22,
+              y: 18,
               opacity: 0,
-              duration: 0.72,
-              stagger: 0.08,
-              ease: 'expo.out',
+              duration: 0.65,
+              stagger: 0.07,
+              ease: 'power3.out',
             },
-            '-=0.5',
+            '-=0.25',
           )
           .from(
             '[data-gsap="hero-copy"]',
             {
-              y: 16,
+              y: 12,
               opacity: 0,
-              duration: 0.55,
-            },
-            '-=0.45',
-          )
-          .from(
-            '[data-gsap="hero-cta"]',
-            {
-              y: 16,
-              scale: 0.96,
-              opacity: 0,
-              duration: 0.55,
-              ease: 'back.out(1.4)',
+              duration: 0.5,
             },
             '-=0.35',
           )
           .from(
-            '[data-gsap="hero-meta"]',
+            '[data-gsap="hero-cta"]',
             {
               y: 12,
               opacity: 0,
-              duration: 0.45,
-              stagger: 0.05,
+              duration: 0.5,
             },
             '-=0.3',
+          )
+          .from(
+            '[data-gsap="hero-demo"]',
+            {
+              y: 22,
+              opacity: 0,
+              duration: 0.7,
+              ease: 'power3.out',
+            },
+            '-=0.25',
           );
 
         // 2. Scrubbed top reading progress hairline linked to page scroll.
