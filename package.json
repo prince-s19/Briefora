@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.30",
+    "@astryxdesign/theme-butter": "^0.7.30",
     "@astryxdesign/theme-neutral": "^0.7.30",
     "@stylexjs/stylex": "^0.19.2",
     "border-beam": "^1.4.1",

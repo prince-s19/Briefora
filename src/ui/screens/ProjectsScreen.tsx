@@ -11,6 +11,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -288,9 +289,11 @@ export function ProjectsScreen({
               </HStack>
 
               {loading ? (
-                <Text role="status" color="secondary">
-                  Loading projects...
-                </Text>
+                <VStack gap={3} role="status" aria-label="Loading projects">
+                  <Skeleton height={52} width="100%" radius={2} index={0} />
+                  <Skeleton height={52} width="100%" radius={2} index={1} />
+                  <Skeleton height={52} width="100%" radius={2} index={2} />
+                </VStack>
               ) : projects.length === 0 ? (
                 <EmptyState
                   isCompact

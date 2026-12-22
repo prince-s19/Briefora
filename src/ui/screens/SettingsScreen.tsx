@@ -9,10 +9,12 @@ import { Grid } from '@astryxdesign/core/Grid';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { ThemePresetToggle, type ThemePreset } from '@/ui/components/ThemeToggle';
 import { revisionPolicy } from '@/services/change';
 import { updateProject } from '@/services/project';
 import type { BrieforaStore, DecryptedProject, DeviceStyleProfileRow } from '@/services/runtime';
@@ -45,6 +47,8 @@ export interface SettingsScreenProps {
   onUiLanguageChange: (lang: UiLanguage) => void;
   onProjectUpdated: () => void;
   onOpenShareExport: () => void;
+  themePreset?: ThemePreset;
+  onThemePresetChange?: (preset: ThemePreset) => void;
 }
 
 const UI_LANGUAGE_LABELS: Record<UiLanguage, string> = {
@@ -96,6 +100,8 @@ export function SettingsScreen({
   onUiLanguageChange,
   onProjectUpdated,
   onOpenShareExport,
+  themePreset = 'default',
+  onThemePresetChange,
 }: SettingsScreenProps) {
   const sectionId = useId();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -258,6 +264,31 @@ export function SettingsScreen({
         {statusMessage && (
           <Banner status="success" role="status" aria-live="polite" title={statusMessage} />
         )}
+
+        {onThemePresetChange ? (
+          <section aria-labelledby={`${sectionId}-appearance-heading`}>
+            <Card>
+              <VStack gap={3}>
+                <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
+                  <VStack gap={1}>
+                    <Heading level={3} id={`${sectionId}-appearance-heading`}>
+                      Appearance
+                    </Heading>
+                    <Text type="supporting" color="secondary">
+                      Default uses soft slate and indigo tints. Switch to Butter for a warm cream
+                      palette.
+                    </Text>
+                  </VStack>
+                  <ThemePresetToggle
+                    preset={themePreset}
+                    onChange={onThemePresetChange}
+                    size="sm"
+                  />
+                </HStack>
+              </VStack>
+            </Card>
+          </section>
+        ) : null}
 
         <section aria-labelledby={`${sectionId}-project-heading`}>
           <Card>
@@ -483,7 +514,11 @@ export function SettingsScreen({
                 or more edits in the same direction for your explicit approval.
               </Text>
 
-              {profile && (
+              {profile === null ? (
+                <VStack gap={2} aria-label="Loading style signals">
+                  <Skeleton height={36} width="100%" radius={2} index={0} />
+                </VStack>
+              ) : (
                 <Card variant="muted" padding={3}>
                   <HStack gap={3} wrap="wrap" align="center">
                     <HStack gap={1} align="center">

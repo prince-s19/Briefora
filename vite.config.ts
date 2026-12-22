@@ -32,5 +32,24 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@astryxdesign/')) {
+            return 'astryx-vendor';
+          }
+          if (id.includes('node_modules/framer-motion/') || id.includes('node_modules/gsap/')) {
+            return 'motion-vendor';
+          }
+          if (id.includes('node_modules/voice-glow/') || id.includes('node_modules/border-beam/')) {
+            return 'effects-vendor';
+          }
+          if (id.includes('node_modules/dexie/') || id.includes('node_modules/zod/')) {
+            return 'data-vendor';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

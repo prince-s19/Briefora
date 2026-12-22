@@ -450,6 +450,7 @@ export function RequestScreen({
   const [freelancerNamesRaw, setFreelancerNamesRaw] = useState('');
   const [isSenderFilterOpen, setIsSenderFilterOpen] = useState(false);
   const [isDrawerCollapsed, setIsDrawerCollapsed] = useState(false);
+  const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -750,18 +751,48 @@ export function RequestScreen({
 
       <BorderBeam
         size="md"
-        colorVariant={isAnalyzing || dictation.isListening ? 'colorful' : 'mono'}
-        strength={isAnalyzing ? 0.75 : dictation.isListening ? 0.7 : 0.45}
+        colorVariant="colorful"
+        strength={
+          isAnalyzing
+            ? 0.92
+            : isComposerFocused || draft.trim().length > 0
+              ? effectTheme === 'dark'
+                ? 0.8
+                : 0.72
+              : 0.35
+        }
+        brightness={effectTheme === 'dark' ? 1.35 : 1.15}
+        saturation={effectTheme === 'dark' ? 1.3 : 1.5}
         theme={effectTheme}
-        active={!prefersReducedMotion && (isAnalyzing || !dictation.isListening)}
+        active={
+          !prefersReducedMotion &&
+          !dictation.isListening &&
+          (isAnalyzing || isComposerFocused || draft.trim().length > 0)
+        }
+        onFocus={() => {
+          setIsComposerFocused(true);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setIsComposerFocused(false);
+          }
+        }}
         className="w-full"
       >
         <VoiceBeam
+          look="dither"
           type={isPhone ? 'mobile' : 'default'}
           level={() => dictationVolumeRef.current}
           colorVariant="colorful"
           theme={effectTheme}
-          strength={0.9}
+          strength={1}
+          brightness={effectTheme === 'dark' ? 1.55 : 1.2}
+          saturation={effectTheme === 'dark' ? 1.45 : 1.85}
+          pixelSize={0.95}
+          pixelGlow={effectTheme === 'dark' ? 0.82 : 0.58}
+          pixelDome={0.45}
+          idle={0.38}
+          reach={1.65}
           active={!prefersReducedMotion && dictation.isListening}
           className="w-full"
         >

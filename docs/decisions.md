@@ -65,7 +65,8 @@ Note: Heavy parsers and exporters (`pdfjs-dist`, `mammoth`, `docx`, `jspdf`/`pdf
 | ----------------------------- | ----------------------------------------------------------- | ------- | -------------------------------------------------------------- |
 | `@astryxdesign/core`          | Accessible React UI component library & `<Theme>` provider  | MIT     | Zero network telemetry; paired with `reset.css` & `astryx.css` |
 | `@stylexjs/stylex`            | StyleX styling runtime peer dependency                      | MIT     | Required peer dependency for `@astryxdesign/core`              |
-| `@astryxdesign/theme-neutral` | Neutral theme chosen in `Q-001` Step 1                      | MIT     | Restrained true-neutral palette matching BP §20.1              |
+| `@astryxdesign/theme-neutral` | Neutral theme chosen in `Q-001` Step 1 (default)            | MIT     | Restrained base extended with soft calm tints                  |
+| `@astryxdesign/theme-butter`  | Optional Butter warm theme (`0.7.30`, manual user toggle)   | MIT     | Added via `astryx theme add butter`; default remains `neutral` |
 | `@astryxdesign/cli` _(dev)_   | CLI for `astryx init`, `theme add`, `doctor`, and templates | MIT     | Dev-only CLI tool                                              |
 
 ### Animation & Motion Dependencies Added (B&W Landing Page & UI Motion)

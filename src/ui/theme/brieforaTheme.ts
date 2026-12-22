@@ -2,23 +2,42 @@ import { defineTheme } from '@astryxdesign/core/theme';
 import { defaultThemeSlug, themes } from '@/astryx-themes';
 
 /**
- * Briefora Black & White Light/Dark theme extending Astryx Neutral (`@astryxdesign/theme-neutral`).
- * Governing spec: docs/ui-brief.md §1, §3, §5, §6; BP §18.1, §19, §20.1, §20.2.
+ * Briefora themes:
+ * 1. `brieforaTheme` (default) — extends Astryx Neutral with soft, calm tints
+ *    (whisper-soft slate/ivory surfaces, soft indigo info accent, refined sage/honey/rose
+ *    status hues) while preserving crisp Light & Dark readability.
+ * 2. `brieforaButterTheme` (optional manual preset) — extends Astryx Butter
+ *    (`@astryxdesign/theme-butter`) with Briefora's multilingual fallbacks & reduced-motion rules.
  *
- * Extends the generated Neutral theme without calling `theme eject`.
- * Design direction:
- * - Pure high-contrast Black & White monochrome chrome for BOTH modes:
- *   - Light: #FFFFFF background, #0A0A0A ink, solid #0A0A0A primary CTA with #FFFFFF label (19.8:1)
- *   - Dark:  #0A0A0A background, #FAFAFA ink, solid #FAFAFA primary CTA with #0A0A0A label (19.0:1)
- * - Monochrome info tokens & focus rings (removes inherited Neutral blue accents/insets).
- * - Restrained, high-contrast subtle-semantic status tints for Confirmed, Unclear, and Missing
- *   (all WCAG 2.2 AA/AAA verified; colour is never the only signal per BP §20.1).
- * - Multilingual font fallback stack (Figtree geometric sans primary + Noto Sans Tamil & Noto Sans Devanagari).
- * - Card container radius token (`8px`) and pill radius (`9999px`).
- * - Reduced-motion adaptation honoring `prefers-reduced-motion: reduce`.
+ * Governing spec: docs/ui-brief.md; BP §10, §18.1, §19, §20.1, §20.2.
  */
 const MULTILINGUAL_FALLBACKS =
   '"Noto Sans Tamil", "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, system-ui, sans-serif';
+
+const SHARED_ADAPTATIONS = {
+  rules: [
+    {
+      when: { pointer: 'coarse' as const, width: { below: 'lg' as const } },
+      value: { typography: { scale: { base: 16, ratio: 1.1736 } } },
+    },
+    {
+      when: { motion: 'reduce' as const },
+      value: {
+        tokens: {
+          '--duration-fast-min': '0ms',
+          '--duration-fast': '0ms',
+          '--duration-fast-max': '0ms',
+          '--duration-medium-min': '0ms',
+          '--duration-medium': '0ms',
+          '--duration-medium-max': '0ms',
+          '--duration-slow-min': '0ms',
+          '--duration-slow': '0ms',
+          '--duration-slow-max': '0ms',
+        },
+      },
+    },
+  ],
+};
 
 export const brieforaTheme = defineTheme({
   name: 'briefora',
@@ -48,126 +67,129 @@ export const brieforaTheme = defineTheme({
     ratio: 0.85,
   },
 
-  adaptations: {
-    rules: [
-      {
-        // BP §20.2: keep body copy at 16px floor on touch/narrow viewports.
-        when: { pointer: 'coarse', width: { below: 'lg' } },
-        value: { typography: { scale: { base: 16, ratio: 1.1736 } } },
-      },
-      {
-        // docs/ui-brief.md §6: strictly respect prefers-reduced-motion: reduce.
-        when: { motion: 'reduce' },
-        value: {
-          tokens: {
-            '--duration-fast-min': '0ms',
-            '--duration-fast': '0ms',
-            '--duration-fast-max': '0ms',
-            '--duration-medium-min': '0ms',
-            '--duration-medium': '0ms',
-            '--duration-medium-max': '0ms',
-            '--duration-slow-min': '0ms',
-            '--duration-slow': '0ms',
-            '--duration-slow-max': '0ms',
-          },
-        },
-      },
-    ],
-  },
+  adaptations: SHARED_ADAPTATIONS,
 
   tokens: {
-    // BP §20.2 radii: 8px cards, 9999px pills.
-    '--radius-container': '0.5rem',
+    '--radius-container': '0.625rem',
     '--radius-full': '9999px',
 
-    // Monochrome Black & White surfaces (Light: #FFFFFF / Dark: #0A0A0A).
-    '--color-background-body': ['#FFFFFF', '#0A0A0A'],
-    '--color-background-surface': ['#FFFFFF', '#121212'],
-    '--color-background-card': ['#FFFFFF', '#111111'],
-    '--color-background-popover': ['#FFFFFF', '#141414'],
-    '--color-background-muted': ['#F4F4F5', '#171717'],
-    '--color-background-inverted': ['#0A0A0A', '#FAFAFA'],
+    // Soft, calm surfaces (whisper-cool porcelain light / soft charcoal-slate dark).
+    '--color-background-body': ['#FAFBFD', '#0C0E12'],
+    '--color-background-surface': ['#FFFFFF', '#13161C'],
+    '--color-background-card': ['#FFFFFF', '#14171E'],
+    '--color-background-popover': ['#FFFFFF', '#181C24'],
+    '--color-background-muted': ['#F1F4F9', '#1B2029'],
+    '--color-background-inverted': ['#111827', '#F8FAFC'],
 
-    // Monochrome Black & White ink & icons (WCAG 2.2 AAA contrast).
-    '--color-text-primary': ['#0A0A0A', '#FAFAFA'],
-    '--color-text-secondary': ['#525252', '#A3A3A3'],
-    '--color-text-disabled': ['#737373', '#737373'],
-    '--color-text-accent': ['#0A0A0A', '#FAFAFA'],
-    '--color-icon-primary': ['#0A0A0A', '#FAFAFA'],
-    '--color-icon-secondary': ['#525252', '#A3A3A3'],
-    '--color-icon-disabled': ['#737373', '#737373'],
-    '--color-icon-accent': ['#0A0A0A', '#FAFAFA'],
-    '--color-on-dark': '#FAFAFA',
-    '--color-on-light': '#0A0A0A',
+    // Ink & icons — crisp, friendly high contrast.
+    '--color-text-primary': ['#111827', '#F8FAFC'],
+    '--color-text-secondary': ['#4B5563', '#A8B3C5'],
+    '--color-text-disabled': ['#7B8794', '#6E7A8A'],
+    '--color-text-accent': ['#111827', '#F8FAFC'],
+    '--color-icon-primary': ['#111827', '#F8FAFC'],
+    '--color-icon-secondary': ['#4B5563', '#A8B3C5'],
+    '--color-icon-disabled': ['#7B8794', '#6E7A8A'],
+    '--color-icon-accent': ['#111827', '#F8FAFC'],
+    '--color-on-dark': '#F8FAFC',
+    '--color-on-light': '#111827',
 
-    // Primary interactive fill: solid #0A0A0A (light) / solid #FAFAFA (dark).
-    '--color-accent': ['#0A0A0A', '#FAFAFA'],
-    '--color-on-accent': ['#FFFFFF', '#0A0A0A'],
-    '--color-accent-muted': ['#0A0A0A12', '#FFFFFF14'],
-    '--color-neutral': ['#0A0A0A0F', '#FFFFFF1A'],
-    '--color-overlay': ['#0A0A0A80', '#000000CC'],
-    '--color-overlay-hover': ['#0A0A0A0D', '#FFFFFF12'],
-    '--color-overlay-pressed': ['#0A0A0A1A', '#FFFFFF1F'],
-    '--color-tint-hover': ['#0A0A0A', '#FAFAFA'],
+    // Primary interactive fill — refined slate-obsidian / pearl-white.
+    '--color-accent': ['#111827', '#F8FAFC'],
+    '--color-on-accent': ['#FFFFFF', '#0C0E12'],
+    '--color-accent-muted': ['#4F46E514', '#818CF822'],
+    '--color-neutral': ['#1E293B0F', '#E2E8F01A'],
+    '--color-overlay': ['#0F172A7A', '#020617CC'],
+    '--color-overlay-hover': ['#1E293B0D', '#F8FAFC12'],
+    '--color-overlay-pressed': ['#1E293B1A', '#F8FAFC1F'],
+    '--color-tint-hover': ['#111827', '#F8FAFC'],
 
-    // Crisp monochrome borders & neutral controls (no stray blue focus/insets).
-    '--color-border': ['#E5E5E5', '#262626'],
-    '--color-border-control': ['#737373', '#737373'],
-    '--color-border-emphasized': ['#525252', '#A3A3A3'],
-    '--color-skeleton': ['#E5E5E5', '#262626'],
-    '--color-track': ['#D4D4D4', '#404040'],
-    '--shadow-inset-hover': ['inset 0px 0px 0px 2px #0A0A0A33', 'inset 0px 0px 0px 2px #FAFAFA33'],
+    // Soft borders & control states.
+    '--color-border': ['#E2E8F0', '#262C38'],
+    '--color-border-control': ['#64748B', '#64748B'],
+    '--color-border-emphasized': ['#475569', '#94A3B8'],
+    '--color-skeleton': ['#E6ECF4', '#222834'],
+    '--color-track': ['#CBD5E1', '#384152'],
+    '--shadow-inset-hover': ['inset 0px 0px 0px 2px #4F46E533', 'inset 0px 0px 0px 2px #818CF840'],
     '--shadow-inset-selected': [
-      'inset 0px 0px 0px 2px #0A0A0A66',
-      'inset 0px 0px 0px 2px #FAFAFA66',
+      'inset 0px 0px 0px 2px #4F46E566',
+      'inset 0px 0px 0px 2px #818CF870',
     ],
 
-    // Info mapped to crisp monochrome neutrals so info banners/badges stay B&W.
-    '--color-info': ['#0A0A0A', '#FAFAFA'],
-    '--color-info-muted': ['#F4F4F5', '#1C1C1E'],
-    '--color-on-info': ['#FFFFFF', '#0A0A0A'],
-    '--color-on-info-muted': ['#0A0A0A', '#FAFAFA'],
-    '--color-text-info': ['#0A0A0A', '#FAFAFA'],
-    '--color-icon-info': ['#0A0A0A', '#FAFAFA'],
-    '--color-border-info': ['#525252', '#A3A3A3'],
+    // Soft periwinkle-indigo info accent for helpful notices & subtle polish.
+    '--color-info': ['#4338CA', '#A5B4FC'],
+    '--color-info-muted': ['#EEF2FF', '#191E36'],
+    '--color-on-info': ['#FFFFFF', '#1E1B4B'],
+    '--color-on-info-muted': ['#312E81', '#C7D2FE'],
+    '--color-text-info': ['#312E81', '#C7D2FE'],
+    '--color-icon-info': ['#4F46E5', '#A5B4FC'],
+    '--color-border-info': ['#818CF8', '#6366F1'],
 
-    // Confirmed — restrained subtle-semantic green tint (WCAG 2.2 AA/AAA).
+    // Confirmed — soft sage-emerald (WCAG 2.2 AA/AAA).
     '--color-success': ['#15803D', '#4ADE80'],
-    '--color-success-muted': ['#ECF7F0', '#0F1F15'],
+    '--color-success-muted': ['#ECF8F1', '#102218'],
     '--color-on-success': ['#FFFFFF', '#052E16'],
     '--color-on-success-muted': ['#14532D', '#86EFAC'],
     '--color-text-success': ['#14532D', '#86EFAC'],
-    '--color-icon-success': ['#15803D', '#4ADE80'],
-    '--color-border-success': ['#16A34A', '#22C55E'],
-    '--color-background-green': ['#ECF7F0', '#0F1F15'],
-    '--color-border-green': ['#16A34A', '#22C55E'],
-    '--color-icon-green': ['#15803D', '#4ADE80'],
+    '--color-icon-success': ['#16A34A', '#4ADE80'],
+    '--color-border-success': ['#86EFAC', '#22C55E'],
+    '--color-background-green': ['#ECF8F1', '#102218'],
+    '--color-border-green': ['#4ADE80', '#22C55E'],
+    '--color-icon-green': ['#16A34A', '#4ADE80'],
     '--color-text-green': ['#14532D', '#86EFAC'],
 
-    // Unclear — restrained subtle-semantic amber tint (WCAG 2.2 AA/AAA).
+    // Unclear — soft honey-amber (WCAG 2.2 AA/AAA).
     '--color-warning': ['#B45309', '#FBBF24'],
-    '--color-warning-muted': ['#FDF6E7', '#211A0B'],
+    '--color-warning-muted': ['#FEF7E8', '#251C0C'],
     '--color-on-warning': ['#FFFFFF', '#1C1302'],
-    '--color-on-warning-muted': ['#713F12', '#FDE68A'],
-    '--color-text-warning': ['#713F12', '#FDE68A'],
-    '--color-icon-warning': ['#92400E', '#FBBF24'],
-    '--color-border-warning': ['#D97706', '#F59E0B'],
-    '--color-background-yellow': ['#FDF6E7', '#211A0B'],
-    '--color-border-yellow': ['#D97706', '#F59E0B'],
-    '--color-icon-yellow': ['#92400E', '#FBBF24'],
-    '--color-text-yellow': ['#713F12', '#FDE68A'],
+    '--color-on-warning-muted': ['#78350F', '#FDE68A'],
+    '--color-text-warning': ['#78350F', '#FDE68A'],
+    '--color-icon-warning': ['#D97706', '#FBBF24'],
+    '--color-border-warning': ['#FCD34D', '#F59E0B'],
+    '--color-background-yellow': ['#FEF7E8', '#251C0C'],
+    '--color-border-yellow': ['#FBBF24', '#F59E0B'],
+    '--color-icon-yellow': ['#D97706', '#FBBF24'],
+    '--color-text-yellow': ['#78350F', '#FDE68A'],
 
-    // Missing — restrained subtle-semantic red tint (WCAG 2.2 AA/AAA).
-    '--color-error': ['#B91C1C', '#F87171'],
-    '--color-error-muted': ['#FDF0F0', '#241112'],
-    '--color-on-error': ['#FFFFFF', '#450A0A'],
-    '--color-on-error-muted': ['#7F1D1D', '#FCA5A5'],
-    '--color-text-error': ['#7F1D1D', '#FCA5A5'],
-    '--color-icon-error': ['#B91C1C', '#F87171'],
-    '--color-border-error': ['#DC2626', '#EF4444'],
-    '--color-background-red': ['#FDF0F0', '#241112'],
-    '--color-border-red': ['#DC2626', '#EF4444'],
-    '--color-icon-red': ['#B91C1C', '#F87171'],
-    '--color-text-red': ['#7F1D1D', '#FCA5A5'],
+    // Missing — soft rose-red (WCAG 2.2 AA/AAA).
+    '--color-error': ['#BE123C', '#FB7185'],
+    '--color-error-muted': ['#FEF1F3', '#271317'],
+    '--color-on-error': ['#FFFFFF', '#4C0519'],
+    '--color-on-error-muted': ['#881337', '#FECDD3'],
+    '--color-text-error': ['#881337', '#FECDD3'],
+    '--color-icon-error': ['#E11D48', '#FB7185'],
+    '--color-border-error': ['#FDA4AF', '#F43F5E'],
+    '--color-background-red': ['#FEF1F3', '#271317'],
+    '--color-border-red': ['#FB7185', '#F43F5E'],
+    '--color-icon-red': ['#E11D48', '#FB7185'],
+    '--color-text-red': ['#881337', '#FECDD3'],
   },
 });
+
+export const brieforaButterTheme = defineTheme({
+  name: 'briefora-butter',
+  extends: themes.butter,
+  typography: {
+    body: {
+      family: 'Figtree',
+      fallbacks: MULTILINGUAL_FALLBACKS,
+    },
+    heading: {
+      family: 'Figtree',
+      fallbacks: MULTILINGUAL_FALLBACKS,
+    },
+  },
+  motion: {
+    fast: 175,
+    medium: 200,
+    slow: 350,
+    ratio: 0.85,
+  },
+  adaptations: SHARED_ADAPTATIONS,
+});
+
+export type BrieforaThemePreset = 'default' | 'butter';
+
+export const BRIEFORA_THEME_PRESETS: Record<BrieforaThemePreset, typeof brieforaTheme> = {
+  default: brieforaTheme,
+  butter: brieforaButterTheme,
+};

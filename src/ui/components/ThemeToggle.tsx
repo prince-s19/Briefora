@@ -3,8 +3,51 @@ import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemePreset = 'default' | 'butter';
 
 export const THEME_STORAGE_KEY = 'briefora:theme-mode';
+export const THEME_PRESET_STORAGE_KEY = 'briefora:theme-preset';
+
+function isThemePreset(value: string | null): value is ThemePreset {
+  return value === 'default' || value === 'butter';
+}
+
+export function readStoredThemePreset(): ThemePreset {
+  if (typeof window === 'undefined') {
+    return 'default';
+  }
+  try {
+    const raw = window.localStorage.getItem(THEME_PRESET_STORAGE_KEY);
+    return isThemePreset(raw) ? raw : 'default';
+  } catch {
+    return 'default';
+  }
+}
+
+export function writeStoredThemePreset(preset: ThemePreset): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(THEME_PRESET_STORAGE_KEY, preset);
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+export function useThemePreset(): {
+  preset: ThemePreset;
+  setPreset: (next: ThemePreset) => void;
+} {
+  const [preset, setPresetState] = useState<ThemePreset>(() => readStoredThemePreset());
+
+  const setPreset = useCallback((next: ThemePreset) => {
+    setPresetState(next);
+    writeStoredThemePreset(next);
+  }, []);
+
+  return { preset, setPreset };
+}
 
 function isThemeMode(value: string | null): value is ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system';
@@ -275,6 +318,53 @@ export function ThemeToggle({
             icon={icon}
             onClick={() => {
               handleSelect(option.value);
+            }}
+          />
+        );
+      })}
+    </HStack>
+  );
+}
+
+export interface ThemePresetToggleProps {
+  preset: ThemePreset;
+  onChange: (preset: ThemePreset) => void;
+  size?: 'sm' | 'md';
+}
+
+const PRESET_OPTIONS: ReadonlyArray<{
+  value: ThemePreset;
+  label: string;
+  ariaLabel: string;
+}> = [
+  { value: 'default', label: 'Default', ariaLabel: 'Use default soft neutral theme' },
+  { value: 'butter', label: 'Butter', ariaLabel: 'Use Butter warm theme' },
+];
+
+/**
+ * Accessible toggle switching between Briefora's default soft-neutral theme and Astryx Butter.
+ */
+export function ThemePresetToggle({ preset, onChange, size = 'sm' }: ThemePresetToggleProps) {
+  return (
+    <HStack
+      gap={1}
+      vAlign="center"
+      role="group"
+      aria-label="Theme style"
+      className="rounded-full border border-border p-1 bg-surface"
+    >
+      {PRESET_OPTIONS.map((option) => {
+        const isSelected = preset === option.value;
+        return (
+          <Button
+            key={option.value}
+            size={size}
+            variant={isSelected ? 'primary' : 'ghost'}
+            label={option.label}
+            aria-label={option.ariaLabel}
+            aria-pressed={isSelected}
+            onClick={() => {
+              onChange(option.value);
             }}
           />
         );

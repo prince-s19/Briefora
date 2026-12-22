@@ -5,11 +5,12 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Icon, type IconProps } from '@astryxdesign/core/Icon';
-import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from '@astryxdesign/core/Layout';
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
 import { MobileNav } from '@astryxdesign/core/MobileNav';
 import { Section } from '@astryxdesign/core/Section';
 import {
@@ -19,14 +20,14 @@ import {
   SideNavItem,
   SideNavSection,
 } from '@astryxdesign/core/SideNav';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { Text } from '@astryxdesign/core/Text';
 import { Theme } from '@astryxdesign/core/theme';
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
-import { ThemeToggle, useThemeMode } from '@/ui/components/ThemeToggle';
+import { ThemeToggle, useThemeMode, useThemePreset } from '@/ui/components/ThemeToggle';
 import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
 import {
   copyTextToClipboard,
@@ -49,23 +50,14 @@ import { ReviewScreen } from '@/ui/screens/ReviewScreen';
 import { SettingsScreen } from '@/ui/screens/SettingsScreen';
 import { ShareImportScreen } from '@/ui/screens/ShareImportScreen';
 import {
-  APP_SCREENS,
   SCREEN_LABELS,
   getScreenAvailability,
   useBrieforaAppState,
   type AppScreen,
 } from '@/ui/state/app-state';
-import { brieforaTheme } from '@/ui/theme/brieforaTheme';
+import { BRIEFORA_THEME_PRESETS } from '@/ui/theme/brieforaTheme';
 
 const EMPTY_RESOLVED_CLAIM_IDS: ReadonlySet<string> = new Set();
-
-const PRIMARY_MOBILE_SCREENS: readonly AppScreen[] = [
-  'projects',
-  'request',
-  'brief',
-  'changes',
-  'settings',
-];
 
 const WORKSPACE_SCREENS: readonly AppScreen[] = [
   'projects',
@@ -88,10 +80,6 @@ const SCREEN_ICONS: Record<AppScreen, IconProps['icon']> = {
   share: 'chevronRight',
   settings: 'wrench',
 };
-
-function isAppScreen(value: string): value is AppScreen {
-  return APP_SCREENS.some((screen) => screen === value);
-}
 
 function focusNextFocusableItem(): void {
   if (typeof document === 'undefined') {
@@ -143,6 +131,7 @@ export function App() {
   const isTablet = useMediaQuery('(min-width: 640px) and (max-width: 1024px)', false);
   const isDesktop = !isPhone && !isTablet;
   const { mode: themeMode, setMode: setThemeMode } = useThemeMode();
+  const { preset: themePreset, setPreset: setThemePreset } = useThemePreset();
 
   const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -388,26 +377,113 @@ export function App() {
     </HStack>
   );
 
-  const activeProjectSummary = (
-    <VStack gap={1}>
-      <Text type="supporting" color="secondary">
-        Active project:{' '}
-        {state.activeProject
-          ? `${state.activeProject.name} (${state.activeProject.client_label})`
-          : 'None selected'}
-      </Text>
-      <Text type="supporting" color="secondary">
-        UI language: {state.uiLanguage}
-      </Text>
-    </VStack>
-  );
-
   const sideNavCollapsible = {
     isCollapsed: isSideNavCollapsed,
     onCollapsedChange: setIsSideNavCollapsed,
     hasButton: false,
     buttonLabel: isSideNavCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
   };
+
+  const renderCleanSideNavFooter = (includeThemeToggle: boolean) => (
+    <VStack gap={3} padding={3} width="100%">
+      <Divider />
+      {includeThemeToggle ? (
+        <HStack hAlign="between" vAlign="center" gap={2} width="100%">
+          <Text type="supporting" color="secondary">
+            Theme
+          </Text>
+          <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
+        </HStack>
+      ) : null}
+      {renderAiSwitch('sm')}
+    </VStack>
+  );
+
+  const renderMobileSideNavItems = () => (
+    <VStack gap={2} width="100%">
+      <Collapsible
+        defaultIsOpen
+        trigger={
+          <Text type="supporting" weight="semibold" color="secondary">
+            Workspace
+          </Text>
+        }
+      >
+        <VStack gap={0.5} width="100%">
+          {WORKSPACE_SCREENS.map((screenId) => (
+            <SideNavItem
+              key={screenId}
+              label={SCREEN_LABELS[screenId]}
+              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+              isSelected={state.screen === screenId}
+              endContent={
+                screenId === 'projects' && state.projects.length > 0 ? (
+                  <Badge label={state.projects.length} variant="neutral" />
+                ) : undefined
+              }
+              onClick={() => {
+                handleNavigate(screenId);
+              }}
+            />
+          ))}
+        </VStack>
+      </Collapsible>
+
+      <Collapsible
+        defaultIsOpen={false}
+        trigger={
+          <Text type="supporting" weight="semibold" color="secondary">
+            Tools &amp; Settings
+          </Text>
+        }
+      >
+        <VStack gap={0.5} width="100%">
+          {UTILITY_SCREENS.map((screenId) => (
+            <SideNavItem
+              key={screenId}
+              label={SCREEN_LABELS[screenId]}
+              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+              isSelected={state.screen === screenId}
+              onClick={() => {
+                handleNavigate(screenId);
+              }}
+            />
+          ))}
+        </VStack>
+      </Collapsible>
+
+      {state.projects.length > 0 ? (
+        <Collapsible
+          defaultIsOpen={false}
+          trigger={
+            <Text type="supporting" weight="semibold" color="secondary">
+              Saved Projects
+            </Text>
+          }
+        >
+          <VStack gap={0.5} width="100%">
+            {state.projects.map((proj) => (
+              <SideNavItem
+                key={proj.id}
+                label={proj.name}
+                icon={
+                  <Icon
+                    icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'}
+                    size="sm"
+                  />
+                }
+                isSelected={proj.id === state.activeProjectId}
+                onClick={() => {
+                  void selectProject(proj.id);
+                  setIsMobileMenuOpen(false);
+                }}
+              />
+            ))}
+          </VStack>
+        </Collapsible>
+      ) : null}
+    </VStack>
+  );
 
   const renderSideNavItems = () => (
     <>
@@ -469,6 +545,19 @@ export function App() {
   );
 
   const renderActiveScreen = () => {
+    if (state.loading) {
+      return (
+        <Section variant="transparent" padding={4} aria-label="Loading workspace">
+          <VStack gap={4} maxWidth={720} width="100%" className="mx-auto">
+            <Skeleton height={32} width="45%" radius={2} index={0} />
+            <Skeleton height={18} width="70%" radius={2} index={1} />
+            <Skeleton height={120} width="100%" radius={2} index={2} />
+            <Skeleton height={96} width="100%" radius={2} index={3} />
+          </VStack>
+        </Section>
+      );
+    }
+
     if (!availability.available) {
       return (
         <Section variant="transparent" padding={4} aria-label="Project required">
@@ -610,6 +699,8 @@ export function App() {
         onOpenShareExport={() => {
           setScreen('share');
         }}
+        themePreset={themePreset}
+        onThemePresetChange={setThemePreset}
       />
     );
   };
@@ -654,7 +745,7 @@ export function App() {
 
   const renderAiSwitch = (size: 'sm' | 'md' = 'sm') => (
     <Switch
-      label="Optional AI assistance"
+      label="AI assistance"
       description="Masked text only"
       labelSpacing="spread"
       width="100%"
@@ -713,8 +804,7 @@ export function App() {
       );
     }
 
-    // Phone layout (< 640px): single column + bottom tab bar (Projects, Request, Brief, Changes, Settings)
-    // plus drawer menu for secondary screens (Overview, Review, Client Link, Share & Import).
+    // Phone layout (< 640px): single column with a collapsible Astryx SideNav panel (no clipped bottom tabs).
     if (isPhone) {
       return (
         <AppShell
@@ -724,94 +814,55 @@ export function App() {
             <MobileNav
               isOpen={isMobileMenuOpen}
               onOpenChange={setIsMobileMenuOpen}
+              side="start"
+              width={280}
               header="Briefora"
-              label="More navigation"
+              label="Workspace navigation"
             >
-              <VStack gap={4} padding={3} width="100%">
-                {activeProjectSummary}
-                <HStack hAlign="between" vAlign="center" gap={2} width="100%">
-                  <Text type="supporting" color="secondary">
-                    Theme
-                  </Text>
-                  <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
-                </HStack>
-                {renderAiSwitch('sm')}
-                <Divider />
-                {renderSideNavItems()}
-              </VStack>
+              <SideNav aria-label="Mobile navigation" footer={renderCleanSideNavFooter(true)}>
+                {renderMobileSideNavItems()}
+              </SideNav>
             </MobileNav>
           }
           topNav={
             <TopNav
               label="Workspace header"
+              startContent={
+                <Button
+                  label="Open menu"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon="menu" size="sm" />}
+                  isIconOnly
+                  onClick={() => {
+                    setIsMobileMenuOpen(true);
+                  }}
+                />
+              }
               heading={
                 <TopNavHeading
                   heading="Briefora"
                   subheading={
-                    state.activeProject
-                      ? `${state.activeProject.name} (${state.activeProject.client_label})`
-                      : 'No project selected'
+                    state.activeProject ? state.activeProject.name : 'No project selected'
                   }
                 />
               }
               endContent={
-                <HStack gap={2} vAlign="center" className="shrink-0">
-                  <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
-                  <Button
-                    label="Menu"
-                    variant="ghost"
-                    size="sm"
-                    icon={<Icon icon="menu" size="sm" />}
-                    isIconOnly
-                    onClick={() => {
-                      setIsMobileMenuOpen(true);
-                    }}
-                  />
-                </HStack>
+                <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
               }
             />
           }
         >
           <Layout
             height="fill"
-            header={
-              <LayoutHeader hasDivider padding={2}>
-                <HStack hAlign="between" vAlign="center" gap={2} width="100%">
-                  {networkStatusIndicator}
-                  <Text type="supporting" color="secondary" textWrap="nowrap">
-                    {state.uiLanguage}
-                  </Text>
-                </HStack>
-              </LayoutHeader>
-            }
             content={
-              <LayoutContent padding={0} isScrollable className="max-w-full overflow-x-clip">
+              <LayoutContent
+                padding={0}
+                isScrollable={!isChatView}
+                className="max-w-full overflow-x-clip"
+              >
                 {mainWorkspaceContent}
               </LayoutContent>
-            }
-            footer={
-              <LayoutFooter hasDivider padding={0}>
-                <TabList
-                  aria-label="Primary navigation"
-                  layout="fill"
-                  size="lg"
-                  value={state.screen}
-                  onChange={(value) => {
-                    if (isAppScreen(value)) {
-                      handleNavigate(value);
-                    }
-                  }}
-                >
-                  {PRIMARY_MOBILE_SCREENS.map((screenId) => (
-                    <Tab
-                      key={screenId}
-                      value={screenId}
-                      label={SCREEN_LABELS[screenId]}
-                      icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
-                    />
-                  ))}
-                </TabList>
-              </LayoutFooter>
             }
           />
         </AppShell>
@@ -848,15 +899,7 @@ export function App() {
             <SideNav
               aria-label="Navigation and projects"
               collapsible={sideNavCollapsible}
-              footer={
-                isSideNavCollapsed ? undefined : (
-                  <VStack gap={3} padding={3} width="100%">
-                    <Divider />
-                    {activeProjectSummary}
-                    {renderAiSwitch('sm')}
-                  </VStack>
-                )
-              }
+              footer={isSideNavCollapsed ? undefined : renderCleanSideNavFooter(false)}
             >
               {renderSideNavItems()}
             </SideNav>
@@ -918,25 +961,7 @@ export function App() {
                 </HStack>
               ) : undefined
             }
-            footer={
-              isSideNavCollapsed ? undefined : (
-                <VStack gap={3} padding={3} width="100%">
-                  <Divider />
-                  {networkStatusIndicator}
-                  <HStack hAlign="between" vAlign="center" gap={2} width="100%">
-                    <Text type="supporting" color="secondary">
-                      Theme
-                    </Text>
-                    <ThemeToggle mode={themeMode} onChange={setThemeMode} compact size="sm" />
-                  </HStack>
-                  {renderAiSwitch('sm')}
-                  {activeProjectSummary}
-                  <Text type="supporting" color="secondary" textWrap="pretty">
-                    Shortcuts: Alt+Shift+C copy brief · Alt+Down next item · Alt+Shift+F filter
-                  </Text>
-                </VStack>
-              )
-            }
+            footer={isSideNavCollapsed ? undefined : renderCleanSideNavFooter(true)}
           >
             {renderSideNavItems()}
           </SideNav>
@@ -956,7 +981,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Theme theme={brieforaTheme} mode={themeMode}>
+      <Theme theme={BRIEFORA_THEME_PRESETS[themePreset]} mode={themeMode}>
         {renderShell()}
       </Theme>
     </MotionConfig>
