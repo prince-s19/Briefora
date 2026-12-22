@@ -2,12 +2,15 @@ import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { Carousel } from '@astryxdesign/core/Carousel';
+import { Code } from '@astryxdesign/core/Code';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Grid } from '@astryxdesign/core/Grid';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Icon, type IconProps } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
+import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { ClaimLabel } from '@/shared/schemas';
 import { GlossyButton } from '@/ui/components/GlossyButton';
@@ -15,6 +18,7 @@ import { LabelBadge } from '@/ui/components/LabelBadge';
 import {
   EDITORIAL_EASE,
   EDITORIAL_SPRING,
+  ScrollProgressHairline,
   useEditorialScrollChoreography,
 } from '@/ui/components/MotionPrimitives';
 
@@ -147,78 +151,181 @@ const BAKERY_CLAIMS: ReadonlyArray<BakeryPreviewClaim> = [
   }),
 ];
 
+const HERO_FACTS = [
+  { id: 'langs', value: '5 Languages', detail: 'EN · TA · Tanglish · HI · Hinglish' },
+  { id: 'crypto', value: 'AES-256-GCM', detail: 'Per-project non-extractable keys' },
+  { id: 'verify', value: 'Quote-or-Drop', detail: 'Exact or ≥95% span match' },
+  { id: 'login', value: 'No Login', detail: 'Free offline-capable PWA' },
+] as const;
+
 const WORKFLOW_STEPS = [
   {
     index: '01',
-    title: 'Paste or upload',
+    title: 'Paste, upload, or dictate',
     description:
-      'Drop a WhatsApp export, email, PDF, DOCX, or voice note. Personal details are masked on your device before any optional AI call.',
+      'Drop a WhatsApp export, email, PDF, DOCX, or voice note. Phone numbers, emails, and IDs are masked on your device before any optional AI call.',
   },
   {
     index: '02',
     title: 'Verify every quote',
     description:
-      'Each point is labelled Confirmed, Unclear, or Missing. Confirmed claims require an exact matching span in the original message.',
+      'Briefora labels each point Confirmed, Unclear, or Missing. Confirmed claims must match an exact span in the original client message.',
   },
   {
     index: '03',
-    title: 'Send brief & protect scope',
+    title: 'Send brief & client link',
     description:
-      'Export a clean brief, share a zero-server #q= question link, and price later scope changes deterministically using your own hourly rate.',
+      'Edit your brief, export PDF, DOCX, or Markdown, and share a one-question-at-a-time #q= link with zero server storage.',
+  },
+  {
+    index: '04',
+    title: 'Track scope & changes',
+    description:
+      'Compare later client messages against a saved scope snapshot and price extra work deterministically using your own hourly rate.',
   },
 ] as const;
 
-interface FeatureItem {
+interface CarouselCardItem {
   id: string;
-  icon: IconProps['icon'];
+  tag: string;
   title: string;
   description: string;
+  icon: IconProps['icon'];
+  detail: string;
 }
 
-const FEATURES: ReadonlyArray<FeatureItem> = [
+const CAROUSEL_CARDS: ReadonlyArray<CarouselCardItem> = [
   {
-    id: 'chats-projects',
-    icon: 'viewColumns',
-    title: 'Independent Chats & Projects',
+    id: 'independent-chats',
+    tag: 'Workspace',
+    title: 'Independent Chats',
     description:
-      'Start chatting with no setup. Copy any conversation into a separately encrypted project whenever you want.',
+      'Start analyzing a client message immediately with zero setup. Copy any chat into an encrypted project whenever you are ready.',
+    icon: 'upload',
+    detail: 'Re-encrypted per project key',
+  },
+  {
+    id: 'isolated-projects',
+    tag: 'Projects',
+    title: 'Strict Project Isolation',
+    description:
+      'Each client gets its own Home, Chat History, Review, Brief, and Change log. Nothing ever leaks across projects.',
+    icon: 'viewColumns',
+    detail: 'Separate AES-256-GCM keyring',
   },
   {
     id: 'voice-files',
-    icon: 'microphone',
-    title: 'Voice, PDF, DOCX & WhatsApp',
+    tag: 'Input',
+    title: 'Voice, PDF & WhatsApp',
     description:
-      'Dictate directly or upload documents parsed locally inside the browser with sender filtering.',
+      'Use live voice dictation or upload .txt, .pdf, and .docx files parsed locally in your browser with sender filtering.',
+    icon: 'microphone',
+    detail: 'Lazy-loaded local parsers',
+  },
+  {
+    id: 'quote-verifier',
+    tag: 'Verification',
+    title: 'Quote-or-Drop Guard',
+    description:
+      'Whitespace and case are normalised while punctuation stays untouched. Unsupported claims are downgraded or dropped with a logged reason.',
+    icon: 'search',
+    detail: 'Never upgrades a label',
   },
   {
     id: 'grill-me',
-    icon: 'externalLink',
-    title: 'Zero-Server Client Links',
+    tag: 'Client Form',
+    title: 'Zero-Server Grill-Me Link',
     description:
-      'Ask open questions one at a time via a #q= URL fragment. Nothing is stored on any server.',
+      'Questions travel inside the URL #q= fragment. Clients answer one plain question at a time and return a reply code — zero backend storage.',
+    icon: 'externalLink',
+    detail: 'No account needed for clients',
   },
   {
-    id: 'change-math',
-    icon: 'arrowsUpDown',
-    title: 'Deterministic Change Orders',
+    id: 'change-orders',
+    tag: 'Pricing',
+    title: 'Deterministic Change Math',
     description:
-      'Totals are computed strictly as hours × your rate + extra rounds. Models never set prices or dates.',
+      'Change orders compute strictly in code: hours × hourly rate + optional extra-round fee. Models never invent prices or dates.',
+    icon: 'arrowsUpDown',
+    detail: 'Includes Evidence Pack PDF',
+  },
+  {
+    id: 'crypto-shred',
+    tag: 'Security',
+    title: 'Crypto-Shred Delete',
+    description:
+      'Permanent deletion destroys the project encryption key first and then removes every ciphertext row from local browser storage.',
+    icon: 'eyeSlash',
+    detail: 'Key destroyed before rows',
+  },
+];
+
+const CAPABILITIES = [
+  {
+    id: 'briefs',
+    icon: 'copy' as IconProps['icon'],
+    title: 'Editable Briefs & Exports',
+    description:
+      'Compose structured scopes, checklists, and ranked client questions. Copy to WhatsApp or export PDF, DOCX, TXT, and Markdown.',
+  },
+  {
+    id: 'snapshots',
+    icon: 'check' as IconProps['icon'],
+    title: 'Versioned Scope Snapshots',
+    description:
+      'Lock v1, v2, and later agreements as you confirm answers so every follow-up message is checked against real recorded terms.',
+  },
+  {
+    id: 'fallback',
+    icon: 'wrench' as IconProps['icon'],
+    title: 'Offline-First Fallback',
+    description:
+      'Primary AI checks masked text only, falls back automatically, and drops cleanly to the local rule engine whenever offline.',
   },
   {
     id: 'multilingual',
-    icon: 'info',
-    title: 'Five Languages Supported',
+    icon: 'info' as IconProps['icon'],
+    title: 'Five Supported Languages',
     description:
-      'Script detection and romanised lexicons for English, Tamil, Tanglish, Hindi, and Hinglish.',
+      'Script detection and romanised spelling variants for English, Tamil, Tanglish, Hindi, and Hinglish requests.',
   },
   {
-    id: 'privacy',
-    icon: 'eyeSlash',
-    title: 'On-Device AES-256-GCM',
+    id: 'style',
+    icon: 'clock' as IconProps['icon'],
+    title: 'Device-Only Style Profile',
     description:
-      'Each project uses its own non-extractable key. Deleting a project destroys the key first.',
+      'Saves tone, reply length, and language preferences strictly on your device with zero project facts attached.',
   },
-];
+  {
+    id: 'share',
+    icon: 'externalLink' as IconProps['icon'],
+    title: 'Encrypted Share & Import',
+    description:
+      'Move a project to another browser using an encrypted bundle link where the key stays after the URL # fragment.',
+  },
+] as const;
+
+const WITHOUT_POINTS = [
+  'Vague words like "modern" or "quickly" sneak into fixed quotes.',
+  'Missing clauses (revisions, hosting, launch owner) cause rework.',
+  'Late WhatsApp requests turn into unpaid scope creep.',
+  'Long threads across clients blur together in chat apps.',
+] as const;
+
+const WITH_POINTS = [
+  'Every Confirmed point links directly to the client’s exact quote.',
+  'Unknown slots stay marked "To be confirmed" and ranked as questions.',
+  'Scope snapshots and change orders price extra hours transparently.',
+  'Chats and projects remain separated and encrypted on your device.',
+] as const;
+
+const SUPPORTED_LANGUAGES = [
+  { code: 'EN', label: 'English' },
+  { code: 'TA', label: 'தமிழ்' },
+  { code: 'TL', label: 'Tanglish' },
+  { code: 'HI', label: 'हिन्दी' },
+  { code: 'HL', label: 'Hinglish' },
+] as const;
 
 const FILTER_OPTIONS: ReadonlyArray<PreviewFilter> = ['All', 'Confirmed', 'Unclear', 'Missing'];
 
@@ -254,11 +361,12 @@ function renderHighlightedRequest(claim: BakeryPreviewClaim | undefined) {
 
 /**
  * Stark Swiss Editorial LandingScreen:
- * - Pure black, white & neutral grays (zero gradients, zero ambient orbs, zero neon)
- * - Tight neo-grotesque Figtree typography (Vercel/Linear scale & restraint)
- * - Native Framer Glossy Button (`GlossyButton`) matching ERzByZOzA.js
- * - Focused 5-section layout: Hero + Live Bakery Demo → 3-Step Flow → 2×3 Grid → Final CTA → Footer
- * - Crisp, restrained GSAP ScrollTrigger + Framer Motion transitions (reduced-motion safe)
+ * - Centered `Briefora` neo-grotesque display brand + bold headline
+ * - Oversized centered Framer Glossy Button (`size="xl"`)
+ * - Rich content flow: Hero → How It Works → Interactive Carousel → Capabilities Grid →
+ *   Before vs After & Languages → Live Bakery Demo (above footer) → Final CTA → Footer
+ * - Crisp, restrained GSAP ScrollTrigger + Framer Motion choreography (reduced-motion safe)
+ * - Zero gradients, zero ambient neon blobs, zero overlap across desktop/tablet/mobile
  */
 export function LandingScreen({ onGetStarted, isStarting = false }: LandingScreenProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -311,64 +419,349 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
   return (
     <MotionConfig reducedMotion="user">
       <div ref={rootRef} className="w-full max-w-full overflow-x-clip bg-body text-primary">
-        <div className="mx-auto w-full max-w-[1080px] px-5 sm:px-8">
+        <ScrollProgressHairline />
+
+        <div className="mx-auto w-full max-w-[1120px] px-5 sm:px-8">
           {/* ---------------------------------------------------------------- */}
-          {/* 1. HERO (Centered Editorial Stack + Live Bakery Demo Frame)      */}
+          {/* 1. HERO — Centered Briefora Title + Headline + Giant Glossy CTA  */}
           {/* ---------------------------------------------------------------- */}
-          <section aria-label="Briefora overview" className="pt-14 pb-16 sm:pt-24 sm:pb-24">
+          <section aria-label="Briefora overview" className="pt-16 pb-16 sm:pt-24 sm:pb-24">
             <div className="flex flex-col items-center text-center">
               <p
                 data-gsap="hero-eyebrow"
-                className="m-0 mb-6 font-mono text-xs tracking-[0.14em] text-secondary uppercase"
+                className="m-0 mb-5 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm"
               >
-                Briefora · Free · Local-first PWA
+                Free · No Login · Local-First PWA
+              </p>
+
+              <p
+                data-gsap="hero-brand"
+                className="m-0 mb-3 text-center text-[clamp(2.25rem,5vw,3.75rem)] leading-none font-bold tracking-[-0.045em] text-primary"
+              >
+                Briefora
               </p>
 
               <h1
                 data-gsap="hero-line"
-                className="m-0 max-w-3xl text-balance text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.04] font-bold tracking-[-0.04em] text-primary"
+                className="m-0 max-w-4xl text-balance text-[clamp(2.4rem,6vw,4.75rem)] leading-[1.06] font-bold tracking-[-0.04em] text-primary"
               >
                 Turn client messages into verified briefs.
               </h1>
 
               <p
                 data-gsap="hero-copy"
-                className="mt-6 mb-0 max-w-[58ch] text-pretty text-base leading-relaxed text-secondary sm:text-lg"
+                className="mt-7 mb-0 max-w-[60ch] text-pretty text-lg leading-relaxed text-secondary sm:text-xl"
               >
-                Paste a chat, email, PDF, or WhatsApp export in five languages. Every Confirmed
-                point must prove itself with a quote from the original text.
+                Paste a chat, email, PDF, DOCX, or WhatsApp export in five languages. Every
+                Confirmed point must prove itself with a quote from the original text.
               </p>
 
-              <div
-                data-gsap="hero-cta"
-                className="mt-9 flex flex-wrap items-center justify-center gap-4"
-              >
+              <div data-gsap="hero-cta" className="mt-10 flex w-full flex-col items-center gap-4">
                 <GlossyButton
                   label="Get Started"
-                  size="lg"
+                  size="xl"
                   isLoading={isStarting}
                   onClick={onGetStarted}
                 />
-                <Button
-                  label="See how it works"
-                  variant="ghost"
-                  size="lg"
-                  onClick={scrollToHowItWorks}
-                  endContent={<Icon icon="arrowDown" size="sm" />}
-                />
+                <p className="m-0 text-sm text-secondary">
+                  Opens independent Chat immediately — no account or setup required.
+                </p>
               </div>
 
-              <p className="mt-4 mb-0 text-xs text-secondary">
-                No login required. Works offline. Encrypted on your device.
+              {/* Clean 4-item trust strip */}
+              <div className="mt-16 w-full border-t border-border pt-10">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                  {HERO_FACTS.map((fact) => (
+                    <div
+                      key={fact.id}
+                      data-gsap="hero-meta"
+                      className="flex flex-col items-center gap-1.5 text-center"
+                    >
+                      <span className="text-xl font-bold tracking-[-0.02em] text-primary sm:text-2xl">
+                        {fact.value}
+                      </span>
+                      <span className="text-sm text-secondary">{fact.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <Divider />
+
+          {/* ---------------------------------------------------------------- */}
+          {/* 2. HOW IT WORKS (4-Step Clean Hairline Grid + Scroll Track)      */}
+          {/* ---------------------------------------------------------------- */}
+          <section
+            ref={howItWorksRef}
+            id="how-it-works"
+            aria-labelledby="landing-workflow-heading"
+            data-gsap="workflow-band"
+            className="scroll-mt-8 py-16 sm:py-24"
+          >
+            <div className="mb-10 flex flex-col gap-3">
+              <p className="m-0 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm">
+                How it works
+              </p>
+              <Heading
+                id="landing-workflow-heading"
+                level={2}
+                textWrap="balance"
+                className="max-w-2xl text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-5xl"
+              >
+                From raw message to signed-off scope.
+              </Heading>
+              <p className="m-0 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
+                Four clear steps designed so anyone can use Briefora on day one without reading a
+                manual.
               </p>
             </div>
 
-            {/* Wide Crisp Live Bakery Demo Window (strictly separate, zero overlap) */}
-            <div
-              data-gsap="hero-demo"
-              id="live-preview"
-              className="mt-14 overflow-hidden rounded-xl border border-border bg-surface sm:mt-16"
-            >
+            <div aria-hidden="true" className="mb-8 h-px w-full overflow-x-clip bg-border">
+              <div
+                data-gsap="workflow-track"
+                className="h-full w-full origin-left bg-primary will-change-transform"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+              {WORKFLOW_STEPS.map((step) => (
+                <motion.div
+                  key={step.index}
+                  data-gsap="workflow-step"
+                  whileHover={{ y: -2 }}
+                  transition={EDITORIAL_SPRING}
+                  className="flex flex-col gap-3 bg-surface p-6 sm:p-8"
+                >
+                  <span className="font-mono text-sm font-medium text-secondary">{step.index}</span>
+                  <h3 className="m-0 text-xl font-semibold tracking-[-0.02em] text-primary">
+                    {step.title}
+                  </h3>
+                  <p className="m-0 text-base leading-relaxed text-secondary">{step.description}</p>
+                </motion.div>
+              ))}
+            </div>
+          </section>
+
+          <Divider />
+
+          {/* ---------------------------------------------------------------- */}
+          {/* 3. FEATURE CAROUSEL (Astryx Carousel + Framer Motion cards)      */}
+          {/* ---------------------------------------------------------------- */}
+          <motion.section
+            aria-labelledby="landing-carousel-heading"
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+            className="py-16 sm:py-24"
+          >
+            <div className="mb-10 flex flex-col gap-3">
+              <p className="m-0 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm">
+                Inside Briefora
+              </p>
+              <Heading
+                id="landing-carousel-heading"
+                level={2}
+                textWrap="balance"
+                className="max-w-2xl text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-5xl"
+              >
+                Every tool built for clarity and proof.
+              </Heading>
+              <p className="m-0 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
+                Browse the modules included in your local workspace — swipe or use the arrow
+                controls.
+              </p>
+            </div>
+
+            <Carousel label="Briefora workspace modules" gap={4} hasSnap hasButtons>
+              {CAROUSEL_CARDS.map((card) => (
+                <motion.div
+                  key={card.id}
+                  whileHover={{ y: -3 }}
+                  transition={EDITORIAL_SPRING}
+                  className="h-full"
+                >
+                  <Card
+                    padding={6}
+                    width={310}
+                    className="h-full rounded-xl border border-border bg-surface"
+                  >
+                    <VStack gap={4} hAlign="start" width="100%">
+                      <HStack hAlign="between" vAlign="center" width="100%">
+                        <Icon icon={card.icon} size="md" color="primary" />
+                        <Token size="sm" label={card.tag} />
+                      </HStack>
+                      <h3 className="m-0 text-xl font-semibold tracking-[-0.02em] text-primary">
+                        {card.title}
+                      </h3>
+                      <p className="m-0 text-base leading-relaxed text-secondary">
+                        {card.description}
+                      </p>
+                      <Divider />
+                      <span className="font-mono text-xs text-secondary">{card.detail}</span>
+                    </VStack>
+                  </Card>
+                </motion.div>
+              ))}
+            </Carousel>
+          </motion.section>
+
+          <Divider />
+
+          {/* ---------------------------------------------------------------- */}
+          {/* 4. CAPABILITIES GRID (Crisp 2×3 Hairline Grid)                   */}
+          {/* ---------------------------------------------------------------- */}
+          <section
+            aria-labelledby="landing-features-heading"
+            data-gsap="principles-band"
+            className="py-16 sm:py-24"
+          >
+            <div className="mb-10 flex flex-col gap-3">
+              <p className="m-0 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm">
+                Capabilities
+              </p>
+              <Heading
+                id="landing-features-heading"
+                level={2}
+                textWrap="balance"
+                className="max-w-2xl text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-5xl"
+              >
+                Designed for calm, accurate client work.
+              </Heading>
+            </div>
+
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
+              {CAPABILITIES.map((feature) => (
+                <div
+                  key={feature.id}
+                  data-gsap="principle-row"
+                  className="flex flex-col gap-3 bg-surface p-6 sm:p-8"
+                >
+                  <Icon icon={feature.icon} size="md" color="primary" />
+                  <h3 className="m-0 mt-1 text-lg font-semibold tracking-[-0.015em] text-primary">
+                    {feature.title}
+                  </h3>
+                  <p className="m-0 text-base leading-relaxed text-secondary">
+                    {feature.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <Divider />
+
+          {/* ---------------------------------------------------------------- */}
+          {/* 5. BEFORE vs AFTER + 5 LANGUAGES                                 */}
+          {/* ---------------------------------------------------------------- */}
+          <motion.section
+            aria-labelledby="landing-compare-heading"
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+            className="py-16 sm:py-24"
+          >
+            <div className="mb-10 flex flex-col gap-3">
+              <p className="m-0 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm">
+                Why Briefora
+              </p>
+              <Heading
+                id="landing-compare-heading"
+                level={2}
+                textWrap="balance"
+                className="max-w-2xl text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-5xl"
+              >
+                Clear scope beats guesswork.
+              </Heading>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div className="rounded-xl border border-border bg-muted p-6 sm:p-8">
+                <h3 className="m-0 mb-5 text-xl font-semibold text-secondary">Without Briefora</h3>
+                <ul className="m-0 flex list-none flex-col gap-4 p-0">
+                  {WITHOUT_POINTS.map((point) => (
+                    <li key={point} className="flex items-start gap-3">
+                      <span className="mt-1 shrink-0">
+                        <Icon icon="close" color="error" size="sm" />
+                      </span>
+                      <span className="text-base leading-relaxed text-secondary">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-xl border-2 border-primary bg-surface p-6 sm:p-8">
+                <div className="mb-5 flex items-center gap-2.5">
+                  <h3 className="m-0 text-xl font-semibold text-primary">With Briefora</h3>
+                  <Token size="sm" color="green" label="Verified" />
+                </div>
+                <ul className="m-0 flex list-none flex-col gap-4 p-0">
+                  {WITH_POINTS.map((point) => (
+                    <li key={point} className="flex items-start gap-3">
+                      <span className="mt-1 shrink-0">
+                        <Icon icon="check" color="success" size="sm" />
+                      </span>
+                      <span className="text-base leading-relaxed font-medium text-primary">
+                        {point}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-border bg-surface px-5 py-4">
+              <span className="font-mono text-xs tracking-wider text-secondary uppercase">
+                Built for 5 languages
+              </span>
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <span
+                  key={lang.code}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1"
+                >
+                  <Code>{lang.code}</Code>
+                  <span className="text-sm font-medium text-primary">{lang.label}</span>
+                </span>
+              ))}
+            </div>
+          </motion.section>
+
+          <Divider />
+
+          {/* ---------------------------------------------------------------- */}
+          {/* 6. LIVE DEMO (Moved directly above Final CTA & Footer)           */}
+          {/* ---------------------------------------------------------------- */}
+          <motion.section
+            id="live-preview"
+            aria-labelledby="landing-preview-heading"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.12 }}
+            transition={{ duration: 0.5, ease: EDITORIAL_EASE }}
+            className="scroll-mt-8 py-16 sm:py-24"
+          >
+            <div className="mb-10 flex flex-col gap-3">
+              <p className="m-0 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm">
+                Live Demo · BP Appendix A
+              </p>
+              <Heading
+                id="landing-preview-heading"
+                level={2}
+                textWrap="balance"
+                className="max-w-2xl text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-5xl"
+              >
+                Every claim has to prove itself.
+              </Heading>
+              <p className="m-0 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
+                Filter by label or select any point below to highlight its exact character span
+                inside the sample bakery request.
+              </p>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-border bg-surface">
               {/* Window Top Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-4 py-3 sm:px-6">
                 <div className="flex items-center gap-2">
@@ -435,7 +828,7 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                     <span className="font-mono text-[11px] tracking-[0.1em] text-secondary uppercase">
                       Original message
                     </span>
-                    <p className="m-0 text-base leading-[1.7] text-primary">
+                    <p className="m-0 text-lg leading-[1.7] text-primary">
                       {renderHighlightedRequest(activeClaim)}
                     </p>
                   </div>
@@ -471,12 +864,12 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                               — no supporting quote exists.
                             </div>
                           ) : (
-                            <blockquote className="m-0 border-l-2 border-primary pl-3 text-sm font-medium text-primary">
+                            <blockquote className="m-0 border-l-2 border-primary pl-3 text-base font-medium text-primary">
                               {`"${activeClaim.quote}"`}
                             </blockquote>
                           )}
 
-                          <p className="m-0 text-xs leading-relaxed text-secondary">
+                          <p className="m-0 text-sm leading-relaxed text-secondary">
                             {activeClaim.reason}
                           </p>
                         </motion.div>
@@ -489,7 +882,7 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 <div
                   role="list"
                   aria-label="Extracted bakery request claims"
-                  className="max-h-[420px] divide-y divide-border overflow-y-auto lg:col-span-7"
+                  className="max-h-[440px] divide-y divide-border overflow-y-auto lg:col-span-7"
                 >
                   {filteredClaims.map((claim) => {
                     const isActive = activeClaim?.id === claim.id;
@@ -514,12 +907,12 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                             </span>
                           </div>
                           {isActive ? (
-                            <span className="font-mono text-[11px] font-medium text-primary">
+                            <span className="font-mono text-xs font-medium text-primary">
                               Inspecting
                             </span>
                           ) : null}
                         </div>
-                        <span className="text-sm font-medium text-primary">{claim.point}</span>
+                        <span className="text-base font-medium text-primary">{claim.point}</span>
                         <span className="font-mono text-xs text-secondary">
                           {claim.quote ? `"${claim.quote}"` : 'To be confirmed'}
                         </span>
@@ -529,103 +922,17 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 </div>
               </div>
             </div>
-          </section>
+          </motion.section>
 
           <Divider />
 
           {/* ---------------------------------------------------------------- */}
-          {/* 2. HOW IT WORKS (3-Step Clean Hairline Row)                      */}
-          {/* ---------------------------------------------------------------- */}
-          <section
-            ref={howItWorksRef}
-            id="how-it-works"
-            aria-labelledby="landing-workflow-heading"
-            data-gsap="workflow-band"
-            className="scroll-mt-8 py-16 sm:py-24"
-          >
-            <div className="mb-12 flex flex-col gap-3">
-              <p className="m-0 font-mono text-xs tracking-[0.14em] text-secondary uppercase">
-                How it works
-              </p>
-              <Heading
-                id="landing-workflow-heading"
-                level={2}
-                textWrap="balance"
-                className="max-w-xl text-3xl leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
-              >
-                From raw message to signed-off scope.
-              </Heading>
-            </div>
-
-            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-3">
-              {WORKFLOW_STEPS.map((step) => (
-                <div
-                  key={step.index}
-                  data-gsap="workflow-step"
-                  className="flex flex-col gap-3 bg-surface p-6 sm:p-8"
-                >
-                  <span className="font-mono text-xs text-secondary">{step.index}</span>
-                  <h3 className="m-0 text-lg font-semibold tracking-[-0.02em] text-primary">
-                    {step.title}
-                  </h3>
-                  <p className="m-0 text-sm leading-relaxed text-secondary">{step.description}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <Divider />
-
-          {/* ---------------------------------------------------------------- */}
-          {/* 3. FEATURE GRID (Crisp 2×3 Hairline Grid — no carousel clutter)  */}
-          {/* ---------------------------------------------------------------- */}
-          <section
-            aria-labelledby="landing-features-heading"
-            data-gsap="principles-band"
-            className="py-16 sm:py-24"
-          >
-            <div className="mb-12 flex flex-col gap-3">
-              <p className="m-0 font-mono text-xs tracking-[0.14em] text-secondary uppercase">
-                Capabilities
-              </p>
-              <Heading
-                id="landing-features-heading"
-                level={2}
-                textWrap="balance"
-                className="max-w-xl text-3xl leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
-              >
-                Built for calm, accurate client work.
-              </Heading>
-            </div>
-
-            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((feature) => (
-                <div
-                  key={feature.id}
-                  data-gsap="principle-row"
-                  className="flex flex-col gap-3 bg-surface p-6 sm:p-7"
-                >
-                  <Icon icon={feature.icon} size="md" color="primary" />
-                  <h3 className="m-0 mt-1 text-base font-semibold tracking-[-0.015em] text-primary">
-                    {feature.title}
-                  </h3>
-                  <p className="m-0 text-sm leading-relaxed text-secondary">
-                    {feature.description}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <Divider />
-
-          {/* ---------------------------------------------------------------- */}
-          {/* 4. FINAL CTA (Restrained Editorial Band + Glossy Button)         */}
+          {/* 7. FINAL CTA (Centered Big Glossy Button)                        */}
           {/* ---------------------------------------------------------------- */}
           <section aria-labelledby="landing-final-cta-heading" className="py-16 sm:py-24">
             <VStack
               data-gsap="cta-band"
-              gap={5}
+              gap={6}
               hAlign="center"
               className="rounded-xl border border-border bg-surface px-6 py-14 text-center sm:px-12 sm:py-20"
             >
@@ -633,18 +940,18 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 id="landing-final-cta-heading"
                 level={2}
                 textWrap="balance"
-                className="max-w-xl text-3xl leading-[1.1] font-bold tracking-[-0.035em] sm:text-5xl"
+                className="max-w-2xl text-3xl leading-[1.08] font-bold tracking-[-0.035em] sm:text-5xl"
               >
                 Start quoting with verified facts.
               </Heading>
-              <Text as="p" color="secondary" className="max-w-md text-base leading-relaxed">
-                Free, no login, and encrypted on your device. Open the workspace and test your first
-                client message.
+              <Text as="p" color="secondary" className="max-w-lg text-lg leading-relaxed">
+                Free, no login, and encrypted on your device. Open Briefora and run your first
+                client message in seconds.
               </Text>
               <div className="pt-2">
                 <GlossyButton
                   label="Get Started"
-                  size="lg"
+                  size="xl"
                   isLoading={isStarting}
                   onClick={onGetStarted}
                 />
@@ -653,33 +960,39 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
           </section>
 
           {/* ---------------------------------------------------------------- */}
-          {/* 5. FOOTER (Exact requested credit line)                          */}
+          {/* 8. FOOTER (Jump link relocated here + exact requested credit)    */}
           {/* ---------------------------------------------------------------- */}
           <footer className="border-t border-border py-8">
-            <Grid columns={{ minWidth: 220, max: 2 }} gap={4} width="100%" align="center">
-              <HStack hAlign="start" vAlign="center">
+            <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
+              <div className="flex flex-wrap items-center justify-center gap-4 sm:justify-start">
                 <Text type="supporting" color="secondary" className="font-mono text-xs">
                   Briefora · Local-first brief &amp; scope verifier
                 </Text>
-              </HStack>
-              <HStack hAlign="end" vAlign="center">
-                <p className="m-0 font-mono text-sm text-secondary">
-                  Crafted with{' '}
-                  <span aria-label="love" className="text-[#E11D48]">
-                    ♥
-                  </span>{' '}
-                  by{' '}
-                  <a
-                    href="https://buildbyprince.framer.website/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="briefora-footer-link font-medium"
-                  >
-                    Prince &amp; Team
-                  </a>
-                </p>
-              </HStack>
-            </Grid>
+                <Button
+                  label="See how it works"
+                  variant="ghost"
+                  size="sm"
+                  onClick={scrollToHowItWorks}
+                  endContent={<Icon icon="arrowUp" size="xsm" />}
+                />
+              </div>
+
+              <p className="m-0 font-mono text-sm text-secondary">
+                Crafted with{' '}
+                <span aria-label="love" className="text-[#E11D48]">
+                  ♥
+                </span>{' '}
+                by{' '}
+                <a
+                  href="https://buildbyprince.framer.website/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="briefora-footer-link font-medium"
+                >
+                  Prince &amp; Team
+                </a>
+              </p>
+            </div>
           </footer>
         </div>
       </div>

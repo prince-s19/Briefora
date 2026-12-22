@@ -44,58 +44,66 @@ export function useEditorialScrollChoreography(rootRef: RefObject<HTMLElement | 
 
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
-        // 1. Hero staggered editorial entrance (above the fold, immediate).
+        // 1. Hero snappy entrance (starts nearly visible so LCP is instant, never blank).
         const heroTl = gsap.timeline({
           defaults: {
-            ease: 'power4.out',
+            ease: 'power3.out',
             clearProps: 'transform,opacity',
           },
         });
 
         heroTl
           .from('[data-gsap="hero-eyebrow"]', {
-            y: 10,
-            opacity: 0,
-            duration: 0.45,
+            y: 8,
+            opacity: 0.65,
+            duration: 0.32,
           })
+          .from(
+            '[data-gsap="hero-brand"]',
+            {
+              y: 10,
+              opacity: 0.75,
+              duration: 0.38,
+            },
+            '-=0.22',
+          )
           .from(
             '[data-gsap="hero-line"]',
             {
-              y: 18,
-              opacity: 0,
-              duration: 0.65,
-              stagger: 0.07,
-              ease: 'power3.out',
+              y: 14,
+              opacity: 0.8,
+              duration: 0.45,
             },
-            '-=0.25',
+            '-=0.26',
           )
           .from(
             '[data-gsap="hero-copy"]',
             {
-              y: 12,
-              opacity: 0,
-              duration: 0.5,
+              y: 10,
+              opacity: 0.8,
+              duration: 0.38,
             },
-            '-=0.35',
+            '-=0.28',
           )
           .from(
             '[data-gsap="hero-cta"]',
             {
-              y: 12,
-              opacity: 0,
-              duration: 0.5,
+              y: 10,
+              scale: 0.98,
+              opacity: 0.85,
+              duration: 0.38,
             },
-            '-=0.3',
+            '-=0.24',
           )
           .from(
-            '[data-gsap="hero-demo"]',
+            '[data-gsap="hero-meta"]',
             {
-              y: 22,
-              opacity: 0,
-              duration: 0.7,
-              ease: 'power3.out',
+              y: 8,
+              opacity: 0.75,
+              duration: 0.32,
+              stagger: 0.04,
             },
-            '-=0.25',
+            '-=0.2',
           );
 
         // 2. Scrubbed top reading progress hairline linked to page scroll.
@@ -141,15 +149,15 @@ export function useEditorialScrollChoreography(rootRef: RefObject<HTMLElement | 
           }
 
           gsap.from(workflowBand.querySelectorAll('[data-gsap="workflow-step"]'), {
-            y: 26,
-            opacity: 0,
-            duration: 0.72,
-            stagger: 0.12,
+            y: 16,
+            opacity: 0.15,
+            duration: 0.48,
+            stagger: 0.07,
             ease: 'power3.out',
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: workflowBand,
-              start: 'top 82%',
+              start: 'top 90%',
               once: true,
             },
           });

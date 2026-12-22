@@ -4,7 +4,7 @@ export interface GlossyButtonProps {
   label?: string;
   onClick: () => void;
   isLoading?: boolean;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
   className?: string;
 }
 
@@ -18,13 +18,15 @@ export function GlossyButton({
   label = 'Get Started',
   onClick,
   isLoading = false,
-  size = 'lg',
+  size = 'xl',
   className = '',
 }: GlossyButtonProps) {
   const sizeClass =
-    size === 'lg'
-      ? 'px-8 py-4 text-[17px] leading-none tracking-[-0.02em]'
-      : 'px-6 py-3 text-[15px] leading-none tracking-[-0.02em]';
+    size === 'xl'
+      ? 'min-w-[260px] px-14 py-6 text-[22px] sm:min-w-[310px] sm:px-16 sm:py-7 sm:text-[26px] leading-none tracking-[-0.025em]'
+      : size === 'lg'
+        ? 'min-w-[210px] px-10 py-4 text-[18px] sm:px-12 sm:py-5 sm:text-[20px] leading-none tracking-[-0.02em]'
+        : 'px-6 py-3 text-[15px] leading-none tracking-[-0.02em]';
 
   return (
     <motion.button
@@ -36,10 +38,10 @@ export function GlossyButton({
       whileHover={isLoading ? undefined : 'hover'}
       whileTap={isLoading ? undefined : 'pressed'}
       variants={{
-        hover: { scale: 1.015 },
-        pressed: { scale: 0.985 },
+        hover: { scale: 1.02, y: -1 },
+        pressed: { scale: 0.98 },
       }}
-      transition={{ type: 'spring', bounce: 0, duration: 0.45 }}
+      transition={{ type: 'spring', bounce: 0, duration: 0.42 }}
       className={`briefora-glossy-btn group relative inline-flex cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-75 ${sizeClass} ${className}`}
     >
       {/* Layer 1: Base Stroke / outer shadow */}
@@ -51,11 +53,11 @@ export function GlossyButton({
       {/* Layer 4: Main glossy surface */}
       <span aria-hidden="true" className="briefora-glossy-main" />
 
-      <span className="briefora-glossy-label relative z-10 inline-flex items-center gap-2 font-medium select-none">
+      <span className="briefora-glossy-label relative z-10 inline-flex items-center justify-center gap-3 font-semibold select-none">
         {isLoading ? (
           <span
             aria-hidden="true"
-            className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+            className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent"
           />
         ) : null}
         <span>{isLoading ? 'Opening workspace…' : label}</span>
