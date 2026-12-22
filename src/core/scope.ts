@@ -284,10 +284,7 @@ export function checkScopeChange(
   let reason: string;
 
   const hasAdditionCue = NEW_ADDITION_CUE_RE.test(trimmed);
-  if (
-    (hasAdditionCue || (hasNewDeliverable && overlapCount === 0)) &&
-    novelKeywords.length > 0
-  ) {
+  if ((hasAdditionCue || (hasNewDeliverable && overlapCount === 0)) && novelKeywords.length > 0) {
     verdict = 'out_of_scope';
     reason = `Message requests additions not present in the confirmed snapshot (${novelKeywords.slice(0, 5).join(', ')}).`;
   } else if (vague.length > 0 && overlapCount === 0) {

@@ -231,11 +231,11 @@ describe('Multilingual starter benchmark (EN, TA, Tanglish, HI, Hinglish)', () =
 
       for (const slot of sample.expectedConfirmedSlots) {
         const entry = res.brief.slots[slot as keyof typeof res.brief.slots];
-        expect(entry?.status, `${sample.id} slot ${slot}`).toBe('Confirmed');
+        expect(entry.status, `${sample.id} slot ${slot}`).toBe('Confirmed');
       }
       for (const slot of sample.expectedFlaggedSlots) {
         const entry = res.brief.slots[slot as keyof typeof res.brief.slots];
-        expect(entry?.status, `${sample.id} flagged slot ${slot}`).toBe('Unclear');
+        expect(entry.status, `${sample.id} flagged slot ${slot}`).toBe('Unclear');
       }
     }
 

@@ -26,6 +26,8 @@ import { parseRequestInput, type BinaryFileLike, type DocumentParserHooks } from
 import type {
   BrieforaStore,
   DecryptedClaim,
+  DecryptedProject,
+  DecryptedRequest,
   DecryptedSnapshot,
   RequestSourceType,
   SnapshotClaimEntry,
@@ -634,6 +636,82 @@ export async function analyzeRequest(
     ...(aiFallbackStatus !== undefined ? { aiFallbackStatus } : {}),
     claims: gatedClaims,
     dropLog,
+    brief: {
+      ...brief,
+      checklist,
+      questions,
+      readiness,
+    },
+  };
+}
+
+/**
+ * Rebuilds a full `AnalyzeRequestResult` from decrypted per-project IndexedDB records so
+ * Project Home, Chat History, Review, and Brief stay 100% isolated per project across reloads
+ * and project switches (BP §15.1, §15.2; Fig 8, Fig 9).
+ */
+export function reconstructAnalysisResult(
+  project: DecryptedProject,
+  request: DecryptedRequest,
+  claims: readonly DecryptedClaim[],
+  snapshot: DecryptedSnapshot | null,
+  core: AnalysisCorePort = createDefaultAnalysisCorePort(),
+): AnalyzeRequestResult {
+  const gatedClaims: GatedClaim[] = claims.map((claim) => ({
+    ...claim,
+    gate: applyConfidenceGate(claim.confidence).decision,
+  }));
+
+  const briefEligibleClaims: VerifiedCoreClaim[] = gatedClaims
+    .filter((claim) => claim.gate !== 'manual_decision')
+    .map((claim) => ({
+      point: claim.point,
+      label: claim.label,
+      quote: claim.quote,
+      reason: claim.reason,
+      ...(claim.slot !== undefined ? { slot: claim.slot } : {}),
+      span_start: claim.span_start,
+      span_end: claim.span_end,
+      match_type: claim.match_type,
+    }));
+
+  const brief = core.composeBrief(briefEligibleClaims, {
+    projectTitle: project.name,
+    clientLabel: project.client_label,
+  });
+  const { checklist, questions } = core.buildChecklistAndQuestions(
+    briefEligibleClaims,
+    project.language,
+  );
+  const readiness = core.assessQuoteReadiness(checklist);
+
+  const fallbackSnapshot: DecryptedSnapshot = snapshot ?? {
+    id: `snap_${request.id}`,
+    project_id: project.id,
+    version: 1,
+    source: 'initial',
+    claims: gatedClaims.map((claim) => ({
+      id: claim.id,
+      point: claim.point,
+      label: claim.label,
+      quote: claim.quote,
+      reason: claim.reason,
+      ...(claim.slot !== undefined ? { slot: claim.slot } : {}),
+      match_type: claim.match_type,
+      confidence: claim.confidence,
+    })),
+    created_at: request.created_at,
+  };
+
+  return {
+    requestId: request.id,
+    snapshot: fallbackSnapshot,
+    maskedText: request.masked_text,
+    originalText: request.original_text ?? request.masked_text,
+    aiUsed: false,
+    aiNotice: 'Restored from saved encrypted project history.',
+    claims: gatedClaims,
+    dropLog: [],
     brief: {
       ...brief,
       checklist,

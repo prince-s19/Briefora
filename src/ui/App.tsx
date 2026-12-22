@@ -27,6 +27,7 @@ import { Theme } from '@astryxdesign/core/theme';
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
+import { HomeIcon, PlusIcon } from '@/ui/components/NavIcons';
 import { ThemeToggle, useThemeMode, useThemePreset } from '@/ui/components/ThemeToggle';
 import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
 import {
@@ -42,8 +43,10 @@ import {
   type ComposedBriefView,
 } from '@/ui/screens/BriefScreen';
 import { ChangesScreen } from '@/ui/screens/ChangesScreen';
+import { ChatHistoryScreen } from '@/ui/screens/ChatHistoryScreen';
 import { ClientLinkScreen } from '@/ui/screens/ClientLinkScreen';
 import { LandingScreen } from '@/ui/screens/LandingScreen';
+import { ProjectHomeScreen } from '@/ui/screens/ProjectHomeScreen';
 import { ProjectsScreen } from '@/ui/screens/ProjectsScreen';
 import { RequestScreen } from '@/ui/screens/RequestScreen';
 import { ReviewScreen } from '@/ui/screens/ReviewScreen';
@@ -60,8 +63,9 @@ import { BRIEFORA_THEME_PRESETS } from '@/ui/theme/brieforaTheme';
 const EMPTY_RESOLVED_CLAIM_IDS: ReadonlySet<string> = new Set();
 
 const WORKSPACE_SCREENS: readonly AppScreen[] = [
-  'projects',
+  'project_home',
   'request',
+  'chat_history',
   'review',
   'brief',
   'changes',
@@ -71,8 +75,10 @@ const UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings
 
 const SCREEN_ICONS: Record<AppScreen, IconProps['icon']> = {
   landing: 'info',
+  project_home: HomeIcon,
   projects: 'viewColumns',
   request: 'upload',
+  chat_history: 'clock',
   review: 'search',
   brief: 'copy',
   changes: 'arrowsUpDown',
@@ -136,6 +142,7 @@ export function App() {
   const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSideNavCollapsed, setIsSideNavCollapsed] = useState(false);
+  const [chatSessionNonce, setChatSessionNonce] = useState(0);
   const [currentHash, setCurrentHash] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.hash : '',
   );
@@ -407,13 +414,78 @@ export function App() {
     </VStack>
   );
 
+  const handleStartNewChat = useCallback(() => {
+    setChatSessionNonce((prev) => prev + 1);
+    setScreen('request');
+    setIsMobileMenuOpen(false);
+  }, [setScreen]);
+
+  const handleOpenProjectHome = useCallback(
+    (projectId: string) => {
+      void selectProject(projectId).then(() => {
+        setScreen('project_home');
+      });
+      setIsMobileMenuOpen(false);
+    },
+    [selectProject, setScreen],
+  );
+
   const renderMobileSideNavItems = () => (
     <VStack gap={2} width="100%">
       <Collapsible
         defaultIsOpen
         trigger={
           <Text type="supporting" weight="semibold" color="secondary">
-            Workspace
+            Projects
+          </Text>
+        }
+      >
+        <VStack gap={0.5} width="100%">
+          <SideNavItem
+            label="New Project"
+            icon={<Icon icon={PlusIcon} size="sm" />}
+            isSelected={false}
+            onClick={() => {
+              handleNavigate('projects');
+            }}
+          />
+          <SideNavItem
+            label="All Projects"
+            icon={<Icon icon="viewColumns" size="sm" />}
+            isSelected={state.screen === 'projects'}
+            endContent={
+              state.projects.length > 0 ? (
+                <Badge label={state.projects.length} variant="neutral" />
+              ) : undefined
+            }
+            onClick={() => {
+              handleNavigate('projects');
+            }}
+          />
+          {state.projects.map((proj) => (
+            <SideNavItem
+              key={proj.id}
+              label={proj.name}
+              icon={
+                <Icon
+                  icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'}
+                  size="sm"
+                />
+              }
+              isSelected={proj.id === state.activeProjectId && state.screen === 'project_home'}
+              onClick={() => {
+                handleOpenProjectHome(proj.id);
+              }}
+            />
+          ))}
+        </VStack>
+      </Collapsible>
+
+      <Collapsible
+        defaultIsOpen
+        trigger={
+          <Text type="supporting" weight="semibold" color="secondary">
+            {state.activeProject ? state.activeProject.name : 'Workspace'}
           </Text>
         }
       >
@@ -424,11 +496,6 @@ export function App() {
               label={SCREEN_LABELS[screenId]}
               icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
               isSelected={state.screen === screenId}
-              endContent={
-                screenId === 'projects' && state.projects.length > 0 ? (
-                  <Badge label={state.projects.length} variant="neutral" />
-                ) : undefined
-              }
               onClick={() => {
                 handleNavigate(screenId);
               }}
@@ -459,54 +526,55 @@ export function App() {
           ))}
         </VStack>
       </Collapsible>
-
-      {state.projects.length > 0 ? (
-        <Collapsible
-          defaultIsOpen={false}
-          trigger={
-            <Text type="supporting" weight="semibold" color="secondary">
-              Saved Projects
-            </Text>
-          }
-        >
-          <VStack gap={0.5} width="100%">
-            {state.projects.map((proj) => (
-              <SideNavItem
-                key={proj.id}
-                label={proj.name}
-                icon={
-                  <Icon
-                    icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'}
-                    size="sm"
-                  />
-                }
-                isSelected={proj.id === state.activeProjectId}
-                onClick={() => {
-                  void selectProject(proj.id);
-                  setIsMobileMenuOpen(false);
-                }}
-              />
-            ))}
-          </VStack>
-        </Collapsible>
-      ) : null}
     </VStack>
   );
 
   const renderSideNavItems = () => (
     <>
-      <SideNavSection title="Workspace">
+      <SideNavSection title="Projects">
+        <SideNavItem
+          label="New Project"
+          icon={<Icon icon={PlusIcon} size="sm" />}
+          isSelected={false}
+          onClick={() => {
+            handleNavigate('projects');
+          }}
+        />
+        <SideNavItem
+          label="All Projects"
+          icon={<Icon icon="viewColumns" size="sm" />}
+          isSelected={state.screen === 'projects'}
+          endContent={
+            state.projects.length > 0 ? (
+              <Badge label={state.projects.length} variant="neutral" />
+            ) : undefined
+          }
+          onClick={() => {
+            handleNavigate('projects');
+          }}
+        />
+        {state.projects.map((proj) => (
+          <SideNavItem
+            key={proj.id}
+            label={proj.name}
+            icon={
+              <Icon icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'} size="sm" />
+            }
+            isSelected={proj.id === state.activeProjectId && state.screen === 'project_home'}
+            onClick={() => {
+              handleOpenProjectHome(proj.id);
+            }}
+          />
+        ))}
+      </SideNavSection>
+
+      <SideNavSection title={state.activeProject ? state.activeProject.name : 'Workspace'}>
         {WORKSPACE_SCREENS.map((screenId) => (
           <SideNavItem
             key={screenId}
             label={SCREEN_LABELS[screenId]}
             icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
             isSelected={state.screen === screenId}
-            endContent={
-              screenId === 'projects' && state.projects.length > 0 ? (
-                <Badge label={state.projects.length} variant="neutral" />
-              ) : undefined
-            }
             onClick={() => {
               handleNavigate(screenId);
             }}
@@ -527,28 +595,6 @@ export function App() {
           />
         ))}
       </SideNavSection>
-
-      {state.projects.length > 0 ? (
-        <SideNavSection title="Saved Projects">
-          {state.projects.map((proj) => (
-            <SideNavItem
-              key={proj.id}
-              label={proj.name}
-              icon={
-                <Icon
-                  icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'}
-                  size="sm"
-                />
-              }
-              isSelected={proj.id === state.activeProjectId}
-              onClick={() => {
-                void selectProject(proj.id);
-                setIsMobileMenuOpen(false);
-              }}
-            />
-          ))}
-        </SideNavSection>
-      ) : null}
     </>
   );
 
@@ -594,7 +640,10 @@ export function App() {
           store={store}
           activeProjectId={state.activeProjectId}
           onSelectProject={(id) => {
-            void selectProject(id);
+            handleOpenProjectHome(id);
+          }}
+          onProjectCreated={(created) => {
+            handleOpenProjectHome(created.id);
           }}
           onProjectsChanged={() => {
             void refreshProjects();
@@ -603,9 +652,65 @@ export function App() {
       );
     }
 
+    if (state.screen === 'project_home' && state.activeProject !== null) {
+      return (
+        <ProjectHomeScreen
+          key={state.activeProject.id}
+          store={store}
+          project={state.activeProject}
+          activeAnalysis={state.latestAnalysis}
+          onOpenChat={handleStartNewChat}
+          onOpenChatHistory={() => {
+            setScreen('chat_history');
+          }}
+          onOpenReview={(analysis) => {
+            if (analysis) {
+              setLatestAnalysis(analysis);
+            }
+            setScreen('review');
+          }}
+          onOpenBrief={(analysis) => {
+            if (analysis) {
+              setLatestAnalysis(analysis);
+            }
+            setScreen('brief');
+          }}
+          onOpenChanges={() => {
+            setScreen('changes');
+          }}
+          onOpenClientLink={() => {
+            setScreen('client_link');
+          }}
+          onNewProject={() => {
+            setScreen('projects');
+          }}
+        />
+      );
+    }
+
+    if (state.screen === 'chat_history' && state.activeProject !== null) {
+      return (
+        <ChatHistoryScreen
+          key={state.activeProject.id}
+          store={store}
+          project={state.activeProject}
+          onStartNewChat={handleStartNewChat}
+          onOpenReview={(analysis) => {
+            setLatestAnalysis(analysis);
+            setScreen('review');
+          }}
+          onOpenBrief={(analysis) => {
+            setLatestAnalysis(analysis);
+            setScreen('brief');
+          }}
+        />
+      );
+    }
+
     if (state.screen === 'request' && state.activeProject !== null) {
       return (
         <RequestScreen
+          key={`${state.activeProject.id}-${String(chatSessionNonce)}`}
           store={store}
           project={state.activeProject}
           aiEnabled={state.aiEnabled}
@@ -627,6 +732,7 @@ export function App() {
     if (state.screen === 'review' && state.activeProject !== null) {
       return (
         <ReviewScreen
+          key={state.activeProject.id}
           project={state.activeProject}
           analysis={state.latestAnalysis}
           resolvedClaimIds={activeResolvedClaimIds}
@@ -642,6 +748,7 @@ export function App() {
     if (state.screen === 'brief' && state.activeProject !== null) {
       return (
         <BriefScreen
+          key={state.activeProject.id}
           store={store}
           project={state.activeProject}
           analysis={state.latestAnalysis}
@@ -655,6 +762,7 @@ export function App() {
     if (state.screen === 'changes' && state.activeProject !== null) {
       return (
         <ChangesScreen
+          key={state.activeProject.id}
           store={store}
           project={state.activeProject}
           aiEnabled={state.aiEnabled && state.isOnline}

@@ -30,6 +30,7 @@ export interface ProjectsScreenProps {
   store: BrieforaStore;
   activeProjectId: string | null;
   onSelectProject: (id: string) => void;
+  onProjectCreated?: (project: DecryptedProject) => void;
   onProjectsChanged: () => void;
 }
 
@@ -50,6 +51,7 @@ export function ProjectsScreen({
   store,
   activeProjectId,
   onSelectProject,
+  onProjectCreated,
   onProjectsChanged,
 }: ProjectsScreenProps) {
   const formId = useId();
@@ -120,7 +122,11 @@ export function ProjectsScreen({
       setStatusMessage(`Created project "${created.name}".`);
       await loadProjects();
       onProjectsChanged();
-      onSelectProject(created.id);
+      if (onProjectCreated) {
+        onProjectCreated(created);
+      } else {
+        onSelectProject(created.id);
+      }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Could not create project.');
     } finally {

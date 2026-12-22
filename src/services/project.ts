@@ -1,5 +1,21 @@
 import type { SupportedLanguage } from '@/shared/schemas';
-import type { BrieforaStore, DecryptedProject } from '@/infra/store';
+import type {
+  BrieforaStore,
+  DecryptedAuditEvent,
+  DecryptedChangeRequest,
+  DecryptedClaim,
+  DecryptedProject,
+  DecryptedRequest,
+  DecryptedSnapshot,
+} from '@/infra/store';
+
+export interface ProjectHistoryData {
+  requests: DecryptedRequest[];
+  claimsByRequest: Record<string, DecryptedClaim[]>;
+  snapshots: DecryptedSnapshot[];
+  changeRequests: DecryptedChangeRequest[];
+  auditEvents: DecryptedAuditEvent[];
+}
 
 /**
  * Project lifecycle and isolated per-project memory retrieval.
@@ -233,4 +249,51 @@ export async function retrieveProjectMemory(
   });
 
   return scored.slice(0, safeLimit).map((item) => item.candidate.text);
+}
+
+/**
+ * F01/F23: loadProjectHistory — Loads all encrypted records belonging strictly to `projectId`
+ * (requests/chats, claims grouped by requestId, snapshots, change requests, and audit events).
+ * Never queries or decrypts rows from any other project.
+ */
+export async function loadProjectHistory(
+  store: BrieforaStore,
+  projectId: string,
+): Promise<ProjectHistoryData> {
+  const hasKey = await store.hasProjectKey(projectId);
+  if (!hasKey) {
+    return {
+      requests: [],
+      claimsByRequest: {},
+      snapshots: [],
+      changeRequests: [],
+      auditEvents: [],
+    };
+  }
+
+  const [requests, allClaims, snapshots, changeRequests, auditEvents] = await Promise.all([
+    store.listRequests(projectId),
+    store.listClaims(projectId),
+    store.listSnapshots(projectId),
+    store.listChangeRequests(projectId),
+    store.listAuditEvents(projectId),
+  ]);
+
+  const claimsByRequest: Record<string, DecryptedClaim[]> = {};
+  for (const claim of allClaims) {
+    const bucket = claimsByRequest[claim.request_id];
+    if (bucket) {
+      bucket.push(claim);
+    } else {
+      claimsByRequest[claim.request_id] = [claim];
+    }
+  }
+
+  return {
+    requests: [...requests].sort((a, b) => b.created_at - a.created_at),
+    claimsByRequest,
+    snapshots: [...snapshots].sort((a, b) => b.version - a.version),
+    changeRequests: [...changeRequests].sort((a, b) => b.created_at - a.created_at),
+    auditEvents: [...auditEvents].sort((a, b) => b.created_at - a.created_at),
+  };
 }

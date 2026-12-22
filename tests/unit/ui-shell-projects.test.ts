@@ -54,11 +54,13 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
     }
   });
 
-  it('exposes all 9 shell screens (including landing) and derives initial screen from URL hash', () => {
+  it('exposes all 11 shell screens (including landing, project_home, and chat_history) and derives initial screen from URL hash', () => {
     expect(APP_SCREENS).toEqual([
       'landing',
+      'project_home',
       'projects',
       'request',
+      'chat_history',
       'review',
       'brief',
       'changes',

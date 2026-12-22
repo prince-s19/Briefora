@@ -215,8 +215,14 @@ function findBestFuzzyMatch(
       // Punctuation changes must never sneak past fuzzy matching (BP §9.1).
       if (
         normQuote !== sliceNorm &&
-        normQuote.replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim() ===
-          sliceNorm.replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim()
+        normQuote
+          .replace(/[^\p{L}\p{N}\s]/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim() ===
+          sliceNorm
+            .replace(/[^\p{L}\p{N}\s]/gu, '')
+            .replace(/\s+/g, ' ')
+            .trim()
       ) {
         continue;
       }

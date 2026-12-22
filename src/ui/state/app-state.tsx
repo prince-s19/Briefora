@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AnalyzeRequestResult } from '@/services/analysis';
-import { createProject, listProjects, switchProject } from '@/services/project';
+import { reconstructAnalysisResult, type AnalyzeRequestResult } from '@/services/analysis';
+import { createProject, listProjects, loadProjectHistory, switchProject } from '@/services/project';
 import {
   createAppStore,
   type BrieforaStore,
@@ -22,8 +22,10 @@ import type { UiLanguage } from '@/shared/schemas';
 
 export type AppScreen =
   | 'landing'
+  | 'project_home'
   | 'projects'
   | 'request'
+  | 'chat_history'
   | 'review'
   | 'brief'
   | 'changes'
@@ -33,8 +35,10 @@ export type AppScreen =
 
 export const APP_SCREENS: readonly AppScreen[] = [
   'landing',
+  'project_home',
   'projects',
   'request',
+  'chat_history',
   'review',
   'brief',
   'changes',
@@ -45,8 +49,10 @@ export const APP_SCREENS: readonly AppScreen[] = [
 
 export const SCREEN_LABELS: Record<AppScreen, string> = {
   landing: 'Overview',
+  project_home: 'Home',
   projects: 'Projects',
   request: 'Chat',
+  chat_history: 'Chat History',
   review: 'Review',
   brief: 'Brief',
   changes: 'Changes',
@@ -328,6 +334,23 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     }
   }, [store]);
 
+  const hydrateLatestAnalysisForProject = useCallback(
+    async (project: DecryptedProject | null): Promise<AnalyzeRequestResult | null> => {
+      if (!project) {
+        return null;
+      }
+      const history = await loadProjectHistory(store, project.id);
+      const latestReq = history.requests[0];
+      if (!latestReq) {
+        return null;
+      }
+      const claims = history.claimsByRequest[latestReq.id] ?? [];
+      const latestSnapshot = history.snapshots[0] ?? null;
+      return reconstructAnalysisResult(project, latestReq, claims, latestSnapshot);
+    },
+    [store],
+  );
+
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
@@ -340,11 +363,13 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
           return;
         }
         const firstProject = projects[0] ?? null;
+        const restored = await hydrateLatestAnalysisForProject(firstProject);
         setState((prev) => ({
           ...prev,
           projects,
           activeProjectId: firstProject?.id ?? null,
           activeProject: firstProject,
+          latestAnalysis: restored,
           uiLanguage: profile.language,
           loading: false,
           error: null,
@@ -362,25 +387,32 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     return () => {
       cancelled = true;
     };
-  }, [store]);
+  }, [store, hydrateLatestAnalysisForProject]);
 
   const selectProject = useCallback(
     async (projectId: string) => {
       try {
         const loaded = await switchProject(store, projectId);
+        // Immediately drop previous project's analysis so projects never mix while loading.
         setState((prev) => ({
           ...prev,
           activeProjectId: loaded?.id ?? null,
           activeProject: loaded,
-          latestAnalysis: prev.activeProjectId === projectId ? prev.latestAnalysis : null,
+          latestAnalysis: null,
           error: null,
         }));
+        if (loaded) {
+          const restored = await hydrateLatestAnalysisForProject(loaded);
+          setState((prev) =>
+            prev.activeProjectId === loaded.id ? { ...prev, latestAnalysis: restored } : prev,
+          );
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unable to switch project.';
         setState((prev) => ({ ...prev, error: message }));
       }
     },
-    [store],
+    [store, hydrateLatestAnalysisForProject],
   );
 
   const startWorkspace = useCallback(async (): Promise<DecryptedProject | null> => {
