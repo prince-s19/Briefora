@@ -59,13 +59,13 @@ function isThemeMode(value: string | null): value is ThemeMode {
  */
 export function readStoredThemeMode(): ThemeMode {
   if (typeof window === 'undefined') {
-    return 'system';
+    return 'light';
   }
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeMode(raw) ? raw : 'system';
+    return isThemeMode(raw) ? raw : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
