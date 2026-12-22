@@ -618,9 +618,13 @@ export function App() {
     state.screen === 'request' && availability.available && state.activeProject !== null;
 
   const mainWorkspaceContent = isChatView ? (
-    <VStack height="100%" width="100%" className="max-w-full min-h-0 flex-1 overflow-hidden">
+    <VStack
+      height="100%"
+      width="100%"
+      className="h-full max-h-full max-w-full min-h-0 flex-1 overflow-hidden"
+    >
       {state.error !== null ? (
-        <VStack paddingInline={4} paddingBlockStart={3} width="100%">
+        <VStack paddingInline={3} paddingBlockStart={2} width="100%" className="shrink-0">
           <Banner status="error" role="alert" title={state.error} />
         </VStack>
       ) : null}

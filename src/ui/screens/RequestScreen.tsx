@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { BorderBeam } from 'border-beam';
+import { VoiceBeam } from 'voice-glow';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -13,6 +15,7 @@ import {
   ChatMessageBubble,
   ChatMessageList,
   ChatMessageMetadata,
+  ChatSendButton,
   ChatToolCalls,
   useChatDictation,
   useChatLayoutContext,
@@ -21,7 +24,6 @@ import {
   type ChatToolCallItem,
 } from '@astryxdesign/core/Chat';
 import { Citation } from '@astryxdesign/core/Citation';
-import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
@@ -29,6 +31,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { analyzeRequest, type AnalyzeRequestResult } from '@/services/analysis';
 import type { switchProject } from '@/services/project';
 
@@ -64,17 +67,20 @@ interface ChatTurn {
 const STARTER_PROMPTS = [
   {
     id: 'bakery-en',
-    label: 'Bakery website (English)',
+    label: 'Bakery website',
+    summary: 'English sample · budget, pages, relative date',
     text: "Need a modern website quickly for my bakery. Homepage and contact page at least. Logo coming next week from my cousin. Budget 15k, half now. Must work on phones. Let's launch before Diwali.",
   },
   {
     id: 'tanglish-shop',
-    label: 'Mixed Tanglish request',
+    label: 'Tanglish request',
+    summary: 'Mixed Tamil/English spelling variants',
     text: 'Enaku oru modern website venum quickly. Home page and contact page confirm. Logo next week anupren. Budget INR 20000, 50% advance.',
   },
   {
     id: 'hinglish-app',
-    label: 'Mixed Hinglish request',
+    label: 'Hinglish request',
+    summary: 'Mixed Hindi/English scope & deadline',
     text: 'Hume simple landing page aur WhatsApp button chahiye. Deadline ASAP hai. Budget 12000 INR total.',
   },
 ] as const;
@@ -100,6 +106,53 @@ function splitCommaNames(raw: string): string[] {
 
 function formatTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function useResolvedEffectTheme(): 'light' | 'dark' {
+  const readTheme = (): 'light' | 'dark' => {
+    if (typeof document === 'undefined') {
+      return 'light';
+    }
+    const attr =
+      document.documentElement.getAttribute('data-theme') ??
+      document.documentElement.getAttribute('data-color-scheme');
+    if (attr === 'dark' || attr === 'light') {
+      return attr;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  };
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') {
+      return undefined;
+    }
+    const observer = new MutationObserver(() => {
+      setTheme(readTheme());
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-color-scheme'],
+    });
+    const media =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+    const handleMedia = () => {
+      setTheme(readTheme());
+    };
+    media?.addEventListener('change', handleMedia);
+    return () => {
+      observer.disconnect();
+      media?.removeEventListener('change', handleMedia);
+    };
+  }, []);
+
+  return theme;
 }
 
 function createInitialToolCalls(useAi: boolean): ChatToolCallItem[] {
@@ -164,8 +217,7 @@ interface ChatMessageStreamProps {
 }
 
 /**
- * Inner stream component consuming `useChatLayoutContext` and `useChatStreamScroll`
- * so auto-scroll follows new turns and live tool-call updates cleanly.
+ * Scroll-managed message stream consuming `useChatLayoutContext` and `useChatStreamScroll`.
  */
 function ChatMessageStream({
   turns,
@@ -229,7 +281,12 @@ function ChatMessageStream({
             sender="assistant"
             name="Briefora"
             avatar={<Avatar name="B" size="sm" />}
-            metadata={<ChatMessageMetadata timestamp={turn.timestamp} />}
+            metadata={
+              <ChatMessageMetadata
+                timestamp={turn.timestamp}
+                status={turn.error ? 'error' : turn.isPending ? 'sending' : 'sent'}
+              />
+            }
           >
             <VStack gap={3} width="100%">
               {turn.toolCalls && turn.toolCalls.length > 0 ? (
@@ -358,10 +415,9 @@ function ChatMessageStream({
 }
 
 /**
- * ChatGPT-style client request workspace built with Astryx Chat & Citation components.
- * Supports text paste, .txt/.pdf/.docx file attachments inside `ChatComposerDrawer`,
- * voice dictation via `ChatDictationButton` + `useChatDictation` + `useSpeechRecognition`,
- * live pipeline progress via `ChatToolCalls`, and verified quote `Citation` chips.
+ * ChatGPT-style client request workspace built with Astryx Chat, Citation, BorderBeam, and VoiceBeam.
+ * Keeps Meta Astryx `useChatDictation` + `ChatDictationButton` for STT while driving `VoiceBeam`'s
+ * sound-reactive glow directly from `dictation.volume` (zero duplicate microphone stream).
  *
  * Governing spec: BP §7 (F03-F10), §8.2, §9.1, §10, §19, §20.1, §20.2; Fig 2, Fig 3, Fig 5, Fig 10.
  */
@@ -377,8 +433,13 @@ export function RequestScreen({
 }: RequestScreenProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const runIdRef = useRef(0);
+  const dictationVolumeRef = useRef(0);
   const clientNamesId = useId();
   const freelancerNamesId = useId();
+
+  const effectTheme = useResolvedEffectTheme();
+  const isPhone = useMediaQuery('(max-width: 639px)', false);
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)', false);
 
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -387,6 +448,7 @@ export function RequestScreen({
   const [pendingBinaryFile, setPendingBinaryFile] = useState<File | null>(null);
   const [clientNamesRaw, setClientNamesRaw] = useState('');
   const [freelancerNamesRaw, setFreelancerNamesRaw] = useState('');
+  const [isSenderFilterOpen, setIsSenderFilterOpen] = useState(false);
   const [isDrawerCollapsed, setIsDrawerCollapsed] = useState(false);
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -413,6 +475,11 @@ export function RequestScreen({
       setVoiceError(err.message ?? `Voice input error: ${err.error}`);
     },
   });
+
+  // Keep VoiceBeam's per-frame volume getter synced with Meta's useChatDictation without re-rendering.
+  useEffect(() => {
+    dictationVolumeRef.current = dictation.isListening ? dictation.volume : 0;
+  }, [dictation.isListening, dictation.volume]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -472,6 +539,7 @@ export function RequestScreen({
     setSelectedFile(null);
     setPendingBinaryFile(null);
     setSourceType(undefined);
+    setComposerError(null);
   }
 
   function handleStop() {
@@ -499,9 +567,7 @@ export function RequestScreen({
     setComposerError(null);
     const trimmed = rawValue.trim();
     if (trimmed.length === 0 && pendingBinaryFile === null) {
-      setComposerError(
-        'Paste a client request, dictate by voice, or attach a .txt/.pdf/.docx file.',
-      );
+      setComposerError('Paste a client request, dictate by voice, or attach a file.');
       return;
     }
     if (isAnalyzing || isParsingFile) {
@@ -609,40 +675,40 @@ export function RequestScreen({
     }
   }
 
-  const drawerItemCount = selectedFile !== null ? 1 : 0;
+  const showDrawer = selectedFile !== null || isSenderFilterOpen;
+  const drawerItemCount =
+    (selectedFile !== null ? 1 : 0) +
+    (clientNamesRaw.trim().length > 0 || freelancerNamesRaw.trim().length > 0 ? 1 : 0);
 
-  const composerDrawer = (
+  const composerDrawer = showDrawer ? (
     <ChatComposerDrawer
       count={drawerItemCount}
-      label="Attachments & filters"
+      label="Attachments"
       isCollapsed={isDrawerCollapsed}
       onCollapsedChange={setIsDrawerCollapsed}
     >
       <VStack gap={2} width="100%">
         {selectedFile !== null ? (
-          <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap" width="100%">
+          <HStack gap={2} vAlign="center" hAlign="between" width="100%">
             <Token
               size="sm"
               icon={<Icon icon="upload" size="xsm" />}
-              label={
-                isParsingFile ? `Reading ${selectedFile.name}…` : `${selectedFile.name} attached`
-              }
+              label={isParsingFile ? `Reading ${selectedFile.name}…` : selectedFile.name}
             />
             <Button
-              label="Remove"
+              label="Remove file"
               size="sm"
               variant="ghost"
+              isIconOnly
+              icon={<Icon icon="close" size="xsm" />}
               isDisabled={isAnalyzing || isParsingFile}
               onClick={clearAttachedFile}
             />
           </HStack>
         ) : null}
 
-        <Collapsible
-          defaultIsOpen={false}
-          trigger="Optional WhatsApp sender names (separate client vs freelancer)"
-        >
-          <Grid columns={{ minWidth: 200, max: 2 }} gap={2}>
+        {isSenderFilterOpen ? (
+          <Grid columns={{ minWidth: 180, max: 2 }} gap={2} width="100%">
             <TextInput
               id={clientNamesId}
               label="Client sender(s)"
@@ -650,7 +716,7 @@ export function RequestScreen({
               value={clientNamesRaw}
               isDisabled={isAnalyzing || isParsingFile}
               onChange={setClientNamesRaw}
-              placeholder="e.g. Meera, Client"
+              placeholder="e.g. Meera"
             />
             <TextInput
               id={freelancerNamesId}
@@ -659,16 +725,16 @@ export function RequestScreen({
               value={freelancerNamesRaw}
               isDisabled={isAnalyzing || isParsingFile}
               onChange={setFreelancerNamesRaw}
-              placeholder="e.g. Arjun, You"
+              placeholder="e.g. Arjun"
             />
           </Grid>
-        </Collapsible>
+        ) : null}
       </VStack>
     </ChatComposerDrawer>
-  );
+  ) : undefined;
 
   const composer = (
-    <VStack gap={2} width="100%">
+    <VStack gap={2} width="100%" className="mx-auto max-w-[680px]">
       <input
         ref={fileInputRef}
         type="file"
@@ -682,102 +748,144 @@ export function RequestScreen({
 
       {voiceError !== null ? <Banner status="warning" role="alert" title={voiceError} /> : null}
 
-      <ChatComposer
-        value={draft}
-        onChange={setDraft}
-        onSubmit={(val) => {
-          void handleSendMessage(val);
-        }}
-        onStop={handleStop}
-        isStopShown={isAnalyzing}
-        isDisabled={isParsingFile}
-        elevation="none"
-        placeholder={
-          dictation.isListening
-            ? 'Listening… speak your client request'
-            : 'Paste a client request, attach a file, or use voice dictation…'
-        }
-        status={composerError !== null ? { type: 'error', message: composerError } : undefined}
-        drawer={composerDrawer}
-        headerActions={
-          <HStack gap={1} vAlign="center">
-            <Button
-              label="Attach file (.txt, .pdf, .docx)"
-              variant="ghost"
-              size="sm"
-              isIconOnly
-              isDisabled={isAnalyzing || isParsingFile}
-              icon={<Icon icon="upload" size="sm" />}
-              tooltip="Attach .txt, .pdf, or .docx"
-              onClick={() => {
-                fileInputRef.current?.click();
-              }}
-            />
-          </HStack>
-        }
-        headerContext={
-          <Text type="supporting" color="secondary" textWrap="nowrap">
-            {project.name} · {speechCapability.isSupported ? `Voice (${speechLang})` : 'Text mode'}
-          </Text>
-        }
-        footerActions={
-          <HStack gap={2} vAlign="center" wrap="wrap">
-            <Button
-              label={
-                !isOnline ? 'Offline (rule-only)' : aiEnabled ? 'AI: On (masked)' : 'Rule-only'
-              }
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={isOnline && aiEnabled ? 'check' : 'info'} size="sm" />}
-              onClick={() => {
-                onToggleAi(!aiEnabled);
-              }}
-            />
-            {dictation.isListening && dictation.interimTranscript.length > 0 ? (
-              <Text type="supporting" color="secondary">
-                “{dictation.interimTranscript}”
+      <BorderBeam
+        size="md"
+        colorVariant={isAnalyzing || dictation.isListening ? 'colorful' : 'mono'}
+        strength={isAnalyzing ? 0.75 : dictation.isListening ? 0.7 : 0.45}
+        theme={effectTheme}
+        active={!prefersReducedMotion && (isAnalyzing || !dictation.isListening)}
+        className="w-full"
+      >
+        <VoiceBeam
+          type={isPhone ? 'mobile' : 'default'}
+          level={() => dictationVolumeRef.current}
+          colorVariant="colorful"
+          theme={effectTheme}
+          strength={0.9}
+          active={!prefersReducedMotion && dictation.isListening}
+          className="w-full"
+        >
+          <ChatComposer
+            value={draft}
+            onChange={setDraft}
+            onSubmit={(val) => {
+              void handleSendMessage(val);
+            }}
+            onStop={handleStop}
+            isStopShown={isAnalyzing}
+            isDisabled={isParsingFile}
+            density="compact"
+            elevation="none"
+            placeholder={
+              dictation.isListening
+                ? 'Listening… speak your client request'
+                : 'Paste a client request, attach a file, or dictate…'
+            }
+            status={composerError !== null ? { type: 'error', message: composerError } : undefined}
+            drawer={composerDrawer}
+            headerActions={
+              <HStack gap={1} vAlign="center">
+                <Button
+                  label="Attach file (.txt, .pdf, .docx)"
+                  variant="ghost"
+                  size="sm"
+                  isIconOnly
+                  isDisabled={isAnalyzing || isParsingFile}
+                  icon={<Icon icon="upload" size="sm" />}
+                  tooltip="Attach .txt, .pdf, or .docx"
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                  }}
+                />
+                <Button
+                  label="WhatsApp sender names"
+                  variant={isSenderFilterOpen ? 'secondary' : 'ghost'}
+                  size="sm"
+                  isIconOnly
+                  isDisabled={isAnalyzing || isParsingFile}
+                  icon={<Icon icon="funnel" size="sm" />}
+                  tooltip="Optional WhatsApp sender names"
+                  onClick={() => {
+                    setIsSenderFilterOpen((prev) => !prev);
+                    setIsDrawerCollapsed(false);
+                  }}
+                />
+              </HStack>
+            }
+            headerContext={
+              <Text type="supporting" color="secondary" textWrap="nowrap">
+                {project.name}
+                {speechCapability.isSupported ? ` · ${speechLang}` : ''}
               </Text>
-            ) : null}
-          </HStack>
-        }
-        sendActions={
-          <ChatDictationButton
-            dictation={dictation}
-            size="md"
-            isHiddenWhenUnsupported={false}
-            label={dictation.isListening ? 'Stop voice dictation' : 'Start voice dictation'}
+            }
+            footerActions={
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Button
+                  label={
+                    !isOnline ? 'Offline (rule-only)' : aiEnabled ? 'AI: On (masked)' : 'Rule-only'
+                  }
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={isOnline && aiEnabled ? 'check' : 'info'} size="sm" />}
+                  onClick={() => {
+                    onToggleAi(!aiEnabled);
+                  }}
+                />
+                {dictation.isListening && dictation.interimTranscript.length > 0 ? (
+                  <Text type="supporting" color="secondary" maxLines={1}>
+                    “{dictation.interimTranscript}”
+                  </Text>
+                ) : null}
+              </HStack>
+            }
+            sendActions={
+              <ChatDictationButton
+                dictation={dictation}
+                size="md"
+                isHiddenWhenUnsupported={false}
+                label={dictation.isListening ? 'Stop voice dictation' : 'Start voice dictation'}
+              />
+            }
+            sendButton={
+              <ChatSendButton
+                size="md"
+                isStopShown={isAnalyzing}
+                isDisabled={!isAnalyzing && draft.trim().length === 0 && pendingBinaryFile === null}
+                onStop={handleStop}
+              />
+            }
           />
-        }
-      />
+        </VoiceBeam>
+      </BorderBeam>
     </VStack>
   );
 
   const emptyState = (
     <VStack
-      gap={5}
+      gap={4}
       hAlign="center"
-      maxWidth={720}
+      maxWidth={680}
       width="100%"
-      paddingInline={4}
+      paddingInline={3}
       className="mx-auto"
     >
-      <VStack gap={2} hAlign="center">
+      <VStack gap={1} hAlign="center">
         <Heading level={2} className="text-center">
           What did the client send?
         </Heading>
-        <Text as="p" color="secondary" textWrap="pretty" className="text-center">
-          Paste a message, upload a .txt/.pdf/.docx file, or dictate by voice. Personal details are
-          masked on device, and every Confirmed point requires a verified quote.
+        <Text as="p" type="supporting" color="secondary" textWrap="pretty" className="text-center">
+          Paste text, attach a file, or dictate by voice. Personal details are masked on device, and
+          every Confirmed point needs a verified quote.
         </Text>
       </VStack>
 
-      <Grid columns={{ minWidth: 210, max: 3 }} gap={3} width="100%">
+      <Grid columns={{ minWidth: 180, max: 3 }} gap={2} width="100%">
         {STARTER_PROMPTS.map((starter) => (
           <Card key={starter.id} padding={3}>
-            <VStack gap={2} hAlign="start" width="100%">
+            <VStack gap={1.5} hAlign="start" width="100%">
               <Text weight="semibold">{starter.label}</Text>
-              <Text type="supporting" color="secondary" maxLines={3}>
-                {starter.text}
+              <Text type="supporting" color="secondary" maxLines={2}>
+                {starter.summary}
               </Text>
               <Button
                 label="Try sample"
@@ -798,10 +906,10 @@ export function RequestScreen({
   return (
     <section
       aria-label={`Chat workspace — ${project.name}`}
-      className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
+      className="flex h-full max-h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
     >
       <ChatLayout
-        density="balanced"
+        density="compact"
         composer={composer}
         emptyState={emptyState}
         className="min-h-0 flex-1"
