@@ -40,3 +40,108 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Landing page display tokens & GPU-accelerated glow button animations       */
+/* Scoped strictly to LandingScreen elements — zero effect on other pages.    */
+/* -------------------------------------------------------------------------- */
+@keyframes briefora-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes briefora-float-soft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+:where(html[data-theme='light']),
+:where(html[data-color-scheme='light']) {
+  --briefora-mark-start: #1a56ff;
+  --briefora-mark-mid: #2563eb;
+  --briefora-mark-end: #4f46e5;
+  --briefora-core-bg: #0f172a;
+  --briefora-core-fg: #ffffff;
+  --briefora-accent-ink: #1a56ff;
+  --briefora-footer-link: #e11d48;
+  --briefora-orb-a: rgba(26, 86, 255, 0.14);
+  --briefora-orb-b: rgba(79, 70, 229, 0.11);
+}
+
+:where(html[data-theme='dark']),
+:where(html[data-color-scheme='dark']) {
+  --briefora-mark-start: #60a5fa;
+  --briefora-mark-mid: #3b82f6;
+  --briefora-mark-end: #818cf8;
+  --briefora-core-bg: #0b1020;
+  --briefora-core-fg: #f8fafc;
+  --briefora-accent-ink: #60a5fa;
+  --briefora-footer-link: #fb7185;
+  --briefora-orb-a: rgba(59, 130, 246, 0.22);
+  --briefora-orb-b: rgba(129, 140, 248, 0.16);
+}
+
+.briefora-glow-rim {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 55deg,
+    #38bdf8 95deg,
+    #1a56ff 135deg,
+    #6366f1 175deg,
+    transparent 215deg,
+    transparent 360deg
+  );
+  animation: briefora-orbit 2.8s linear infinite;
+  will-change: transform;
+}
+
+.briefora-glow-halo {
+  background: conic-gradient(
+    from 90deg,
+    #1a56ff,
+    #38bdf8,
+    #6366f1,
+    #1a56ff
+  );
+  animation: briefora-orbit 4.2s linear infinite reverse;
+  will-change: transform;
+}
+
+.briefora-glow-core {
+  background-color: var(--briefora-core-bg, #0f172a);
+  color: var(--briefora-core-fg, #ffffff);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.briefora-ambient-orb-a {
+  background: radial-gradient(circle, var(--briefora-orb-a, rgba(26, 86, 255, 0.14)) 0%, transparent 70%);
+  animation: briefora-float-soft 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.briefora-ambient-orb-b {
+  background: radial-gradient(circle, var(--briefora-orb-b, rgba(79, 70, 229, 0.11)) 0%, transparent 70%);
+  animation: briefora-float-soft 12s ease-in-out infinite reverse;
+  will-change: transform;
+}
+
+.briefora-footer-link {
+  color: var(--briefora-footer-link, #e11d48);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+}
+
+.briefora-footer-link:hover {
+  opacity: 0.8;
+}
