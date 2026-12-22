@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { reconstructAnalysisResult, type AnalyzeRequestResult } from '@/services/analysis';
-import { createProject, listProjects, loadProjectHistory, switchProject } from '@/services/project';
+import {
+  createProject,
+  ensureGeneralChatsProject,
+  listProjects,
+  listUserProjects,
+  loadProjectHistory,
+  switchProject,
+} from '@/services/project';
 import {
   createAppStore,
   type BrieforaStore,
@@ -64,8 +71,10 @@ export const SCREEN_LABELS: Record<AppScreen, string> = {
 export interface AppShellState {
   screen: AppScreen;
   projects: DecryptedProject[];
+  generalProject: DecryptedProject | null;
   activeProjectId: string | null;
   activeProject: DecryptedProject | null;
+  isInsideProject: boolean;
   uiLanguage: UiLanguage;
   aiEnabled: boolean;
   isOnline: boolean;
@@ -94,8 +103,10 @@ export function createInitialAppState(initialOnline = true, initialHash = ''): A
   return {
     screen: deriveInitialScreenFromHash(initialHash),
     projects: [],
+    generalProject: null,
     activeProjectId: null,
     activeProject: null,
+    isInsideProject: false,
     uiLanguage: 'en',
     aiEnabled: true,
     isOnline: initialOnline,
@@ -112,6 +123,8 @@ export function getScreenAvailability(
   if (
     screen === 'landing' ||
     screen === 'projects' ||
+    screen === 'request' ||
+    screen === 'chat_history' ||
     screen === 'client_link' ||
     screen === 'share' ||
     screen === 'settings'
@@ -221,6 +234,8 @@ export interface UseBrieforaAppResult {
   setAiEnabled: (enabled: boolean) => void;
   setLatestAnalysis: (analysis: AnalyzeRequestResult | null) => void;
   selectProject: (projectId: string) => Promise<void>;
+  enterProject: (projectId: string, targetScreen?: AppScreen) => Promise<void>;
+  exitToGlobal: (targetScreen?: AppScreen) => void;
   startWorkspace: () => Promise<DecryptedProject | null>;
   refreshProjects: () => Promise<void>;
   refreshActiveProject: () => Promise<void>;
@@ -311,18 +326,19 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
 
   const refreshProjects = useCallback(async () => {
     try {
-      const projects = await listProjects(store);
+      const projects = await listUserProjects(store);
       setState((prev) => {
         const stillExists =
           prev.activeProjectId !== null && projects.some((p) => p.id === prev.activeProjectId);
         const nextActive = stillExists
           ? (projects.find((p) => p.id === prev.activeProjectId) ?? null)
-          : (projects[0] ?? null);
+          : null;
         return {
           ...prev,
           projects,
           activeProjectId: nextActive?.id ?? null,
           activeProject: nextActive,
+          isInsideProject: nextActive !== null ? prev.isInsideProject : false,
           latestAnalysis: nextActive?.id === prev.activeProjectId ? prev.latestAnalysis : null,
           loading: false,
           error: null,
@@ -355,21 +371,23 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     let cancelled = false;
     async function bootstrap() {
       try {
-        const [projects, profile] = await Promise.all([
-          listProjects(store),
+        const [projects, generalProject, profile] = await Promise.all([
+          listUserProjects(store),
+          ensureGeneralChatsProject(store),
           getStyleProfile(store),
         ]);
         if (cancelled) {
           return;
         }
-        const firstProject = projects[0] ?? null;
-        const restored = await hydrateLatestAnalysisForProject(firstProject);
         setState((prev) => ({
           ...prev,
           projects,
-          activeProjectId: firstProject?.id ?? null,
-          activeProject: firstProject,
-          latestAnalysis: restored,
+          generalProject,
+          // Start outside any project (independent mode) so projects never leak into global chat.
+          activeProjectId: null,
+          activeProject: null,
+          isInsideProject: false,
+          latestAnalysis: null,
           uiLanguage: profile.language,
           loading: false,
           error: null,
@@ -387,7 +405,7 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     return () => {
       cancelled = true;
     };
-  }, [store, hydrateLatestAnalysisForProject]);
+  }, [store]);
 
   const selectProject = useCallback(
     async (projectId: string) => {
@@ -398,6 +416,7 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
           ...prev,
           activeProjectId: loaded?.id ?? null,
           activeProject: loaded,
+          isInsideProject: loaded !== null,
           latestAnalysis: null,
           error: null,
         }));
@@ -415,21 +434,70 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     [store, hydrateLatestAnalysisForProject],
   );
 
+  const enterProject = useCallback(
+    async (projectId: string, targetScreen: AppScreen = 'project_home') => {
+      try {
+        const loaded = await switchProject(store, projectId);
+        if (!loaded) {
+          setState((prev) => ({ ...prev, error: 'Project could not be found.' }));
+          return;
+        }
+        const projects = await listUserProjects(store);
+        setState((prev) => ({
+          ...prev,
+          projects,
+          activeProjectId: loaded.id,
+          activeProject: loaded,
+          isInsideProject: true,
+          screen: targetScreen,
+          latestAnalysis: null,
+          error: null,
+        }));
+        const restored = await hydrateLatestAnalysisForProject(loaded);
+        setState((prev) =>
+          prev.activeProjectId === loaded.id ? { ...prev, latestAnalysis: restored } : prev,
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unable to open project.';
+        setState((prev) => ({ ...prev, error: message }));
+      }
+    },
+    [store, hydrateLatestAnalysisForProject],
+  );
+
+  const exitToGlobal = useCallback((targetScreen: AppScreen = 'request') => {
+    setState((prev) => ({
+      ...prev,
+      activeProjectId: null,
+      activeProject: null,
+      isInsideProject: false,
+      latestAnalysis: null,
+      screen: targetScreen,
+      error: null,
+    }));
+  }, []);
+
   const startWorkspace = useCallback(async (): Promise<DecryptedProject | null> => {
     try {
-      const { project, projects } = await ensureQuickStartProject(store, activeProjectRef.current);
+      const [projects, generalProject] = await Promise.all([
+        listUserProjects(store),
+        ensureGeneralChatsProject(store),
+      ]);
       setState((prev) => ({
         ...prev,
         projects,
-        activeProjectId: project.id,
-        activeProject: project,
+        generalProject,
+        activeProjectId: null,
+        activeProject: null,
+        isInsideProject: false,
+        latestAnalysis: null,
         screen: 'request',
         loading: false,
         error: null,
       }));
-      return project;
+      return generalProject;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to open the Request workspace.';
+      const message = err instanceof Error ? err.message : 'Unable to open Chat.';
       setState((prev) => ({ ...prev, loading: false, error: message }));
       return null;
     }
@@ -471,6 +539,8 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     setAiEnabled,
     setLatestAnalysis,
     selectProject,
+    enterProject,
+    exitToGlobal,
     startWorkspace,
     refreshProjects,
     refreshActiveProject,

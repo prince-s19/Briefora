@@ -81,14 +81,16 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
     expect(offlineState.screen).toBe('client_link');
   });
 
-  it('gates project-scoped screens until an active project is selected', () => {
+  it('keeps independent chat and chat history open without a project while gating project-only screens', () => {
     expect(getScreenAvailability('landing', null).available).toBe(true);
     expect(getScreenAvailability('projects', null).available).toBe(true);
+    expect(getScreenAvailability('request', null).available).toBe(true);
+    expect(getScreenAvailability('chat_history', null).available).toBe(true);
     expect(getScreenAvailability('settings', null).available).toBe(true);
     expect(getScreenAvailability('client_link', null).available).toBe(true);
     expect(getScreenAvailability('share', null).available).toBe(true);
 
-    expect(getScreenAvailability('request', null).available).toBe(false);
+    expect(getScreenAvailability('project_home', null).available).toBe(false);
     expect(getScreenAvailability('review', null).available).toBe(false);
     expect(getScreenAvailability('brief', null).available).toBe(false);
     expect(getScreenAvailability('changes', null).available).toBe(false);

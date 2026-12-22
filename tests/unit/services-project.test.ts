@@ -2,9 +2,14 @@ import { indexedDB as fakeIndexedDB, IDBKeyRange as fakeIDBKeyRange } from 'fake
 import { afterEach, describe, expect, it } from 'vitest';
 import { createStore, type BrieforaStore } from '@/infra/store';
 import {
+  GENERAL_CHATS_PROJECT_ID,
+  copyChatToProject,
   createProject,
   deleteProject,
+  ensureGeneralChatsProject,
   listProjects,
+  listUserProjects,
+  loadProjectHistory,
   retrieveProjectMemory,
   switchProject,
   updateProject,
@@ -121,5 +126,64 @@ describe('project service & isolation (F01, F02, F23)', () => {
     expect(memoryA.length).toBe(1);
     expect(memoryA[0]).toContain('sourdough gallery');
     expect(memoryA.join(' ')).not.toContain('KYB ledger');
+  });
+
+  it('hides the independent general chats bucket from user projects and copies chats safely across keys', async () => {
+    const store = createTestStore();
+    stores.push(store);
+
+    const general = await ensureGeneralChatsProject(store);
+    expect(general.id).toBe(GENERAL_CHATS_PROJECT_ID);
+    expect(await listUserProjects(store)).toHaveLength(0);
+
+    const target = await createProject(store, {
+      name: 'Studio Site',
+      clientLabel: 'Asha',
+      language: 'en',
+      hourlyRate: 1200,
+    });
+    expect((await listUserProjects(store)).map((p) => p.id)).toEqual([target.id]);
+
+    const sourceReq = await store.saveRequest({
+      id: 'gen-req-1',
+      project_id: general.id,
+      source_type: 'paste',
+      masked_text: 'Need a portfolio site with gallery.',
+      original_text: 'Need a portfolio site with gallery.',
+    });
+    await store.saveClaims([
+      {
+        id: 'gen-claim-1',
+        request_id: sourceReq.id,
+        project_id: general.id,
+        point: 'Portfolio site with gallery',
+        label: 'Confirmed',
+        reason: 'Explicit',
+        quote: 'portfolio site with gallery',
+        span_start: 7,
+        span_end: 34,
+        match_type: 'exact',
+        confidence: 0.94,
+      },
+    ]);
+
+    const copied = await copyChatToProject(store, {
+      sourceProjectId: general.id,
+      requestId: sourceReq.id,
+      targetProjectId: target.id,
+    });
+
+    expect(copied.request.id).not.toBe(sourceReq.id);
+    expect(copied.request.project_id).toBe(target.id);
+    expect(copied.claims).toHaveLength(1);
+    expect(copied.claims[0]?.id).not.toBe('gen-claim-1');
+    expect(copied.claims[0]?.project_id).toBe(target.id);
+
+    // Target project copy remains readable even after source independent bucket is shredded.
+    await deleteProject(store, general.id);
+    const targetHistory = await loadProjectHistory(store, target.id);
+    expect(targetHistory.requests).toHaveLength(1);
+    expect(targetHistory.requests[0]?.original_text).toBe('Need a portfolio site with gallery.');
+    expect(targetHistory.auditEvents.some((e) => e.type === 'chat_copied_to_project')).toBe(true);
   });
 });

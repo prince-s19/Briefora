@@ -37,7 +37,8 @@ export type AuditEventType =
   | 'change_rejected'
   | 'client_link_created'
   | 'client_reply_applied'
-  | 'unplanned_work_logged';
+  | 'unplanned_work_logged'
+  | 'chat_copied_to_project';
 
 export interface KeyringRow {
   project_id: string;

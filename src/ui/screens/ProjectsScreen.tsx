@@ -17,7 +17,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
-import { createProject, deleteProject, listProjects } from '@/services/project';
+import { createProject, deleteProject, listUserProjects } from '@/services/project';
 import type { BrieforaStore, DecryptedProject } from '@/services/runtime';
 import { SupportedLanguageSchema, type SupportedLanguage } from '@/shared/schemas';
 import { HomeIcon, PlusIcon, TrashIcon } from '@/ui/components/NavIcons';
@@ -41,6 +41,7 @@ export interface ProjectsScreenProps {
   onOpenProjectShare?: (id: string) => void;
   onProjectCreated?: (project: DecryptedProject) => void;
   onProjectsChanged: () => void;
+  pendingChatBanner?: string | null;
 }
 
 const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
@@ -66,6 +67,7 @@ export function ProjectsScreen({
   onOpenProjectShare,
   onProjectCreated,
   onProjectsChanged,
+  pendingChatBanner,
 }: ProjectsScreenProps) {
   const formId = useId();
   const [internalMode, setInternalMode] = useState<ProjectsViewMode>('list');
@@ -101,7 +103,7 @@ export function ProjectsScreen({
 
   const loadProjects = useCallback(async () => {
     try {
-      const items = await listProjects(store);
+      const items = await listUserProjects(store);
       setProjects(items);
       setErrorMessage(null);
     } catch (err) {
@@ -255,6 +257,15 @@ export function ProjectsScreen({
             }}
           />
         </HStack>
+
+        {pendingChatBanner ? (
+          <Banner
+            status="info"
+            collapsible={false}
+            title="Create a project for your chat"
+            description={pendingChatBanner}
+          />
+        ) : null}
 
         {errorMessage && (
           <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />

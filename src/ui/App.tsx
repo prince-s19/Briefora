@@ -7,6 +7,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Icon, type IconProps } from '@astryxdesign/core/Icon';
@@ -30,12 +31,18 @@ import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
 import { HomeIcon, PlusIcon } from '@/ui/components/NavIcons';
 import { WorkflowGuideBar } from '@/ui/components/WorkflowGuideBar';
 import { ThemeToggle, useThemeMode, useThemePreset } from '@/ui/components/ThemeToggle';
-import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
+import {
+  createDefaultAnalysisCorePort,
+  type AnalyzeRequestResult,
+  type VerifiedCoreClaim,
+} from '@/services/analysis';
+import { copyChatToProject } from '@/services/project';
 import {
   copyTextToClipboard,
   downloadFileInBrowser,
   exportBriefDocument,
   parseUploadedRequestFile,
+  type DecryptedRequest,
 } from '@/services/runtime';
 import type { ClaimLabel } from '@/shared/schemas';
 import {
@@ -127,7 +134,8 @@ export function App() {
     setScreen,
     setAiEnabled,
     setLatestAnalysis,
-    selectProject,
+    enterProject,
+    exitToGlobal,
     startWorkspace,
     refreshProjects,
     refreshActiveProject,
@@ -145,6 +153,12 @@ export function App() {
   const [isSideNavCollapsed, setIsSideNavCollapsed] = useState(false);
   const [projectsViewMode, setProjectsViewMode] = useState<'list' | 'create'>('list');
   const [chatSessionNonce, setChatSessionNonce] = useState(0);
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
+  const [pendingChatToAssign, setPendingChatToAssign] = useState<{
+    sourceProjectId: string;
+    requestId: string;
+    preview: string;
+  } | null>(null);
   const [currentHash, setCurrentHash] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.hash : '',
   );
@@ -240,7 +254,7 @@ export function App() {
   const handleOverrideLabel = useCallback(
     (claimId: string, nextLabel: ClaimLabel) => {
       const analysis = state.latestAnalysis;
-      const activeProject = state.activeProject;
+      const activeProject = state.isInsideProject ? state.activeProject : state.generalProject;
       if (!analysis || !activeProject) {
         return;
       }
@@ -305,7 +319,7 @@ export function App() {
         },
       });
     },
-    [state.latestAnalysis, state.activeProject, setLatestAnalysis],
+    [state.latestAnalysis, state.isInsideProject, state.activeProject, state.generalProject, setLatestAnalysis],
   );
 
   const handleExportBrief = useCallback(
@@ -336,9 +350,9 @@ export function App() {
   const handleProjectImported = useCallback(
     async (projectId: string) => {
       await refreshProjects();
-      await selectProject(projectId);
+      await enterProject(projectId, 'project_home');
     },
-    [refreshProjects, selectProject],
+    [refreshProjects, enterProject],
   );
 
   // Desktop keyboard shortcuts (modifier-based for WCAG 2.1.4 compliance).
@@ -374,7 +388,15 @@ export function App() {
     },
   ]);
 
-  const availability = getScreenAvailability(state.screen, state.activeProject);
+  const isStandaloneReviewOrBrief =
+    !state.isInsideProject &&
+    (state.screen === 'review' || state.screen === 'brief') &&
+    state.latestAnalysis !== null &&
+    state.generalProject !== null;
+  const viewingProject = state.isInsideProject ? state.activeProject : state.generalProject;
+  const availability = isStandaloneReviewOrBrief
+    ? { available: true }
+    : getScreenAvailability(state.screen, state.isInsideProject ? state.activeProject : null);
   const activeRequestId = state.latestAnalysis?.requestId ?? null;
   const activeResolvedClaimIds =
     activeRequestId !== null
@@ -417,115 +439,261 @@ export function App() {
   );
 
   const handleStartNewChat = useCallback(() => {
+    setWorkspaceNotice(null);
     setChatSessionNonce((prev) => prev + 1);
     setScreen('request');
     setIsMobileMenuOpen(false);
   }, [setScreen]);
 
-  const handleOpenProjectsList = useCallback(() => {
-    setProjectsViewMode('list');
-    setScreen('projects');
+  const handleStartIndependentChat = useCallback(() => {
+    setWorkspaceNotice(null);
+    setChatSessionNonce((prev) => prev + 1);
+    exitToGlobal('request');
     setIsMobileMenuOpen(false);
-  }, [setScreen]);
+  }, [exitToGlobal]);
+
+  const handleOpenIndependentHistory = useCallback(() => {
+    setWorkspaceNotice(null);
+    exitToGlobal('chat_history');
+    setIsMobileMenuOpen(false);
+  }, [exitToGlobal]);
+
+  const handleOpenProjectsList = useCallback(() => {
+    setWorkspaceNotice(null);
+    setPendingChatToAssign(null);
+    setProjectsViewMode('list');
+    exitToGlobal('projects');
+    setIsMobileMenuOpen(false);
+  }, [exitToGlobal]);
 
   const handleOpenNewProject = useCallback(() => {
+    setWorkspaceNotice(null);
     setProjectsViewMode('create');
-    setScreen('projects');
+    exitToGlobal('projects');
     setIsMobileMenuOpen(false);
-  }, [setScreen]);
+  }, [exitToGlobal]);
 
   const handleOpenProjectHome = useCallback(
     (projectId: string) => {
-      void selectProject(projectId).then(() => {
-        setScreen('project_home');
-      });
+      setWorkspaceNotice(null);
+      void enterProject(projectId, 'project_home');
       setIsMobileMenuOpen(false);
     },
-    [selectProject, setScreen],
+    [enterProject],
   );
 
   const handleOpenProjectScreen = useCallback(
     (projectId: string, nextScreen: AppScreen) => {
-      void selectProject(projectId).then(() => {
-        if (nextScreen === 'request') {
-          setChatSessionNonce((n) => n + 1);
-        }
-        setScreen(nextScreen);
-      });
+      setWorkspaceNotice(null);
+      if (nextScreen === 'request') {
+        setChatSessionNonce((n) => n + 1);
+      }
+      void enterProject(projectId, nextScreen);
       setIsMobileMenuOpen(false);
     },
-    [selectProject, setScreen],
+    [enterProject],
   );
+
+  const handleCopyChatToProject = useCallback(
+    async (sourceProjectId: string, requestId: string, targetProjectId: string) => {
+      await copyChatToProject(store, { sourceProjectId, requestId, targetProjectId });
+      const targetName =
+        state.projects.find((p) => p.id === targetProjectId)?.name ?? 'selected project';
+      setWorkspaceNotice(`Copied chat into "${targetName}".`);
+    },
+    [store, state.projects],
+  );
+
+  const handleCopyAnalysisToProject = useCallback(
+    async (analysis: AnalyzeRequestResult, targetProjectId: string) => {
+      const sourceProjectId = viewingProject?.id;
+      if (!sourceProjectId) {
+        return;
+      }
+      await handleCopyChatToProject(sourceProjectId, analysis.requestId, targetProjectId);
+    },
+    [viewingProject, handleCopyChatToProject],
+  );
+
+  const handleQueueChatForNewProject = useCallback(
+    (sourceProjectId: string, requestId: string, previewText: string) => {
+      const clean = previewText.replace(/\s+/g, ' ').trim();
+      const shortPreview = clean.length > 90 ? `${clean.slice(0, 87)}…` : clean;
+      setPendingChatToAssign({ sourceProjectId, requestId, preview: shortPreview });
+      setProjectsViewMode('create');
+      exitToGlobal('projects');
+      setIsMobileMenuOpen(false);
+    },
+    [exitToGlobal],
+  );
+
+  const handleProjectCreated = useCallback(
+    (created: { id: string; name: string }) => {
+      const pending = pendingChatToAssign;
+      setPendingChatToAssign(null);
+      setProjectsViewMode('list');
+      if (pending) {
+        void copyChatToProject(store, {
+          sourceProjectId: pending.sourceProjectId,
+          requestId: pending.requestId,
+          targetProjectId: created.id,
+        })
+          .then(() => {
+            setWorkspaceNotice(`Created "${created.name}" and added your chat to it.`);
+            void enterProject(created.id, 'project_home');
+          })
+          .catch(() => {
+            setWorkspaceNotice(`Created "${created.name}".`);
+            void enterProject(created.id, 'project_home');
+          });
+      } else {
+        setWorkspaceNotice(`Created "${created.name}".`);
+        void enterProject(created.id, 'project_home');
+      }
+    },
+    [pendingChatToAssign, store, enterProject],
+  );
+
+  const buildProjectSwitcherItems = (): DropdownMenuOption[] => {
+    const others = state.projects.filter((p) => p.id !== state.activeProjectId);
+    const items: DropdownMenuOption[] = [
+      {
+        id: 'all-projects',
+        label: 'All Projects',
+        icon: <Icon icon="viewColumns" size="sm" />,
+        onClick: handleOpenProjectsList,
+      },
+      {
+        id: 'new-project',
+        label: 'New Project',
+        icon: <Icon icon={PlusIcon} size="sm" />,
+        onClick: handleOpenNewProject,
+      },
+    ];
+    if (others.length > 0) {
+      items.push({ type: 'divider' });
+      for (const proj of others) {
+        items.push({
+          id: proj.id,
+          label: proj.name,
+          description: proj.client_label,
+          onClick: () => {
+            handleOpenProjectHome(proj.id);
+          },
+        });
+      }
+    }
+    items.push({ type: 'divider' });
+    items.push({
+      id: 'exit-to-independent-chat',
+      label: 'Exit to Independent Chat',
+      icon: <Icon icon="upload" size="sm" />,
+      onClick: handleStartIndependentChat,
+    });
+    return items;
+  };
 
   const renderMobileSideNavItems = () => (
     <VStack gap={2} width="100%">
-      <Collapsible
-        defaultIsOpen
-        trigger={
-          <Text type="supporting" weight="semibold" color="secondary">
-            Projects
-          </Text>
-        }
-      >
-        <VStack gap={0.5} width="100%">
-          <SideNavItem
-            label="New Project"
-            icon={<Icon icon={PlusIcon} size="sm" />}
-            isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
-            onClick={handleOpenNewProject}
-          />
+      {state.isInsideProject && state.activeProject !== null ? (
+        <VStack gap={1.5} width="100%">
           <SideNavItem
             label="All Projects"
-            icon={<Icon icon="viewColumns" size="sm" />}
-            isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
-            endContent={
-              state.projects.length > 0 ? (
-                <Badge label={state.projects.length} variant="neutral" />
-              ) : undefined
-            }
+            icon={<Icon icon="chevronLeft" size="sm" />}
             onClick={handleOpenProjectsList}
           />
-          {state.projects.map((proj) => (
-            <SideNavItem
-              key={proj.id}
-              label={proj.name}
-              icon={
-                <Icon
-                  icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'}
-                  size="sm"
+          <DropdownMenu
+            button={{
+              label: state.activeProject.name,
+              variant: 'secondary',
+              size: 'sm',
+              icon: <Icon icon="viewColumns" size="sm" />,
+              width: '100%',
+            }}
+            placement="below"
+            alignment="start"
+            presentation="adaptive"
+            items={buildProjectSwitcherItems()}
+          />
+          <Collapsible
+            defaultIsOpen
+            trigger={
+              <Text type="supporting" weight="semibold" color="secondary">
+                {state.activeProject.name}
+              </Text>
+            }
+          >
+            <VStack gap={0.5} width="100%">
+              {WORKSPACE_SCREENS.map((screenId) => (
+                <SideNavItem
+                  key={screenId}
+                  label={SCREEN_LABELS[screenId]}
+                  icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+                  isSelected={state.screen === screenId}
+                  onClick={() => {
+                    handleNavigate(screenId);
+                  }}
                 />
-              }
-              isSelected={proj.id === state.activeProjectId && state.screen === 'project_home'}
-              onClick={() => {
-                handleOpenProjectHome(proj.id);
-              }}
-            />
-          ))}
+              ))}
+            </VStack>
+          </Collapsible>
         </VStack>
-      </Collapsible>
+      ) : (
+        <>
+          <Collapsible
+            defaultIsOpen
+            trigger={
+              <Text type="supporting" weight="semibold" color="secondary">
+                Chats
+              </Text>
+            }
+          >
+            <VStack gap={0.5} width="100%">
+              <SideNavItem
+                label="New Chat"
+                icon={<Icon icon={PlusIcon} size="sm" />}
+                isSelected={state.screen === 'request'}
+                onClick={handleStartIndependentChat}
+              />
+              <SideNavItem
+                label="Chat History"
+                icon={<Icon icon="clock" size="sm" />}
+                isSelected={state.screen === 'chat_history'}
+                onClick={handleOpenIndependentHistory}
+              />
+            </VStack>
+          </Collapsible>
 
-      <Collapsible
-        defaultIsOpen
-        trigger={
-          <Text type="supporting" weight="semibold" color="secondary">
-            {state.activeProject ? state.activeProject.name : 'Workspace'}
-          </Text>
-        }
-      >
-        <VStack gap={0.5} width="100%">
-          {WORKSPACE_SCREENS.map((screenId) => (
-            <SideNavItem
-              key={screenId}
-              label={SCREEN_LABELS[screenId]}
-              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
-              isSelected={state.screen === screenId}
-              onClick={() => {
-                handleNavigate(screenId);
-              }}
-            />
-          ))}
-        </VStack>
-      </Collapsible>
+          <Collapsible
+            defaultIsOpen
+            trigger={
+              <Text type="supporting" weight="semibold" color="secondary">
+                Projects
+              </Text>
+            }
+          >
+            <VStack gap={0.5} width="100%">
+              <SideNavItem
+                label="New Project"
+                icon={<Icon icon={PlusIcon} size="sm" />}
+                isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
+                onClick={handleOpenNewProject}
+              />
+              <SideNavItem
+                label="All Projects"
+                icon={<Icon icon="viewColumns" size="sm" />}
+                isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
+                endContent={
+                  state.projects.length > 0 ? (
+                    <Badge label={state.projects.length} variant="neutral" />
+                  ) : undefined
+                }
+                onClick={handleOpenProjectsList}
+              />
+            </VStack>
+          </Collapsible>
+        </>
+      )}
 
       <Collapsible
         defaultIsOpen={false}
@@ -554,52 +722,79 @@ export function App() {
 
   const renderSideNavItems = () => (
     <>
-      <SideNavSection title="Projects">
-        <SideNavItem
-          label="New Project"
-          icon={<Icon icon={PlusIcon} size="sm" />}
-          isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
-          onClick={handleOpenNewProject}
-        />
-        <SideNavItem
-          label="All Projects"
-          icon={<Icon icon="viewColumns" size="sm" />}
-          isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
-          endContent={
-            state.projects.length > 0 ? (
-              <Badge label={state.projects.length} variant="neutral" />
-            ) : undefined
-          }
-          onClick={handleOpenProjectsList}
-        />
-        {state.projects.map((proj) => (
+      {state.isInsideProject && state.activeProject !== null ? (
+        <SideNavSection title="Project">
           <SideNavItem
-            key={proj.id}
-            label={proj.name}
-            icon={
-              <Icon icon={proj.id === state.activeProjectId ? 'check' : 'viewColumns'} size="sm" />
-            }
-            isSelected={proj.id === state.activeProjectId && state.screen === 'project_home'}
-            onClick={() => {
-              handleOpenProjectHome(proj.id);
-            }}
+            label="All Projects"
+            icon={<Icon icon="chevronLeft" size="sm" />}
+            onClick={handleOpenProjectsList}
           />
-        ))}
-      </SideNavSection>
+          {!isSideNavCollapsed ? (
+            <VStack paddingInline={2} paddingBlock={1} width="100%">
+              <DropdownMenu
+                button={{
+                  label: state.activeProject.name,
+                  variant: 'secondary',
+                  size: 'sm',
+                  icon: <Icon icon="viewColumns" size="sm" />,
+                  width: '100%',
+                }}
+                placement="below"
+                alignment="start"
+                items={buildProjectSwitcherItems()}
+              />
+            </VStack>
+          ) : null}
+          {WORKSPACE_SCREENS.map((screenId) => (
+            <SideNavItem
+              key={screenId}
+              label={SCREEN_LABELS[screenId]}
+              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+              isSelected={state.screen === screenId}
+              onClick={() => {
+                handleNavigate(screenId);
+              }}
+            />
+          ))}
+        </SideNavSection>
+      ) : (
+        <>
+          <SideNavSection title="Chats">
+            <SideNavItem
+              label="New Chat"
+              icon={<Icon icon={PlusIcon} size="sm" />}
+              isSelected={state.screen === 'request'}
+              onClick={handleStartIndependentChat}
+            />
+            <SideNavItem
+              label="Chat History"
+              icon={<Icon icon="clock" size="sm" />}
+              isSelected={state.screen === 'chat_history'}
+              onClick={handleOpenIndependentHistory}
+            />
+          </SideNavSection>
 
-      <SideNavSection title={state.activeProject ? state.activeProject.name : 'Workspace'}>
-        {WORKSPACE_SCREENS.map((screenId) => (
-          <SideNavItem
-            key={screenId}
-            label={SCREEN_LABELS[screenId]}
-            icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
-            isSelected={state.screen === screenId}
-            onClick={() => {
-              handleNavigate(screenId);
-            }}
-          />
-        ))}
-      </SideNavSection>
+          <SideNavSection title="Projects">
+            <SideNavItem
+              label="New Project"
+              icon={<Icon icon={PlusIcon} size="sm" />}
+              isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
+              onClick={handleOpenNewProject}
+            />
+            <SideNavItem
+              label="All Projects"
+              icon={<Icon icon="viewColumns" size="sm" />}
+              isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
+              endContent={
+                state.projects.length > 0 ? (
+                  <Badge label={state.projects.length} variant="neutral" />
+                ) : undefined
+              }
+              onClick={handleOpenProjectsList}
+            />
+          </SideNavSection>
+        </>
+      )}
 
       <SideNavSection title="Tools & Settings">
         {UTILITY_SCREENS.map((screenId) => (
@@ -659,7 +854,17 @@ export function App() {
           store={store}
           activeProjectId={state.activeProjectId}
           mode={projectsViewMode}
-          onModeChange={setProjectsViewMode}
+          onModeChange={(nextMode) => {
+            if (nextMode === 'list') {
+              setPendingChatToAssign(null);
+            }
+            setProjectsViewMode(nextMode);
+          }}
+          pendingChatBanner={
+            pendingChatToAssign
+              ? `Your chat ("${pendingChatToAssign.preview}") will be copied into the new project automatically once created.`
+              : null
+          }
           onSelectProject={(id) => {
             handleOpenProjectHome(id);
           }}
@@ -669,10 +874,7 @@ export function App() {
           onOpenProjectShare={(id) => {
             handleOpenProjectScreen(id, 'share');
           }}
-          onProjectCreated={(created) => {
-            setProjectsViewMode('list');
-            handleOpenProjectHome(created.id);
-          }}
+          onProjectCreated={handleProjectCreated}
           onProjectsChanged={() => {
             void refreshProjects();
           }}
@@ -714,12 +916,14 @@ export function App() {
       );
     }
 
-    if (state.screen === 'chat_history' && state.activeProject !== null) {
+    if (state.screen === 'chat_history' && viewingProject !== null) {
       return (
         <ChatHistoryScreen
-          key={state.activeProject.id}
+          key={viewingProject.id}
           store={store}
-          project={state.activeProject}
+          project={viewingProject}
+          scope={state.isInsideProject ? 'project' : 'general'}
+          availableProjects={state.projects}
           onStartNewChat={handleStartNewChat}
           onOpenReview={(analysis) => {
             setLatestAnalysis(analysis);
@@ -729,16 +933,28 @@ export function App() {
             setLatestAnalysis(analysis);
             setScreen('brief');
           }}
+          onAddToProject={async (req: DecryptedRequest, targetProjectId: string) => {
+            await handleCopyChatToProject(viewingProject.id, req.id, targetProjectId);
+          }}
+          onCreateProjectForChat={(req: DecryptedRequest) => {
+            handleQueueChatForNewProject(
+              viewingProject.id,
+              req.id,
+              req.original_text ?? req.masked_text,
+            );
+          }}
         />
       );
     }
 
-    if (state.screen === 'request' && state.activeProject !== null) {
+    if (state.screen === 'request' && viewingProject !== null) {
       return (
         <RequestScreen
-          key={`${state.activeProject.id}-${String(chatSessionNonce)}`}
+          key={`${viewingProject.id}-${String(chatSessionNonce)}`}
           store={store}
-          project={state.activeProject}
+          project={viewingProject}
+          isStandalone={!state.isInsideProject}
+          availableProjects={state.projects}
           aiEnabled={state.aiEnabled}
           onToggleAi={setAiEnabled}
           onParseFile={handleParseFile}
@@ -751,15 +967,23 @@ export function App() {
           onOpenBrief={() => {
             setScreen('brief');
           }}
+          onAddAnalysisToProject={handleCopyAnalysisToProject}
+          onCreateProjectFromChat={(analysis) => {
+            handleQueueChatForNewProject(
+              viewingProject.id,
+              analysis.requestId,
+              analysis.originalText || analysis.maskedText,
+            );
+          }}
         />
       );
     }
 
-    if (state.screen === 'review' && state.activeProject !== null) {
+    if (state.screen === 'review' && viewingProject !== null) {
       return (
         <ReviewScreen
-          key={state.activeProject.id}
-          project={state.activeProject}
+          key={viewingProject.id}
+          project={viewingProject}
           analysis={state.latestAnalysis}
           resolvedClaimIds={activeResolvedClaimIds}
           onResolveClaim={handleResolveClaim}
@@ -772,12 +996,12 @@ export function App() {
       );
     }
 
-    if (state.screen === 'brief' && state.activeProject !== null) {
+    if (state.screen === 'brief' && viewingProject !== null) {
       return (
         <BriefScreen
-          key={state.activeProject.id}
+          key={viewingProject.id}
           store={store}
-          project={state.activeProject}
+          project={viewingProject}
           analysis={state.latestAnalysis}
           onExportBrief={handleExportBrief}
           onCopyText={handleCopyText}
@@ -849,8 +1073,7 @@ export function App() {
     );
   };
 
-  const isChatView =
-    state.screen === 'request' && availability.available && state.activeProject !== null;
+  const isChatView = state.screen === 'request' && viewingProject !== null;
 
   const mainWorkspaceContent = isChatView ? (
     <VStack
@@ -863,6 +1086,18 @@ export function App() {
           <Banner status="error" role="alert" title={state.error} />
         </VStack>
       ) : null}
+      {workspaceNotice !== null ? (
+        <VStack paddingInline={3} paddingBlockStart={2} width="100%" className="shrink-0">
+          <Banner
+            status="success"
+            role="status"
+            title={workspaceNotice}
+            onDismiss={() => {
+              setWorkspaceNotice(null);
+            }}
+          />
+        </VStack>
+      ) : null}
       {renderActiveScreen()}
     </VStack>
   ) : (
@@ -873,6 +1108,16 @@ export function App() {
       className="max-w-full overflow-x-clip transition-opacity duration-150 ease-out motion-reduce:transition-none"
     >
       {state.error !== null ? <Banner status="error" role="alert" title={state.error} /> : null}
+      {workspaceNotice !== null ? (
+        <Banner
+          status="success"
+          role="status"
+          title={workspaceNotice}
+          onDismiss={() => {
+            setWorkspaceNotice(null);
+          }}
+        />
+      ) : null}
 
       {!state.isOnline ? (
         <Banner
@@ -884,6 +1129,7 @@ export function App() {
       ) : null}
 
       {availability.available &&
+      state.isInsideProject &&
       state.activeProject !== null &&
       (state.screen === 'project_home' ||
         state.screen === 'chat_history' ||
@@ -897,6 +1143,15 @@ export function App() {
           questionCount={state.latestAnalysis?.brief.questions.length ?? 0}
           onNavigate={handleNavigate}
           onStartChat={handleStartNewChat}
+        />
+      ) : null}
+
+      {isStandaloneReviewOrBrief ? (
+        <Banner
+          status="info"
+          collapsible={false}
+          title="Independent chat"
+          description="This chat is not inside a project yet. Open Chat History to add it to any project anytime."
         />
       ) : null}
 
@@ -1004,7 +1259,9 @@ export function App() {
                 <TopNavHeading
                   heading="Briefora"
                   subheading={
-                    state.activeProject ? state.activeProject.name : 'No project selected'
+                    state.isInsideProject && state.activeProject
+                      ? state.activeProject.name
+                      : 'Independent Chats'
                   }
                 />
               }
@@ -1098,9 +1355,9 @@ export function App() {
               <SideNavHeading
                 heading="Briefora"
                 subheading={
-                  state.activeProject
+                  state.isInsideProject && state.activeProject
                     ? `${state.activeProject.name} (${state.activeProject.client_label})`
-                    : 'No project selected'
+                    : 'Independent Chats'
                 }
                 headerEndContent={
                   <SideNavCollapseButton

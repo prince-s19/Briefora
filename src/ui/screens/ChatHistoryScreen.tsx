@@ -3,11 +3,11 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
-import { PlusIcon } from '@/ui/components/NavIcons';
 import { Item } from '@astryxdesign/core/Item';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
@@ -22,13 +22,18 @@ import {
   type DecryptedProject,
   type DecryptedRequest,
 } from '@/services/runtime';
+import { PlusIcon } from '@/ui/components/NavIcons';
 
 export interface ChatHistoryScreenProps {
   store: BrieforaStore;
   project: DecryptedProject;
+  scope?: 'general' | 'project';
+  availableProjects?: DecryptedProject[];
   onStartNewChat: () => void;
   onOpenReview: (analysis: AnalyzeRequestResult) => void;
   onOpenBrief: (analysis: AnalyzeRequestResult) => void;
+  onAddToProject?: (req: DecryptedRequest, targetProjectId: string) => Promise<void>;
+  onCreateProjectForChat?: (req: DecryptedRequest) => void;
 }
 
 function formatDate(timestamp: number): string {
@@ -42,22 +47,29 @@ function formatDate(timestamp: number): string {
 }
 
 /**
- * Encrypted per-project Chat History archive.
- * Displays ONLY requests and claims belonging to `project.id`, decrypted in memory with
- * that project's own key (BP §15.1, §15.2; Fig 8, Fig 9).
+ * Encrypted Chat History archive (works for both independent General Chats and
+ * project-scoped Chat History). Includes an Astryx DropdownMenu to copy/add any
+ * saved chat into any user project at any time (BP §15.1, §15.2; Fig 8, Fig 9).
  */
 export function ChatHistoryScreen({
   store,
   project,
+  scope = 'project',
+  availableProjects = [],
   onStartNewChat,
   onOpenReview,
   onOpenBrief,
+  onAddToProject,
+  onCreateProjectForChat,
 }: ChatHistoryScreenProps) {
   const sectionId = useId();
   const [history, setHistory] = useState<ProjectHistoryData | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [assigningRequestId, setAssigningRequestId] = useState<string | null>(null);
+
+  const isGeneral = scope === 'general';
 
   const load = useCallback(async () => {
     try {
@@ -72,6 +84,11 @@ export function ChatHistoryScreen({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const targetProjects = useMemo(
+    () => availableProjects.filter((p) => p.id !== project.id),
+    [availableProjects, project.id],
+  );
 
   const filteredRequests = useMemo(() => {
     const items = history?.requests ?? [];
@@ -100,6 +117,54 @@ export function ChatHistoryScreen({
     }
   };
 
+  const buildProjectMenuItems = (req: DecryptedRequest): DropdownMenuOption[] => {
+    const items: DropdownMenuOption[] = targetProjects.map((target) => ({
+      id: target.id,
+      label: target.name,
+      description: target.client_label,
+      icon: <Icon icon="viewColumns" size="sm" />,
+      onClick: () => {
+        if (!onAddToProject) {
+          return;
+        }
+        setAssigningRequestId(req.id);
+        setError(null);
+        setNotice(null);
+        void onAddToProject(req, target.id)
+          .then(() => {
+            setNotice(`Added chat to "${target.name}".`);
+          })
+          .catch((err: unknown) => {
+            setError(err instanceof Error ? err.message : 'Unable to add chat to project.');
+          })
+          .finally(() => {
+            setAssigningRequestId(null);
+          });
+      },
+    }));
+
+    if (onCreateProjectForChat) {
+      if (items.length > 0) {
+        items.push({ type: 'divider' });
+      }
+      items.push({
+        id: 'create-new-project',
+        label: 'New Project',
+        description: 'Create a project and copy this chat into it',
+        icon: <Icon icon={PlusIcon} size="sm" />,
+        onClick: () => {
+          onCreateProjectForChat(req);
+        },
+      });
+    }
+
+    return items;
+  };
+
+  const showProjectMenu =
+    (onAddToProject !== undefined && targetProjects.length > 0) ||
+    onCreateProjectForChat !== undefined;
+
   return (
     <VStack
       as="section"
@@ -113,12 +178,14 @@ export function ChatHistoryScreen({
         <VStack gap={0.5}>
           <HStack gap={2} vAlign="center">
             <Heading level={2} id={`${sectionId}-heading`}>
-              Chat History — {project.name}
+              {isGeneral ? 'Chat History' : `Chat History — ${project.name}`}
             </Heading>
             <Badge label={history?.requests.length ?? 0} variant="info" />
           </HStack>
           <Text type="supporting" color="secondary">
-            Every client message, PDF, DOCX, and WhatsApp chat saved strictly inside this project.
+            {isGeneral
+              ? 'Independent chats saved privately on this device. Add any chat to a project anytime using "Add to project".'
+              : 'Every client message, PDF, DOCX, and WhatsApp chat saved strictly inside this project.'}
           </Text>
         </VStack>
 
@@ -134,7 +201,7 @@ export function ChatHistoryScreen({
       {notice ? <Banner status="success" role="status" title={notice} collapsible={false} /> : null}
 
       <TextInput
-        label="Search project chats"
+        label={isGeneral ? 'Search chats' : 'Search project chats'}
         value={searchQuery}
         width="100%"
         placeholder="Filter by message text or source (pdf, docx, whatsapp, paste)…"
@@ -153,12 +220,16 @@ export function ChatHistoryScreen({
             title={
               searchQuery.trim().length > 0
                 ? 'No chats match your search'
-                : `No chats saved for "${project.name}" yet`
+                : isGeneral
+                  ? 'No independent chats yet'
+                  : `No chats saved for "${project.name}" yet`
             }
             description={
               searchQuery.trim().length > 0
-                ? 'Try clearing the search box to see all saved project chats.'
-                : 'Start a chat to analyze a client request. Each run is encrypted and stored here automatically.'
+                ? 'Try clearing the search box to see all saved chats.'
+                : isGeneral
+                  ? 'Start a chat to analyze any client request without picking a project. You can organize it into a project anytime.'
+                  : 'Start a chat to analyze a client request. Each run is encrypted and stored here automatically.'
             }
             actions={
               <Button
@@ -180,6 +251,7 @@ export function ChatHistoryScreen({
             const displayText = (req.original_text ?? req.masked_text).trim();
             const preview =
               displayText.length > 220 ? `${displayText.slice(0, 217)}…` : displayText;
+            const isAssigning = assigningRequestId === req.id;
 
             return (
               <Card key={req.id} padding={4}>
@@ -199,7 +271,7 @@ export function ChatHistoryScreen({
                     }
                   />
 
-                  <HStack gap={2} wrap="wrap">
+                  <HStack gap={2} wrap="wrap" vAlign="center">
                     <Button
                       label="Open Review"
                       size="sm"
@@ -218,6 +290,22 @@ export function ChatHistoryScreen({
                         onOpenBrief(buildAnalysis(req));
                       }}
                     />
+                    {showProjectMenu ? (
+                      <DropdownMenu
+                        button={{
+                          label: isGeneral ? 'Add to project' : 'Copy to project',
+                          variant: 'secondary',
+                          size: 'sm',
+                          icon: <Icon icon={PlusIcon} size="sm" />,
+                          isLoading: isAssigning,
+                          isDisabled: isAssigning,
+                        }}
+                        placement="below"
+                        alignment="start"
+                        presentation="adaptive"
+                        items={buildProjectMenuItems(req)}
+                      />
+                    ) : null}
                     <Button
                       label="Copy original"
                       size="sm"

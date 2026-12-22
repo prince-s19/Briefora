@@ -251,6 +251,131 @@ export async function retrieveProjectMemory(
   return scored.slice(0, safeLimit).map((item) => item.candidate.text);
 }
 
+export const GENERAL_CHATS_PROJECT_ID = '__general_chats__';
+
+export function isSystemProject(projectId: string): boolean {
+  return projectId === GENERAL_CHATS_PROJECT_ID;
+}
+
+/**
+ * F01: ensureGeneralChatsProject — Ensures the dedicated, separately encrypted bucket
+ * used for independent (no-project-selected) chats exists on device.
+ * It is hidden from "All Projects" so general chats never clutter or mix with user projects.
+ */
+export async function ensureGeneralChatsProject(store: BrieforaStore): Promise<DecryptedProject> {
+  const existing = await store.getProject(GENERAL_CHATS_PROJECT_ID);
+  if (existing) {
+    return existing;
+  }
+  return store.createProject({
+    id: GENERAL_CHATS_PROJECT_ID,
+    name: 'General Chats',
+    client_label: 'Independent',
+    currency: 'INR',
+    language: 'en',
+    hourly_rate: 0,
+    revision_rounds: 2,
+    extra_round_fee: 0,
+  });
+}
+
+/**
+ * F01: listUserProjects — Lists only user-created projects, excluding the reserved
+ * independent-chats bucket.
+ */
+export async function listUserProjects(store: BrieforaStore): Promise<DecryptedProject[]> {
+  const all = await store.listProjects();
+  return all.filter((project) => !isSystemProject(project.id));
+}
+
+export interface CopyChatToProjectInput {
+  sourceProjectId: string;
+  requestId: string;
+  targetProjectId: string;
+}
+
+/**
+ * F01/F23: copyChatToProject — Copies a single saved chat (request + its verified claims)
+ * into a target project by decrypting in memory from sourceProjectId and re-encrypting
+ * under targetProjectId's own AES-256-GCM key with fresh IDs.
+ * Never shares keys or ciphertext across projects (Fig 8, Fig 9).
+ */
+export async function copyChatToProject(
+  store: BrieforaStore,
+  input: CopyChatToProjectInput,
+): Promise<{ request: DecryptedRequest; claims: DecryptedClaim[] }> {
+  const { sourceProjectId, requestId, targetProjectId } = input;
+  if (sourceProjectId === targetProjectId) {
+    throw new Error('Choose a different project to copy this chat into.');
+  }
+
+  const [sourceHasKey, targetProject] = await Promise.all([
+    store.hasProjectKey(sourceProjectId),
+    store.getProject(targetProjectId),
+  ]);
+  if (!sourceHasKey) {
+    throw new Error('Source chat storage key is missing.');
+  }
+  if (!targetProject) {
+    throw new Error('Target project was not found.');
+  }
+
+  const sourceRequests = await store.listRequests(sourceProjectId);
+  const sourceRequest = sourceRequests.find((r) => r.id === requestId);
+  if (!sourceRequest) {
+    throw new Error('Chat could not be found.');
+  }
+
+  const sourceClaims = await store.listClaims(sourceProjectId, requestId);
+  const newRequestId = generateId();
+  const createdAt = Date.now();
+
+  const savedRequest = await store.saveRequest({
+    id: newRequestId,
+    project_id: targetProjectId,
+    source_type: sourceRequest.source_type,
+    masked_text: sourceRequest.masked_text,
+    ...(sourceRequest.original_text !== undefined
+      ? { original_text: sourceRequest.original_text }
+      : {}),
+    created_at: createdAt,
+  });
+
+  const savedClaims =
+    sourceClaims.length > 0
+      ? await store.saveClaims(
+          sourceClaims.map((claim) => ({
+            id: generateId(),
+            request_id: newRequestId,
+            project_id: targetProjectId,
+            point: claim.point,
+            label: claim.label,
+            reason: claim.reason,
+            quote: claim.quote,
+            span_start: claim.span_start,
+            span_end: claim.span_end,
+            match_type: claim.match_type,
+            confidence: claim.confidence,
+            ...(claim.slot !== undefined ? { slot: claim.slot } : {}),
+            created_at: createdAt,
+          })),
+        )
+      : [];
+
+  await store.saveAuditEvent({
+    id: generateId(),
+    project_id: targetProjectId,
+    type: 'chat_copied_to_project',
+    detail: {
+      source_type: sourceRequest.source_type,
+      copied_from_independent: isSystemProject(sourceProjectId),
+      claim_count: savedClaims.length,
+    },
+  });
+
+  return { request: savedRequest, claims: savedClaims };
+}
+
 /**
  * F01/F23: loadProjectHistory — Loads all encrypted records belonging strictly to `projectId`
  * (requests/chats, claims grouped by requestId, snapshots, change requests, and audit events).

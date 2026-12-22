@@ -25,6 +25,7 @@ import {
 } from '@astryxdesign/core/Chat';
 import { Citation } from '@astryxdesign/core/Citation';
 import { Divider } from '@astryxdesign/core/Divider';
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
@@ -34,6 +35,7 @@ import { Token } from '@astryxdesign/core/Token';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { analyzeRequest, type AnalyzeRequestResult } from '@/services/analysis';
 import type { switchProject } from '@/services/project';
+import { PlusIcon } from '@/ui/components/NavIcons';
 
 type BrieforaStore = Parameters<typeof analyzeRequest>[0];
 type DecryptedProject = NonNullable<Awaited<ReturnType<typeof switchProject>>>;
@@ -43,6 +45,8 @@ type ServiceSourceType = 'paste' | 'whatsapp' | 'pdf' | 'docx';
 export interface RequestScreenProps {
   store: BrieforaStore;
   project: DecryptedProject;
+  isStandalone?: boolean;
+  availableProjects?: DecryptedProject[];
   aiEnabled: boolean;
   onToggleAi: (enabled: boolean) => void;
   onParseFile?: (
@@ -52,6 +56,8 @@ export interface RequestScreenProps {
   onAnalysisComplete: (result: AnalyzeRequestResult) => void;
   onOpenReview?: () => void;
   onOpenBrief?: () => void;
+  onAddAnalysisToProject?: (analysis: AnalyzeRequestResult, targetProjectId: string) => Promise<void>;
+  onCreateProjectFromChat?: (analysis: AnalyzeRequestResult) => void;
 }
 
 interface ChatTurn {
@@ -215,8 +221,13 @@ function createCompletedToolCalls(result: AnalyzeRequestResult): ChatToolCallIte
 interface ChatMessageStreamProps {
   turns: ChatTurn[];
   isStreaming: boolean;
+  currentProjectId: string;
+  isStandalone: boolean;
+  availableProjects: DecryptedProject[];
   onOpenReview?: () => void;
   onOpenBrief?: () => void;
+  onAddAnalysisToProject?: (analysis: AnalyzeRequestResult, targetProjectId: string) => Promise<void>;
+  onCreateProjectFromChat?: (analysis: AnalyzeRequestResult) => void;
 }
 
 /**
@@ -225,8 +236,13 @@ interface ChatMessageStreamProps {
 function ChatMessageStream({
   turns,
   isStreaming,
+  currentProjectId,
+  isStandalone,
+  availableProjects,
   onOpenReview,
   onOpenBrief,
+  onAddAnalysisToProject,
+  onCreateProjectFromChat,
 }: ChatMessageStreamProps) {
   const layoutContext = useChatLayoutContext();
   const fallbackScrollRef = useRef<HTMLElement | null>(null);
@@ -400,6 +416,56 @@ function ChatMessageStream({
                           onClick={onOpenBrief}
                         />
                       ) : null}
+                      {(() => {
+                        const targets = availableProjects.filter((p) => p.id !== currentProjectId);
+                        if (
+                          !(onAddAnalysisToProject && targets.length > 0) &&
+                          !onCreateProjectFromChat
+                        ) {
+                          return null;
+                        }
+                        const items: DropdownMenuOption[] = targets.map((target) => ({
+                          id: target.id,
+                          label: target.name,
+                          description: target.client_label,
+                          icon: <Icon icon="viewColumns" size="sm" />,
+                          onClick: () => {
+                            if (turn.analysis && onAddAnalysisToProject) {
+                              void onAddAnalysisToProject(turn.analysis, target.id);
+                            }
+                          },
+                        }));
+                        if (onCreateProjectFromChat) {
+                          if (items.length > 0) {
+                            items.push({ type: 'divider' });
+                          }
+                          items.push({
+                            id: 'new-project',
+                            label: 'New Project',
+                            description: 'Create a project and file this chat there',
+                            icon: <Icon icon={PlusIcon} size="sm" />,
+                            onClick: () => {
+                              if (turn.analysis) {
+                                onCreateProjectFromChat(turn.analysis);
+                              }
+                            },
+                          });
+                        }
+                        return (
+                          <DropdownMenu
+                            button={{
+                              label: isStandalone ? 'Add to project' : 'Copy to project',
+                              variant: 'secondary',
+                              size: 'sm',
+                              icon: <Icon icon={PlusIcon} size="sm" />,
+                            }}
+                            placement="above"
+                            alignment="start"
+                            presentation="adaptive"
+                            items={items}
+                          />
+                        );
+                      })()}
                     </HStack>
                   </VStack>
                 </ChatMessageBubble>
@@ -427,12 +493,16 @@ function ChatMessageStream({
 export function RequestScreen({
   store,
   project,
+  isStandalone = false,
+  availableProjects = [],
   aiEnabled,
   onToggleAi,
   onParseFile,
   onAnalysisComplete,
   onOpenReview,
   onOpenBrief,
+  onAddAnalysisToProject,
+  onCreateProjectFromChat,
 }: RequestScreenProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const runIdRef = useRef(0);
@@ -913,8 +983,9 @@ export function RequestScreen({
           What did the client send?
         </Heading>
         <Text as="p" type="supporting" color="secondary" textWrap="pretty" className="text-center">
-          Paste text, attach a file, or dictate by voice. Personal details are masked on device, and
-          every Confirmed point needs a verified quote.
+          {isStandalone
+            ? 'Start right away — no project needed. Personal details are masked on device, and you can add any chat to a project anytime.'
+            : `Scoped strictly to ${project.name}. Paste text, attach a file, or dictate by voice — every Confirmed point needs a verified quote.`}
         </Text>
       </VStack>
 
@@ -957,8 +1028,13 @@ export function RequestScreen({
           <ChatMessageStream
             turns={turns}
             isStreaming={isAnalyzing}
+            currentProjectId={project.id}
+            isStandalone={isStandalone}
+            availableProjects={availableProjects}
             onOpenReview={onOpenReview}
             onOpenBrief={onOpenBrief}
+            onAddAnalysisToProject={onAddAnalysisToProject}
+            onCreateProjectFromChat={onCreateProjectFromChat}
           />
         ) : null}
       </ChatLayout>
