@@ -1,5 +1,6 @@
 import type { DexieOptions } from 'dexie';
 import type { EncryptedPayload } from '@/infra/crypto';
+import { createDefaultExporterHooks, createDefaultParserHooks } from '@/infra/document-adapters';
 import {
   ExporterNotAvailableError,
   exportBriefToDocx,
@@ -107,6 +108,15 @@ export function registerRuntimeParsers(hooks: DocumentParserHooks): void {
  */
 export function registerRuntimeExporters(hooks: DocumentExporterHooks): void {
   registerDocumentExporters(hooks);
+}
+
+/**
+ * F03/F14/F21: registerDefaultDocumentAdapters — Registers Briefora's built-in lazy-loaded
+ * `pdfjs-dist`, `mammoth`, `pdf-lib`, and `docx` adapters via dynamic `import()`.
+ */
+export function registerDefaultDocumentAdapters(): void {
+  registerDocumentParsers(createDefaultParserHooks());
+  registerDocumentExporters(createDefaultExporterHooks());
 }
 
 /**

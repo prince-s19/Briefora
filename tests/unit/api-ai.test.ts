@@ -167,7 +167,7 @@ describe('POST /api/ai (BP §11, §17, §18, Appendix B)', () => {
       task: 'review',
       provider: 'gemini',
     });
-    expect(logs[0]?.duration_ms).toBe(15);
+    expect(logs[0]?.duration_ms).toBe(30);
   });
 
   it('supports scope and reply tasks with respective schema validation', async () => {

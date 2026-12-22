@@ -212,6 +212,14 @@ function findBestFuzzyMatch(
       }
 
       const sliceNorm = hay.slice(startIdx, endIdx);
+      // Punctuation changes must never sneak past fuzzy matching (BP §9.1).
+      if (
+        normQuote !== sliceNorm &&
+        normQuote.replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim() ===
+          sliceNorm.replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim()
+      ) {
+        continue;
+      }
       const maxLenForPair = Math.max(qLen, sliceNorm.length);
       const maxDist = Math.floor(maxAllowedRatio * maxLenForPair);
       if (maxDist < 1) continue;

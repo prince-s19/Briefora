@@ -48,6 +48,7 @@ export interface ProxyEnv {
   GROQ_MODEL?: string;
   JEV_API_URL?: string;
   JEV_API_KEY?: string;
+  JEV_MODEL?: string;
   RATE_LIMIT_PER_MINUTE?: string;
 }
 

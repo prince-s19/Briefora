@@ -584,7 +584,12 @@ export async function getUnplannedWorkSummary(
   projectId: string,
 ): Promise<UnplannedWorkSummary> {
   const all = await store.listChangeRequests(projectId);
-  const entries = all.filter((c) => c.verdict === 'out_of_scope' && c.status !== 'rejected');
+  const entries = all.filter(
+    (c) =>
+      c.verdict === 'out_of_scope' &&
+      c.status !== 'rejected' &&
+      c.reason.startsWith('Unplanned work'),
+  );
 
   let unpaidHours = 0;
   let paidHours = 0;

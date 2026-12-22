@@ -74,10 +74,13 @@ test('opens #q= client link directly without creating a project or making server
   await page.goto(`/${fragment}`);
 
   await expect(page.getByRole('heading', { name: 'Client Answer Link' })).toBeVisible();
-  await expect(page.getByText(/Project:\s*Bakery Site/)).toBeVisible();
-  await expect(page.getByLabel(/1\. What is the target launch date\?/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bakery Site' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'What is the target launch date?' }),
+  ).toBeVisible();
 
-  await page.getByLabel(/1\. What is the target launch date\?/).fill('Next Friday');
+  await page.getByLabel('Your answer').fill('Next Friday');
+  await page.getByRole('button', { name: 'Review answers' }).click();
   await page.getByRole('button', { name: 'Build reply code' }).click();
 
   const replyCodeField = page.getByRole('textbox', { name: 'Reply code for the freelancer' });

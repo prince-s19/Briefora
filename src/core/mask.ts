@@ -162,11 +162,11 @@ function collectCandidates(text: string): CandidateMatch[] {
     ...collectRegexMatches(text, /\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/g, 'bank_account', 84),
   );
 
-  // 8. Unlabeled Aadhaar (4-4-4 digits starting 2-9)
+  // 8. Unlabeled Aadhaar (4-4-4 digits starting 2-9, never stealing +91 phones or alphanumeric IDs)
   candidates.push(
     ...collectRegexMatches(
       text,
-      /(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g,
+      /(?<![+\dA-Za-z])[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?![\dA-Za-z])/g,
       'id',
       82,
       0,
@@ -195,7 +195,7 @@ function collectCandidates(text: string): CandidateMatch[] {
       text,
       /(?<!\d)(?:\+91[\s.-]?|91[\s.-]|0)[6-9]\d{4}[\s.-]?\d{5}(?!\d)/g,
       'phone',
-      80,
+      83,
     ),
   );
   candidates.push(
@@ -203,11 +203,11 @@ function collectCandidates(text: string): CandidateMatch[] {
       text,
       /(?<!\d)(?:\+91[\s.-]?|91[\s.-]|0)?[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/g,
       'phone',
-      80,
+      83,
     ),
   );
   candidates.push(
-    ...collectRegexMatches(text, /(?<!\d)(?:\+91[\s.-]?|0)?[6-9]\d{9}(?!\d)/g, 'phone', 80),
+    ...collectRegexMatches(text, /(?<!\d)(?:\+91[\s.-]?|0)?[6-9]\d{9}(?!\d)/g, 'phone', 83),
   );
   candidates.push(
     ...collectRegexMatches(text, /(?<!\d)0\d{2,4}[\s.-]\d{6,8}(?!\d)/g, 'phone', 79, 0, (val) => {
@@ -244,7 +244,7 @@ function collectCandidates(text: string): CandidateMatch[] {
       text,
       /\b(?:passport|dl|driving\s*licen[cs]e|voter\s*id|national\s*id|tax\s*id|ein|ssn|tin|id\s*(?:no\.?|number|#)|emp(?:loyee)?\s*id|customer\s*id)(?:\s*(?:#|:|-))*\s*([A-Z0-9][A-Z0-9-]{4,19})\b/gi,
       'id',
-      77,
+      91,
       1,
       (val) => /\d/.test(val),
     ),

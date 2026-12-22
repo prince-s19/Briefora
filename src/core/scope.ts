@@ -283,13 +283,17 @@ export function checkScopeChange(
   let verdict: ScopeVerdict;
   let reason: string;
 
-  if ((NEW_ADDITION_CUE_RE.test(trimmed) || hasNewDeliverable) && novelKeywords.length > 0) {
+  const hasAdditionCue = NEW_ADDITION_CUE_RE.test(trimmed);
+  if (
+    (hasAdditionCue || (hasNewDeliverable && overlapCount === 0)) &&
+    novelKeywords.length > 0
+  ) {
     verdict = 'out_of_scope';
     reason = `Message requests additions not present in the confirmed snapshot (${novelKeywords.slice(0, 5).join(', ')}).`;
   } else if (vague.length > 0 && overlapCount === 0) {
     verdict = 'ambiguous';
     reason = `Message uses vague wording (${vague.map((f) => f.matchedText).join(', ')}) without clear mapping to snapshot scope.`;
-  } else if (overlapCount > 0 && !NEW_ADDITION_CUE_RE.test(trimmed)) {
+  } else if (overlapCount > 0 && !hasAdditionCue) {
     verdict = 'in_scope';
     reason = 'Message aligns with items already confirmed in the scope snapshot.';
   } else {

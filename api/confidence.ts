@@ -31,6 +31,7 @@ export interface JevTransportConfig {
   url: string;
   apiKey: string;
   timeoutMs: number;
+  model?: string;
 }
 
 export interface JevTransport {
@@ -56,8 +57,59 @@ function isValidHttpUrl(rawUrl: string): boolean {
   }
 }
 
+const DEFAULT_JEV_MODEL = 'jev-latest';
+const SYSTEM_ONE_QUESTION_KEY = 'quote_supports_claim';
+
+function isSystemOneEndpoint(rawUrl: string): boolean {
+  try {
+    return new URL(rawUrl).pathname.includes('/v1/systemone');
+  } catch {
+    return false;
+  }
+}
+
+function buildSystemOnePayload(request: ConfidenceRequest, model: string): Record<string, unknown> {
+  return {
+    model,
+    state: {
+      client_text: request.text,
+      point: request.point,
+      assigned_label: request.label,
+      quote: request.quote,
+    },
+    questions: {
+      [SYSTEM_ONE_QUESTION_KEY]: {
+        type: 'choice',
+        instructions:
+          'Does the quote clearly and unambiguously support the assigned claim label in the client text?',
+        criteria: {
+          supported: 'The quote explicitly backs the claim with no vague or relative wording.',
+          ambiguous: 'The quote is partial, vague, relative, or only loosely implies the claim.',
+          unsupported:
+            'The quote is missing, contradicts the claim, or does not appear in the text.',
+        },
+      },
+    },
+  };
+}
+
+function extractSystemOneConfidence(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null) {
+    return raw;
+  }
+  const answers = (raw as { answers?: Record<string, { confidence?: unknown }> }).answers;
+  const score = answers?.[SYSTEM_ONE_QUESTION_KEY]?.confidence;
+  if (typeof score === 'number') {
+    return { score };
+  }
+  return raw;
+}
+
 /**
- * Default Jev HTTP transport adapter (pending final contract confirmation in ASK_USER.md Q-002).
+ * Default Jev HTTP transport adapter.
+ * Automatically formats requests for TypeSafe AI's System One endpoint (`POST /v1/systemone`)
+ * and extracts `answers.quote_supports_claim.confidence` (0..1), while keeping direct `{ score }`
+ * responses working for custom adapters and tests (BP §11.1, ASK_USER.md Q-002).
  */
 export function createHttpJevTransport(
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
@@ -69,6 +121,11 @@ export function createHttpJevTransport(
         controller.abort();
       }, config.timeoutMs);
 
+      const useSystemOne = isSystemOneEndpoint(config.url);
+      const bodyPayload = useSystemOne
+        ? buildSystemOnePayload(request, config.model ?? DEFAULT_JEV_MODEL)
+        : request;
+
       try {
         const response = await fetchFn(config.url, {
           method: 'POST',
@@ -76,7 +133,7 @@ export function createHttpJevTransport(
             'Content-Type': 'application/json',
             Authorization: `Bearer ${config.apiKey}`,
           },
-          body: JSON.stringify(request),
+          body: JSON.stringify(bodyPayload),
           signal: controller.signal,
         });
 
@@ -85,7 +142,7 @@ export function createHttpJevTransport(
         }
 
         const data: unknown = await response.json();
-        return data;
+        return useSystemOne ? extractSystemOneConfidence(data) : data;
       } catch {
         return null;
       } finally {
@@ -190,12 +247,15 @@ export function createConfidenceHandler(
       );
     }
 
+    const jevModel = env.JEV_MODEL?.trim() || DEFAULT_JEV_MODEL;
+
     let rawResponse: unknown;
     try {
       rawResponse = await transport.score(parsedRequest.data, {
         url: jevUrl,
         apiKey: jevKey,
         timeoutMs,
+        ...(isSystemOneEndpoint(jevUrl) ? { model: jevModel } : {}),
       });
     } catch {
       return finish(

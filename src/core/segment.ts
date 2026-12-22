@@ -154,7 +154,10 @@ function isAsciiLetter(ch: string | undefined): boolean {
 
 function isAbbreviationBeforeDot(text: string, dotIndex: number): boolean {
   let start = dotIndex - 1;
-  while (start >= 0 && (isAsciiLetter(text[start]) || text[start] === '.')) {
+  while (
+    start >= 0 &&
+    (isAsciiLetter(text[start]) || isDigit(text[start]) || text[start] === '.')
+  ) {
     start -= 1;
   }
   const token = text.slice(start + 1, dotIndex).toLowerCase();
@@ -162,10 +165,9 @@ function isAbbreviationBeforeDot(text: string, dotIndex: number): boolean {
     return true;
   }
   // Numbered list prefix at start of line or sentence (e.g. "1. Homepage")
-  if (/^\d{1,2}$/.test(text.slice(Math.max(0, dotIndex - 2), dotIndex))) {
-    const beforeNum =
-      dotIndex - (text[dotIndex - 2] !== undefined && isDigit(text[dotIndex - 2]) ? 2 : 1);
-    if (beforeNum <= 0 || text[beforeNum - 1] === '\n' || isWhitespace(text[beforeNum - 1] ?? '')) {
+  if (/^\d{1,2}$/.test(token)) {
+    const beforeNum = start;
+    if (beforeNum < 0 || text[beforeNum] === '\n' || isWhitespace(text[beforeNum] ?? '')) {
       return true;
     }
   }

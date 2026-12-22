@@ -213,9 +213,10 @@ describe('ClientLink and ShareImport services & Astryx UI (F19, F20, F26)', () =
     );
 
     expect(clientHtml).toContain(CLIENT_LINK_PRIVACY_WARNING);
+    expect(clientHtml).toContain('Bakery Redesign');
     expect(clientHtml).toContain('What calendar date is the launch target?');
-    expect(clientHtml).toContain('Is the 15k budget in INR?');
-    expect(clientHtml).toContain('Questions (2 of max 20)');
+    expect(clientHtml).toContain('Question 1 of 2');
+    expect(clientHtml).toContain('0/2');
     expect(clientHtml).toContain('Apply reply code to project');
     // Astryx UI check (Q-001 resolved via docs/ui-brief.md): renders themed Astryx classes
     expect(clientHtml).toContain('class=');

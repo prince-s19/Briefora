@@ -4,7 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
+import { registerDefaultDocumentAdapters } from '@/services/runtime';
 import { App } from './App';
+
+registerDefaultDocumentAdapters();
 
 if ('serviceWorker' in navigator) {
   registerSW({ immediate: true });

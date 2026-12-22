@@ -77,7 +77,7 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
         endpoint: '/api/confidence',
         method: 'POST',
         status: 200,
-        duration_ms: 12,
+        duration_ms: 24,
       },
     ]);
   });
@@ -104,6 +104,52 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(baseEnv.JEV_API_URL);
     expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer test-jev-key');
+  });
+
+  it('adapts natively to TypeSafe AI System One (/v1/systemone) request and response shape', async () => {
+    const systemOneUrl = 'https://api.typesafe.ai/v1/systemone';
+    const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          model: 'jev-latest',
+          answers: {
+            quote_supports_claim: {
+              type: 'choice',
+              choice: 'supported',
+              confidence: 0.91,
+              probabilities: { supported: 0.94, ambiguous: 0.06, unsupported: 0.0 },
+            },
+          },
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
+    );
+
+    const handler = createConfidenceHandler({
+      env: { JEV_API_URL: systemOneUrl, JEV_API_KEY: 'ts-test-key' },
+      fetch: fetchMock,
+      logger: () => undefined,
+    });
+
+    const res = await handler(makeConfidenceRequest(validPayload));
+    expect(res.status).toBe(200);
+    expect(ConfidenceResponseSchema.parse(await res.json())).toEqual({ score: 0.91 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(systemOneUrl);
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer ts-test-key');
+    const sentBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      model: string;
+      state: { quote: string };
+      questions: { quote_supports_claim: { type: string } };
+    };
+    expect(sentBody.model).toBe('jev-latest');
+    expect(sentBody.state.quote).toBe(validPayload.quote);
+    expect(sentBody.questions.quote_supports_claim.type).toBe('choice');
   });
 
   it('returns 502 upstream_failed on invalid Jev output schema or transport error', async () => {
