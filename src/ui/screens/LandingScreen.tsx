@@ -436,14 +436,14 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
 
               <p
                 data-gsap="hero-brand"
-                className="m-0 mb-3 text-center text-[clamp(2.25rem,5vw,3.75rem)] leading-none font-bold tracking-[-0.045em] text-primary"
+                className="m-0 mb-4 text-center text-[clamp(3.25rem,9vw,6.25rem)] leading-[0.95] font-bold tracking-[-0.05em] text-primary"
               >
                 Briefora
               </p>
 
               <h1
                 data-gsap="hero-line"
-                className="m-0 max-w-4xl text-balance text-[clamp(2.4rem,6vw,4.75rem)] leading-[1.06] font-bold tracking-[-0.04em] text-primary"
+                className="m-0 max-w-3xl text-balance text-[clamp(1.75rem,3.6vw,3rem)] leading-[1.12] font-bold tracking-[-0.035em] text-primary"
               >
                 Turn client messages into verified briefs.
               </h1>

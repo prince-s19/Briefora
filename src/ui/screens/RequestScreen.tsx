@@ -102,6 +102,36 @@ const SPEECH_LANG_MAP: Record<DecryptedProject['language'], string> = {
   hinglish: 'en-IN',
 };
 
+function formatSpeechError(errorCode: string, rawMessage?: string): string | null {
+  const trimmed = rawMessage?.trim() ?? '';
+  if (errorCode === 'aborted') {
+    return null;
+  }
+  switch (errorCode) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'Microphone permission was denied. Allow microphone access in your browser settings and try again.';
+    case 'audio-capture':
+      return 'No microphone was found, or it is currently in use by another app.';
+    case 'network':
+      return 'Voice dictation needs a stable internet connection in this browser (network error).';
+    case 'no-speech':
+      return 'No speech detected. Speak clearly closer to the microphone and try again.';
+    case 'language-not-supported':
+      return 'Speech recognition is not supported for the selected language in this browser.';
+    default:
+      return trimmed.length > 0 ? trimmed : `Voice input error (${errorCode}).`;
+  }
+}
+
+function appendTranscript(prev: string, incoming: string): string {
+  const clean = incoming.trim();
+  if (clean.length === 0) {
+    return prev;
+  }
+  return prev.trim().length > 0 ? `${prev.trim()} ${clean}` : clean;
+}
+
 function toServiceSourceType(sourceType: ParsedUiSourceType): ServiceSourceType {
   return sourceType === 'pasted' ? 'paste' : sourceType;
 }
@@ -507,6 +537,7 @@ export function RequestScreen({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const runIdRef = useRef(0);
   const dictationVolumeRef = useRef(0);
+  const pendingInterimRef = useRef('');
   const clientNamesId = useId();
   const freelancerNamesId = useId();
 
@@ -541,19 +572,79 @@ export function RequestScreen({
     lang: speechLang,
     continuous: true,
     interimResults: true,
-    onResult: (transcript) => {
+    onStart: () => {
+      pendingInterimRef.current = '';
       setVoiceError(null);
-      setDraft((prev) => (prev.trim().length > 0 ? `${prev.trim()} ${transcript}` : transcript));
+    },
+    onTranscript: (transcript, isFinal) => {
+      setVoiceError(null);
+      if (isFinal) {
+        pendingInterimRef.current = '';
+        setDraft((prev) => appendTranscript(prev, transcript));
+      } else {
+        pendingInterimRef.current = transcript;
+      }
+    },
+    onEnd: () => {
+      const leftover = pendingInterimRef.current.trim();
+      if (leftover.length > 0) {
+        pendingInterimRef.current = '';
+        setDraft((prev) => appendTranscript(prev, leftover));
+      }
     },
     onError: (err) => {
-      setVoiceError(err.message ?? `Voice input error: ${err.error}`);
+      const formatted = formatSpeechError(err.error, err.message);
+      if (formatted !== null) {
+        setVoiceError(formatted);
+      }
     },
   });
 
+  const safeDictation = useMemo(
+    () => ({
+      ...dictation,
+      start: () => {
+        setVoiceError(null);
+        try {
+          dictation.start();
+        } catch (err) {
+          setVoiceError(
+            err instanceof Error && err.message.trim().length > 0
+              ? err.message
+              : 'Unable to start voice dictation. Check microphone permission and try again.',
+          );
+        }
+      },
+      toggle: () => {
+        if (dictation.isListening) {
+          dictation.stop();
+          return;
+        }
+        setVoiceError(null);
+        try {
+          dictation.start();
+        } catch (err) {
+          setVoiceError(
+            err instanceof Error && err.message.trim().length > 0
+              ? err.message
+              : 'Unable to start voice dictation. Check microphone permission and try again.',
+          );
+        }
+      },
+    }),
+    [dictation],
+  );
+
   // Keep VoiceBeam's per-frame volume getter synced with Meta's useChatDictation without re-rendering.
+  // Combine calibrated volume with rawBands so the visual reacts immediately before the 60-frame floor finishes.
   useEffect(() => {
-    dictationVolumeRef.current = dictation.isListening ? dictation.volume : 0;
-  }, [dictation.isListening, dictation.volume]);
+    if (!dictation.isListening) {
+      dictationVolumeRef.current = 0;
+      return;
+    }
+    const rawPeak = dictation.rawBands.length > 0 ? Math.max(...dictation.rawBands) : 0;
+    dictationVolumeRef.current = Math.max(dictation.volume, rawPeak * 0.7);
+  }, [dictation.isListening, dictation.volume, dictation.rawBands]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -644,7 +735,13 @@ export function RequestScreen({
 
   async function handleSendMessage(rawValue: string) {
     setComposerError(null);
-    const trimmed = rawValue.trim();
+    const pendingInterim = pendingInterimRef.current.trim();
+    if (dictation.isListening) {
+      pendingInterimRef.current = '';
+      dictation.stop();
+    }
+    const combinedValue = pendingInterim.length > 0 ? appendTranscript(rawValue, pendingInterim) : rawValue;
+    const trimmed = combinedValue.trim();
     if (trimmed.length === 0 && pendingBinaryFile === null) {
       setComposerError('Paste a client request, dictate by voice, or attach a file.');
       return;
@@ -662,7 +759,7 @@ export function RequestScreen({
     const now = formatTime();
     const attachedName = selectedFile?.name;
     const inputPayload =
-      pendingBinaryFile !== null && trimmed.length === 0 ? pendingBinaryFile : rawValue;
+      pendingBinaryFile !== null && trimmed.length === 0 ? pendingBinaryFile : combinedValue;
     const sentSourceType = sourceType;
     const clientNames = splitCommaNames(clientNamesRaw);
     const freelancerNames = splitCommaNames(freelancerNamesRaw);
@@ -825,7 +922,22 @@ export function RequestScreen({
         }}
       />
 
-      {voiceError !== null ? <Banner status="warning" role="alert" title={voiceError} /> : null}
+      {voiceError !== null && voiceError.trim().length > 0 ? (
+        <Banner status="warning" role="alert" title={voiceError} />
+      ) : null}
+
+      {dictation.isListening ? (
+        <Card variant="muted" padding={2} role="status" aria-live="polite">
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Icon icon="microphone" size="xsm" color="primary" />
+            <Text type="supporting" weight="medium">
+              {dictation.interimTranscript.trim().length > 0
+                ? `Listening: “${dictation.interimTranscript}”`
+                : 'Listening… speak your client request'}
+            </Text>
+          </HStack>
+        </Card>
+      ) : null}
 
       <BorderBeam
         size="md"
@@ -940,26 +1052,32 @@ export function RequestScreen({
                     onToggleAi(!aiEnabled);
                   }}
                 />
-                {dictation.isListening && dictation.interimTranscript.length > 0 ? (
-                  <Text type="supporting" color="secondary" maxLines={1}>
-                    “{dictation.interimTranscript}”
-                  </Text>
-                ) : null}
               </HStack>
             }
             sendActions={
               <ChatDictationButton
-                dictation={dictation}
+                dictation={safeDictation}
                 size="md"
                 isHiddenWhenUnsupported={false}
-                label={dictation.isListening ? 'Stop voice dictation' : 'Start voice dictation'}
+                label={
+                  !dictation.isSupported
+                    ? 'Voice dictation unavailable in this browser'
+                    : dictation.isListening
+                      ? 'Stop voice dictation'
+                      : 'Start voice dictation'
+                }
               />
             }
             sendButton={
               <ChatSendButton
                 size="md"
                 isStopShown={isAnalyzing}
-                isDisabled={!isAnalyzing && draft.trim().length === 0 && pendingBinaryFile === null}
+                isDisabled={
+                  !isAnalyzing &&
+                  draft.trim().length === 0 &&
+                  dictation.interimTranscript.trim().length === 0 &&
+                  pendingBinaryFile === null
+                }
                 onStop={handleStop}
               />
             }
