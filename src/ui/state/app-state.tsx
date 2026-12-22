@@ -46,7 +46,7 @@ export const APP_SCREENS: readonly AppScreen[] = [
 export const SCREEN_LABELS: Record<AppScreen, string> = {
   landing: 'Overview',
   projects: 'Projects',
-  request: 'Request',
+  request: 'Chat',
   review: 'Review',
   brief: 'Brief',
   changes: 'Changes',

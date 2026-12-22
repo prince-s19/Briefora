@@ -1,16 +1,32 @@
-import { useEffect, useId, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Avatar } from '@astryxdesign/core/Avatar';
+import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import {
+  ChatComposer,
+  ChatComposerDrawer,
+  ChatDictationButton,
+  ChatLayout,
+  ChatMessage,
+  ChatMessageBubble,
+  ChatMessageList,
+  ChatMessageMetadata,
+  ChatToolCalls,
+  useChatDictation,
+  useChatLayoutContext,
+  useChatStreamScroll,
+  useSpeechRecognition,
+  type ChatToolCallItem,
+} from '@astryxdesign/core/Chat';
+import { Citation } from '@astryxdesign/core/Citation';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
-import { FileInput } from '@astryxdesign/core/FileInput';
-import { FormLayout } from '@astryxdesign/core/FormLayout';
+import { Divider } from '@astryxdesign/core/Divider';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
 import { analyzeRequest, type AnalyzeRequestResult } from '@/services/analysis';
@@ -28,7 +44,48 @@ export interface RequestScreenProps {
   onToggleAi: (enabled: boolean) => void;
   onParseFile?: (file: File) => Promise<{ text: string; sourceType: ParsedUiSourceType }>;
   onAnalysisComplete: (result: AnalyzeRequestResult) => void;
+  onOpenReview?: () => void;
+  onOpenBrief?: () => void;
 }
+
+interface ChatTurn {
+  id: string;
+  role: 'user' | 'assistant';
+  timestamp: string;
+  text: string;
+  attachedFileName?: string;
+  sourceType?: ServiceSourceType;
+  analysis?: AnalyzeRequestResult;
+  toolCalls?: ChatToolCallItem[];
+  isPending?: boolean;
+  error?: string;
+}
+
+const STARTER_PROMPTS = [
+  {
+    id: 'bakery-en',
+    label: 'Bakery website (English)',
+    text: "Need a modern website quickly for my bakery. Homepage and contact page at least. Logo coming next week from my cousin. Budget 15k, half now. Must work on phones. Let's launch before Diwali.",
+  },
+  {
+    id: 'tanglish-shop',
+    label: 'Mixed Tanglish request',
+    text: 'Enaku oru modern website venum quickly. Home page and contact page confirm. Logo next week anupren. Budget INR 20000, 50% advance.',
+  },
+  {
+    id: 'hinglish-app',
+    label: 'Mixed Hinglish request',
+    text: 'Hume simple landing page aur WhatsApp button chahiye. Deadline ASAP hai. Budget 12000 INR total.',
+  },
+] as const;
+
+const SPEECH_LANG_MAP: Record<DecryptedProject['language'], string> = {
+  en: 'en-IN',
+  ta: 'ta-IN',
+  tanglish: 'en-IN',
+  hi: 'hi-IN',
+  hinglish: 'en-IN',
+};
 
 function toServiceSourceType(sourceType: ParsedUiSourceType): ServiceSourceType {
   return sourceType === 'pasted' ? 'paste' : sourceType;
@@ -41,10 +98,272 @@ function splitCommaNames(raw: string): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+function formatTime(): string {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function createInitialToolCalls(useAi: boolean): ChatToolCallItem[] {
+  return [
+    { key: 'mask', name: 'maskPersonalData', status: 'running', target: 'on-device PII filter' },
+    { key: 'segment', name: 'segment', status: 'pending', target: 'offsets & script detection' },
+    {
+      key: 'extract',
+      name: useAi ? 'extractPoints (AI masked)' : 'extractPoints (rule-only)',
+      status: 'pending',
+      target: useAi ? 'POST /api/ai' : 'local lexicons',
+    },
+    { key: 'verify', name: 'verifyQuotes', status: 'pending', target: 'Quote-or-Drop check' },
+    { key: 'brief', name: 'composeBrief', status: 'pending', target: 'checklist & questions' },
+  ];
+}
+
+function createCompletedToolCalls(result: AnalyzeRequestResult): ChatToolCallItem[] {
+  const confirmed = result.claims.filter((c) => c.label === 'Confirmed').length;
+  const unclear = result.claims.filter((c) => c.label === 'Unclear').length;
+  const missing = result.claims.filter((c) => c.label === 'Missing').length;
+  const maskedChanged = result.maskedText !== result.originalText;
+  return [
+    {
+      key: 'mask',
+      name: 'maskPersonalData',
+      status: 'complete',
+      target: maskedChanged ? 'PII masked before check' : 'no PII detected',
+    },
+    {
+      key: 'segment',
+      name: 'segment',
+      status: 'complete',
+      target: `${String(result.claims.length)} point(s) mapped`,
+    },
+    {
+      key: 'extract',
+      name: result.aiUsed ? 'extractPoints (AI masked)' : 'extractPoints (rule-only)',
+      status: 'complete',
+      target: result.aiUsed ? 'verified schema output' : 'local rule engine',
+    },
+    {
+      key: 'verify',
+      name: 'verifyQuotes',
+      status: 'complete',
+      target: `${String(confirmed)} confirmed · ${String(unclear)} unclear · ${String(missing)} missing (${String(result.dropLog.length)} dropped/downgraded)`,
+    },
+    {
+      key: 'brief',
+      name: 'composeBrief',
+      status: 'complete',
+      target: `${String(result.brief.questions.length)} ranked question(s)`,
+    },
+  ];
+}
+
+interface ChatMessageStreamProps {
+  turns: ChatTurn[];
+  isStreaming: boolean;
+  onOpenReview?: () => void;
+  onOpenBrief?: () => void;
+}
+
 /**
- * Accessible Astryx Request input screen (paste, WhatsApp .txt, PDF/DOCX upload,
- * AI toggle, offline indicator).
- * Governing spec: BP §7 (F03-F10), §8.2, §19, §20.1, §20.2; Fig 2, Fig 3, Fig 10; docs/ui-brief.md.
+ * Inner stream component consuming `useChatLayoutContext` and `useChatStreamScroll`
+ * so auto-scroll follows new turns and live tool-call updates cleanly.
+ */
+function ChatMessageStream({
+  turns,
+  isStreaming,
+  onOpenReview,
+  onOpenBrief,
+}: ChatMessageStreamProps) {
+  const layoutContext = useChatLayoutContext();
+  const fallbackScrollRef = useRef<HTMLElement | null>(null);
+  const { scrollIfLocked } = useChatStreamScroll({
+    scrollRef: layoutContext?.scrollContainerRef ?? fallbackScrollRef,
+    enabled: layoutContext !== null,
+  });
+
+  useEffect(() => {
+    scrollIfLocked();
+  }, [turns, isStreaming, scrollIfLocked]);
+
+  return (
+    <ChatMessageList align="top" isStreaming={isStreaming} gap={5}>
+      {turns.map((turn) => {
+        if (turn.role === 'user') {
+          return (
+            <ChatMessage key={turn.id} sender="user">
+              <ChatMessageBubble
+                name="You"
+                metadata={<ChatMessageMetadata timestamp={turn.timestamp} />}
+              >
+                <VStack gap={2}>
+                  {turn.attachedFileName !== undefined ? (
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon="upload" size="xsm" />
+                      <Text type="supporting" weight="semibold">
+                        {turn.attachedFileName}
+                      </Text>
+                    </HStack>
+                  ) : null}
+                  <Text as="p" textWrap="pretty" className="whitespace-pre-wrap">
+                    {turn.text}
+                  </Text>
+                </VStack>
+              </ChatMessageBubble>
+            </ChatMessage>
+          );
+        }
+
+        const confirmedClaims =
+          turn.analysis?.claims.filter((c) => c.label === 'Confirmed' && c.quote.trim() !== '') ??
+          [];
+        const unclearClaims =
+          turn.analysis?.claims.filter((c) => c.label === 'Unclear' && c.quote.trim() !== '') ?? [];
+        const citedClaims = [...confirmedClaims, ...unclearClaims].slice(0, 6);
+        const confirmedCount =
+          turn.analysis?.claims.filter((c) => c.label === 'Confirmed').length ?? 0;
+        const unclearCount = turn.analysis?.claims.filter((c) => c.label === 'Unclear').length ?? 0;
+        const missingCount = turn.analysis?.claims.filter((c) => c.label === 'Missing').length ?? 0;
+
+        return (
+          <ChatMessage
+            key={turn.id}
+            sender="assistant"
+            name="Briefora"
+            avatar={<Avatar name="B" size="sm" />}
+            metadata={<ChatMessageMetadata timestamp={turn.timestamp} />}
+          >
+            <VStack gap={3} width="100%">
+              {turn.toolCalls && turn.toolCalls.length > 0 ? (
+                <ChatToolCalls
+                  calls={turn.toolCalls}
+                  label={
+                    turn.isPending
+                      ? 'Analysing client request…'
+                      : 'Verification steps (Quote-or-Drop)'
+                  }
+                  defaultIsExpanded={turn.isPending === true}
+                />
+              ) : null}
+
+              {turn.error !== undefined ? (
+                <Banner status="error" role="alert" title={turn.error} />
+              ) : null}
+
+              {turn.analysis !== undefined ? (
+                <ChatMessageBubble variant="ghost" width="100%">
+                  <VStack gap={3} width="100%">
+                    <Text as="p" textWrap="pretty">
+                      {turn.text}
+                    </Text>
+
+                    <HStack gap={2} wrap="wrap" vAlign="center">
+                      <Token
+                        size="sm"
+                        color="green"
+                        icon={<Icon icon="check" size="xsm" />}
+                        label="Confirmed"
+                      />
+                      <Badge label={confirmedCount} variant="neutral" />
+                      <Token
+                        size="sm"
+                        color="yellow"
+                        icon={<Icon icon="warning" size="xsm" />}
+                        label="Unclear"
+                      />
+                      <Badge label={unclearCount} variant="neutral" />
+                      <Token
+                        size="sm"
+                        color="red"
+                        icon={<Icon icon="error" size="xsm" />}
+                        label="Missing"
+                      />
+                      <Badge label={missingCount} variant="neutral" />
+                    </HStack>
+
+                    {citedClaims.length > 0 ? (
+                      <VStack gap={2} width="100%">
+                        <Text type="supporting" color="secondary" weight="semibold">
+                          Verified quote citations
+                        </Text>
+                        <VStack gap={2} width="100%">
+                          {citedClaims.map((claim, index) => (
+                            <HStack key={claim.id} gap={2} vAlign="start" wrap="wrap">
+                              <Citation
+                                number={index + 1}
+                                variant="number"
+                                source={{ title: claim.point }}
+                              />
+                              <VStack gap={1} className="min-w-0 flex-1">
+                                <Text weight="medium">{claim.point}</Text>
+                                <Citation
+                                  number={index + 1}
+                                  variant="label"
+                                  source={{
+                                    title: claim.quote,
+                                    icon: (
+                                      <Icon
+                                        icon={claim.label === 'Confirmed' ? 'check' : 'warning'}
+                                        size="xsm"
+                                        color={claim.label === 'Confirmed' ? 'success' : 'warning'}
+                                      />
+                                    ),
+                                  }}
+                                />
+                              </VStack>
+                            </HStack>
+                          ))}
+                        </VStack>
+                      </VStack>
+                    ) : null}
+
+                    {turn.analysis.aiNotice ? (
+                      <Banner status="info" role="status" title={turn.analysis.aiNotice} />
+                    ) : null}
+
+                    <Divider />
+
+                    <HStack gap={2} wrap="wrap" vAlign="center">
+                      {onOpenReview ? (
+                        <Button
+                          label="Open full Review"
+                          variant="primary"
+                          size="sm"
+                          icon={<Icon icon="search" size="sm" />}
+                          onClick={onOpenReview}
+                        />
+                      ) : null}
+                      {onOpenBrief ? (
+                        <Button
+                          label="Open Brief"
+                          variant="secondary"
+                          size="sm"
+                          icon={<Icon icon="copy" size="sm" />}
+                          onClick={onOpenBrief}
+                        />
+                      ) : null}
+                    </HStack>
+                  </VStack>
+                </ChatMessageBubble>
+              ) : turn.isPending ? (
+                <Text type="supporting" color="secondary">
+                  Masking personal details on device and checking every quote against the original
+                  text…
+                </Text>
+              ) : null}
+            </VStack>
+          </ChatMessage>
+        );
+      })}
+    </ChatMessageList>
+  );
+}
+
+/**
+ * ChatGPT-style client request workspace built with Astryx Chat & Citation components.
+ * Supports text paste, .txt/.pdf/.docx file attachments inside `ChatComposerDrawer`,
+ * voice dictation via `ChatDictationButton` + `useChatDictation` + `useSpeechRecognition`,
+ * live pipeline progress via `ChatToolCalls`, and verified quote `Citation` chips.
+ *
+ * Governing spec: BP §7 (F03-F10), §8.2, §9.1, §10, §19, §20.1, §20.2; Fig 2, Fig 3, Fig 5, Fig 10.
  */
 export function RequestScreen({
   store,
@@ -53,27 +372,47 @@ export function RequestScreen({
   onToggleAi,
   onParseFile,
   onAnalysisComplete,
+  onOpenReview,
+  onOpenBrief,
 }: RequestScreenProps) {
-  const textareaId = useId();
-  const fileInputId = useId();
-  const aiToggleId = useId();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const runIdRef = useRef(0);
   const clientNamesId = useId();
   const freelancerNamesId = useId();
-  const errorId = useId();
 
-  const [requestText, setRequestText] = useState('');
+  const [draft, setDraft] = useState('');
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [sourceType, setSourceType] = useState<ServiceSourceType | undefined>(undefined);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pendingBinaryFile, setPendingBinaryFile] = useState<File | null>(null);
   const [clientNamesRaw, setClientNamesRaw] = useState('');
   const [freelancerNamesRaw, setFreelancerNamesRaw] = useState('');
+  const [isDrawerCollapsed, setIsDrawerCollapsed] = useState(false);
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [composerError, setComposerError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
+
+  const speechLang = useMemo(() => SPEECH_LANG_MAP[project.language], [project.language]);
+
+  // Passive capability probe via useSpeechRecognition (never starts mic directly).
+  const speechCapability = useSpeechRecognition({ lang: speechLang });
+
+  const dictation = useChatDictation({
+    lang: speechLang,
+    continuous: true,
+    interimResults: true,
+    onResult: (transcript) => {
+      setVoiceError(null);
+      setDraft((prev) => (prev.trim().length > 0 ? `${prev.trim()} ${transcript}` : transcript));
+    },
+    onError: (err) => {
+      setVoiceError(err.message ?? `Voice input error: ${err.error}`);
+    },
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -93,250 +432,389 @@ export function RequestScreen({
     };
   }, []);
 
-  async function handleFileSelection(files: File | File[] | null) {
-    const file = Array.isArray(files) ? (files[0] ?? null) : files;
+  async function handleFileSelection(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = '';
     if (!file) {
-      setSelectedFile(null);
-      setPendingBinaryFile(null);
-      setStatusMessage(null);
       return;
     }
 
     setSelectedFile(file);
-    setErrorMessage(null);
-    setStatusMessage(`Reading file "${file.name}"...`);
+    setIsDrawerCollapsed(false);
+    setComposerError(null);
     setIsParsingFile(true);
 
     try {
       if (onParseFile) {
         const parsed = await onParseFile(file);
-        setRequestText(parsed.text);
+        setDraft((prev) =>
+          prev.trim().length > 0 ? `${prev.trim()}\n\n${parsed.text}` : parsed.text,
+        );
         setSourceType(toServiceSourceType(parsed.sourceType));
         setPendingBinaryFile(null);
-        setStatusMessage(`Loaded "${file.name}" (${parsed.sourceType}).`);
       } else if (file.name.toLowerCase().endsWith('.txt')) {
         const content = await file.text();
-        setRequestText(content);
+        setDraft((prev) => (prev.trim().length > 0 ? `${prev.trim()}\n\n${content}` : content));
         setSourceType(undefined);
         setPendingBinaryFile(null);
-        setStatusMessage(`Loaded "${file.name}".`);
       } else {
         setPendingBinaryFile(file);
         setSourceType(undefined);
-        setStatusMessage(`Selected "${file.name}" for document extraction during analysis.`);
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to read the selected file.');
-      setStatusMessage(null);
+      setComposerError(err instanceof Error ? err.message : 'Unable to read the selected file.');
     } finally {
       setIsParsingFile(false);
     }
   }
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
+  function clearAttachedFile() {
+    setSelectedFile(null);
+    setPendingBinaryFile(null);
+    setSourceType(undefined);
+  }
 
-    const trimmedText = requestText.trim();
-    if (trimmedText.length === 0 && pendingBinaryFile === null) {
-      setErrorMessage('Paste a client request or upload a .txt, .pdf, or .docx file first.');
+  function handleStop() {
+    runIdRef.current += 1;
+    setIsAnalyzing(false);
+    setTurns((prev) =>
+      prev.map((turn) =>
+        turn.isPending
+          ? {
+              ...turn,
+              isPending: false,
+              toolCalls: turn.toolCalls?.map((tc) =>
+                tc.status === 'running' || tc.status === 'pending'
+                  ? { ...tc, status: 'error', errorMessage: 'Cancelled by user' }
+                  : tc,
+              ),
+              error: 'Analysis cancelled.',
+            }
+          : turn,
+      ),
+    );
+  }
+
+  async function handleSendMessage(rawValue: string) {
+    setComposerError(null);
+    const trimmed = rawValue.trim();
+    if (trimmed.length === 0 && pendingBinaryFile === null) {
+      setComposerError(
+        'Paste a client request, dictate by voice, or attach a .txt/.pdf/.docx file.',
+      );
+      return;
+    }
+    if (isAnalyzing || isParsingFile) {
       return;
     }
 
+    const useAi = aiEnabled && isOnline;
+    const currentRunId = runIdRef.current + 1;
+    runIdRef.current = currentRunId;
+
+    const userTurnId = `user-${String(currentRunId)}`;
+    const assistantTurnId = `assistant-${String(currentRunId)}`;
+    const now = formatTime();
+    const attachedName = selectedFile?.name;
+    const inputPayload =
+      pendingBinaryFile !== null && trimmed.length === 0 ? pendingBinaryFile : rawValue;
+    const sentSourceType = sourceType;
+    const clientNames = splitCommaNames(clientNamesRaw);
+    const freelancerNames = splitCommaNames(freelancerNamesRaw);
+
+    setDraft('');
+    setSelectedFile(null);
+    setPendingBinaryFile(null);
+    setSourceType(undefined);
     setIsAnalyzing(true);
-    setStatusMessage('Masking personal details on device and checking points...');
+
+    setTurns((prev) => [
+      ...prev,
+      {
+        id: userTurnId,
+        role: 'user',
+        timestamp: now,
+        text: trimmed.length > 0 ? trimmed : `Attached file: ${attachedName ?? 'document'}`,
+        ...(attachedName !== undefined ? { attachedFileName: attachedName } : {}),
+        ...(sentSourceType !== undefined ? { sourceType: sentSourceType } : {}),
+      },
+      {
+        id: assistantTurnId,
+        role: 'assistant',
+        timestamp: now,
+        text: '',
+        isPending: true,
+        toolCalls: createInitialToolCalls(useAi),
+      },
+    ]);
 
     try {
-      const clientNames = splitCommaNames(clientNamesRaw);
-      const freelancerNames = splitCommaNames(freelancerNamesRaw);
-      const input =
-        pendingBinaryFile !== null && trimmedText.length === 0 ? pendingBinaryFile : requestText;
-
       const result = await analyzeRequest(store, {
         projectId: project.id,
-        input,
-        ...(sourceType !== undefined ? { sourceType } : {}),
+        input: inputPayload,
+        ...(sentSourceType !== undefined ? { sourceType: sentSourceType } : {}),
         ...(clientNames.length > 0 ? { clientNames } : {}),
         ...(freelancerNames.length > 0 ? { freelancerNames } : {}),
-        aiEnabled: aiEnabled && isOnline,
+        aiEnabled: useAi,
       });
 
-      setStatusMessage(
-        result.aiNotice ??
-          (result.aiUsed
-            ? 'Analysis complete using masked text and Quote-or-Drop verification.'
-            : 'Analysis complete using local rule-only verification.'),
+      if (runIdRef.current !== currentRunId) {
+        return;
+      }
+
+      const confirmedCount = result.claims.filter((c) => c.label === 'Confirmed').length;
+      const unclearCount = result.claims.filter((c) => c.label === 'Unclear').length;
+      const missingCount = result.claims.filter((c) => c.label === 'Missing').length;
+      const summary = `Checked ${String(result.claims.length)} point(s) and found ${String(confirmedCount)} confirmed, ${String(unclearCount)} unclear, and ${String(missingCount)} missing item(s), with ${String(result.brief.questions.length)} ranked question(s) ready.`;
+
+      setTurns((prev) =>
+        prev.map((turn) =>
+          turn.id === assistantTurnId
+            ? {
+                ...turn,
+                isPending: false,
+                text: summary,
+                analysis: result,
+                toolCalls: createCompletedToolCalls(result),
+              }
+            : turn,
+        ),
       );
       onAnalysisComplete(result);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to analyse client request.');
-      setStatusMessage(null);
+      if (runIdRef.current !== currentRunId) {
+        return;
+      }
+      const message = err instanceof Error ? err.message : 'Failed to analyse client request.';
+      setTurns((prev) =>
+        prev.map((turn) =>
+          turn.id === assistantTurnId
+            ? {
+                ...turn,
+                isPending: false,
+                error: message,
+                toolCalls: turn.toolCalls?.map((tc) =>
+                  tc.status === 'running' || tc.status === 'pending'
+                    ? { ...tc, status: 'error', errorMessage: message }
+                    : tc,
+                ),
+              }
+            : turn,
+        ),
+      );
     } finally {
-      setIsAnalyzing(false);
+      if (runIdRef.current === currentRunId) {
+        setIsAnalyzing(false);
+      }
     }
   }
 
-  const busy = isAnalyzing || isParsingFile;
+  const drawerItemCount = selectedFile !== null ? 1 : 0;
+
+  const composerDrawer = (
+    <ChatComposerDrawer
+      count={drawerItemCount}
+      label="Attachments & filters"
+      isCollapsed={isDrawerCollapsed}
+      onCollapsedChange={setIsDrawerCollapsed}
+    >
+      <VStack gap={2} width="100%">
+        {selectedFile !== null ? (
+          <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap" width="100%">
+            <Token
+              size="sm"
+              icon={<Icon icon="upload" size="xsm" />}
+              label={
+                isParsingFile ? `Reading ${selectedFile.name}…` : `${selectedFile.name} attached`
+              }
+            />
+            <Button
+              label="Remove"
+              size="sm"
+              variant="ghost"
+              isDisabled={isAnalyzing || isParsingFile}
+              onClick={clearAttachedFile}
+            />
+          </HStack>
+        ) : null}
+
+        <Collapsible
+          defaultIsOpen={false}
+          trigger="Optional WhatsApp sender names (separate client vs freelancer)"
+        >
+          <Grid columns={{ minWidth: 200, max: 2 }} gap={2}>
+            <TextInput
+              id={clientNamesId}
+              label="Client sender(s)"
+              size="sm"
+              value={clientNamesRaw}
+              isDisabled={isAnalyzing || isParsingFile}
+              onChange={setClientNamesRaw}
+              placeholder="e.g. Meera, Client"
+            />
+            <TextInput
+              id={freelancerNamesId}
+              label="Your sender name(s)"
+              size="sm"
+              value={freelancerNamesRaw}
+              isDisabled={isAnalyzing || isParsingFile}
+              onChange={setFreelancerNamesRaw}
+              placeholder="e.g. Arjun, You"
+            />
+          </Grid>
+        </Collapsible>
+      </VStack>
+    </ChatComposerDrawer>
+  );
+
+  const composer = (
+    <VStack gap={2} width="100%">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".txt,.pdf,.docx"
+        aria-label="Upload request file (.txt, .pdf, or .docx)"
+        className="hidden"
+        onChange={(event) => {
+          void handleFileSelection(event);
+        }}
+      />
+
+      {voiceError !== null ? <Banner status="warning" role="alert" title={voiceError} /> : null}
+
+      <ChatComposer
+        value={draft}
+        onChange={setDraft}
+        onSubmit={(val) => {
+          void handleSendMessage(val);
+        }}
+        onStop={handleStop}
+        isStopShown={isAnalyzing}
+        isDisabled={isParsingFile}
+        elevation="none"
+        placeholder={
+          dictation.isListening
+            ? 'Listening… speak your client request'
+            : 'Paste a client request, attach a file, or use voice dictation…'
+        }
+        status={composerError !== null ? { type: 'error', message: composerError } : undefined}
+        drawer={composerDrawer}
+        headerActions={
+          <HStack gap={1} vAlign="center">
+            <Button
+              label="Attach file (.txt, .pdf, .docx)"
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              isDisabled={isAnalyzing || isParsingFile}
+              icon={<Icon icon="upload" size="sm" />}
+              tooltip="Attach .txt, .pdf, or .docx"
+              onClick={() => {
+                fileInputRef.current?.click();
+              }}
+            />
+          </HStack>
+        }
+        headerContext={
+          <Text type="supporting" color="secondary" textWrap="nowrap">
+            {project.name} · {speechCapability.isSupported ? `Voice (${speechLang})` : 'Text mode'}
+          </Text>
+        }
+        footerActions={
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Button
+              label={
+                !isOnline ? 'Offline (rule-only)' : aiEnabled ? 'AI: On (masked)' : 'Rule-only'
+              }
+              variant="ghost"
+              size="sm"
+              icon={<Icon icon={isOnline && aiEnabled ? 'check' : 'info'} size="sm" />}
+              onClick={() => {
+                onToggleAi(!aiEnabled);
+              }}
+            />
+            {dictation.isListening && dictation.interimTranscript.length > 0 ? (
+              <Text type="supporting" color="secondary">
+                “{dictation.interimTranscript}”
+              </Text>
+            ) : null}
+          </HStack>
+        }
+        sendActions={
+          <ChatDictationButton
+            dictation={dictation}
+            size="md"
+            isHiddenWhenUnsupported={false}
+            label={dictation.isListening ? 'Stop voice dictation' : 'Start voice dictation'}
+          />
+        }
+      />
+    </VStack>
+  );
+
+  const emptyState = (
+    <VStack
+      gap={5}
+      hAlign="center"
+      maxWidth={720}
+      width="100%"
+      paddingInline={4}
+      className="mx-auto"
+    >
+      <VStack gap={2} hAlign="center">
+        <Heading level={2} className="text-center">
+          What did the client send?
+        </Heading>
+        <Text as="p" color="secondary" textWrap="pretty" className="text-center">
+          Paste a message, upload a .txt/.pdf/.docx file, or dictate by voice. Personal details are
+          masked on device, and every Confirmed point requires a verified quote.
+        </Text>
+      </VStack>
+
+      <Grid columns={{ minWidth: 210, max: 3 }} gap={3} width="100%">
+        {STARTER_PROMPTS.map((starter) => (
+          <Card key={starter.id} padding={3}>
+            <VStack gap={2} hAlign="start" width="100%">
+              <Text weight="semibold">{starter.label}</Text>
+              <Text type="supporting" color="secondary" maxLines={3}>
+                {starter.text}
+              </Text>
+              <Button
+                label="Try sample"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDraft(starter.text);
+                  setComposerError(null);
+                }}
+              />
+            </VStack>
+          </Card>
+        ))}
+      </Grid>
+    </VStack>
+  );
 
   return (
-    <section aria-labelledby="request-screen-heading">
-      <VStack gap={5}>
-        <HStack justify="between" align="center" wrap="wrap" gap={2}>
-          <Heading level={2} id="request-screen-heading">
-            Client Request Input — {project.name}
-          </Heading>
-          <Token
-            size="sm"
-            color={isOnline ? 'green' : 'yellow'}
-            icon={<Icon icon={isOnline ? 'check' : 'warning'} size="xsm" />}
-            label={isOnline ? 'Online' : 'Offline'}
+    <section
+      aria-label={`Chat workspace — ${project.name}`}
+      className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
+    >
+      <ChatLayout
+        density="balanced"
+        composer={composer}
+        emptyState={emptyState}
+        className="min-h-0 flex-1"
+      >
+        {turns.length > 0 ? (
+          <ChatMessageStream
+            turns={turns}
+            isStreaming={isAnalyzing}
+            onOpenReview={onOpenReview}
+            onOpenBrief={onOpenBrief}
           />
-        </HStack>
-
-        <Banner
-          status={isOnline ? (aiEnabled ? 'info' : 'warning') : 'warning'}
-          role="status"
-          aria-live="polite"
-          title={
-            !isOnline
-              ? 'Offline mode active'
-              : aiEnabled
-                ? 'AI review enabled (masked text only)'
-                : 'Local rule-only mode'
-          }
-          description={
-            !isOnline
-              ? 'Offline mode active: analysis runs locally on your device without AI or network calls.'
-              : aiEnabled
-                ? 'Phone numbers, emails, accounts, and IDs are masked on device before any AI call.'
-                : 'AI review is disabled: analysis runs locally in rule-only mode.'
-          }
-        />
-
-        <Card>
-          <form onSubmit={(event) => void handleSubmit(event)} noValidate>
-            <FormLayout>
-              <CheckboxInput
-                id={aiToggleId}
-                label="Use AI review when online (masked text only leaves device)"
-                value={aiEnabled}
-                isDisabled={busy}
-                onChange={onToggleAi}
-              />
-
-              <TextArea
-                id={textareaId}
-                label="Paste client request (chat, email, or WhatsApp export)"
-                rows={10}
-                value={requestText}
-                isDisabled={busy}
-                placeholder="Paste a client email, chat messages, or exported WhatsApp conversation..."
-                status={
-                  errorMessage !== null ? { type: 'error', message: errorMessage } : undefined
-                }
-                aria-describedby={errorMessage !== null ? errorId : undefined}
-                onChange={(nextValue) => {
-                  setRequestText(nextValue);
-                  if (nextValue.trim().length > 0 && pendingBinaryFile !== null) {
-                    setPendingBinaryFile(null);
-                  }
-                  if (nextValue.length === 0) {
-                    setSourceType(undefined);
-                  }
-                }}
-              />
-
-              <FileInput
-                id={fileInputId}
-                label="Or upload a request file (.txt, .pdf, .docx)"
-                description="Document parsing runs on your device. PDF and DOCX parsers load only when needed."
-                accept=".txt,.pdf,.docx"
-                mode="dropzone"
-                value={selectedFile}
-                isDisabled={busy}
-                isLoading={isParsingFile}
-                onChange={(files) => {
-                  void handleFileSelection(files);
-                }}
-              />
-
-              {pendingBinaryFile !== null ? (
-                <Card variant="muted" padding={3}>
-                  <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                    <Text>
-                      Selected file: <Text weight="semibold">{pendingBinaryFile.name}</Text>
-                    </Text>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      isDisabled={busy}
-                      label="Clear file"
-                      onClick={() => {
-                        setSelectedFile(null);
-                        setPendingBinaryFile(null);
-                        setStatusMessage(null);
-                      }}
-                    />
-                  </HStack>
-                </Card>
-              ) : null}
-
-              <Card variant="muted" padding={3}>
-                <Collapsible
-                  defaultIsOpen={false}
-                  trigger="Optional WhatsApp sender names (to separate client and freelancer messages)"
-                >
-                  <FormLayout>
-                    <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
-                      <TextInput
-                        id={clientNamesId}
-                        label="Client sender name(s), comma-separated"
-                        value={clientNamesRaw}
-                        isDisabled={busy}
-                        onChange={setClientNamesRaw}
-                        placeholder="e.g. Meera, Client"
-                      />
-                      <TextInput
-                        id={freelancerNamesId}
-                        label="Your sender name(s), comma-separated"
-                        value={freelancerNamesRaw}
-                        isDisabled={busy}
-                        onChange={setFreelancerNamesRaw}
-                        placeholder="e.g. Arjun, You"
-                      />
-                    </Grid>
-                  </FormLayout>
-                </Collapsible>
-              </Card>
-
-              {statusMessage !== null ? (
-                <Banner status="info" role="status" aria-live="polite" title={statusMessage} />
-              ) : null}
-
-              {errorMessage !== null ? (
-                <Banner status="error" role="alert" id={errorId} title={errorMessage} />
-              ) : null}
-
-              <HStack>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={isAnalyzing}
-                  isDisabled={busy}
-                  label={
-                    isAnalyzing
-                      ? 'Analysing request...'
-                      : isParsingFile
-                        ? 'Reading file...'
-                        : 'Analyse request'
-                  }
-                />
-              </HStack>
-            </FormLayout>
-          </form>
-        </Card>
-      </VStack>
+        ) : null}
+      </ChatLayout>
     </section>
   );
 }

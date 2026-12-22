@@ -16,17 +16,18 @@ test('starts on landing page -> Get Started -> Request workspace -> analyze -> r
 
   await page.getByRole('button', { name: 'Get Started' }).first().click();
 
-  await expect(
-    page.getByRole('heading', { name: /Client Request Input — Quick Brief/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: /What did the client send\?/ })).toBeVisible();
 
-  await page.getByLabel(/Use AI review when online/).uncheck();
+  await page.getByRole('button', { name: /AI: On \(masked\)/ }).click();
   await page
-    .getByLabel(/Paste client request/)
+    .getByPlaceholder(/Paste a client request/)
     .fill(
       'We need 5 pages: home, menu, gallery, about, contact. Budget is INR 15000 with 50% advance. Launch ASAP please.',
     );
-  await page.getByRole('button', { name: /Analy[sz]e request/ }).click();
+  await page.getByRole('button', { name: /Send/i }).click();
+
+  await expect(page.getByRole('button', { name: 'Open full Review' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open full Review' }).click();
 
   await expect(
     page.getByRole('heading', { name: /Review Extracted Points — Quick Brief/ }),

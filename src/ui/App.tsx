@@ -516,7 +516,12 @@ export function App() {
           onParseFile={handleParseFile}
           onAnalysisComplete={(result) => {
             setLatestAnalysis(result);
+          }}
+          onOpenReview={() => {
             setScreen('review');
+          }}
+          onOpenBrief={() => {
+            setScreen('brief');
           }}
         />
       );
@@ -609,7 +614,19 @@ export function App() {
     );
   };
 
-  const mainWorkspaceContent = (
+  const isChatView =
+    state.screen === 'request' && availability.available && state.activeProject !== null;
+
+  const mainWorkspaceContent = isChatView ? (
+    <VStack height="100%" width="100%" className="max-w-full min-h-0 flex-1 overflow-hidden">
+      {state.error !== null ? (
+        <VStack paddingInline={4} paddingBlockStart={3} width="100%">
+          <Banner status="error" role="alert" title={state.error} />
+        </VStack>
+      ) : null}
+      {renderActiveScreen()}
+    </VStack>
+  ) : (
     <VStack
       gap={4}
       padding={isPhone ? 3 : 4}
@@ -844,7 +861,7 @@ export function App() {
           <Layout
             height="fill"
             content={
-              <LayoutContent padding={0} isScrollable>
+              <LayoutContent padding={0} isScrollable={!isChatView}>
                 {mainWorkspaceContent}
               </LayoutContent>
             }
@@ -924,7 +941,7 @@ export function App() {
         <Layout
           height="fill"
           content={
-            <LayoutContent padding={0} isScrollable>
+            <LayoutContent padding={0} isScrollable={!isChatView}>
               {mainWorkspaceContent}
             </LayoutContent>
           }
