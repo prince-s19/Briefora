@@ -30,7 +30,7 @@ import {
 
 export const DEFAULT_LAYA_API_URL = 'https://api.laya.studio/v1/systemone';
 const DEFAULT_SYSTEM_ONE_MODEL = 'jev-latest';
-const SYSTEM_ONE_QUESTION_KEY = 'quote_supports_claim';
+const SYSTEM_ONE_QUESTION_KEY = 'quote_backs_claim';
 // Laya reads the first 512 (English) / 1,024 (multilingual) tokens per question;
 // put decisive fields first and cap surrounding client context so quotes never truncate.
 const MAX_SYSTEM_ONE_CONTEXT_CHARS = 1_600;
@@ -80,25 +80,16 @@ function buildSystemOnePayload(request: ConfidenceRequest, model: string): Recor
       : request.text;
 
   // Order decisive fields first per Laya Studio migration guide checklist #4.
+  // Use `noul` (yes/no probability 0..1) because Laya's 3-way `choice` entropy confidence
+  // compresses strong supported quotes below 0.50; reading `noul` directly also guarantees
+  // a confident "NO" (low noul) gates into manual review instead of auto-applying.
   return {
     model,
-    state: {
-      point: request.point,
-      assigned_label: request.label,
-      quote: request.quote,
-      client_text: trimmedContext,
-    },
+    state: `Claim (${request.label}): ${request.point}\nQuote: "${request.quote}"\nClient text: ${trimmedContext}`,
     questions: {
       [SYSTEM_ONE_QUESTION_KEY]: {
-        type: 'choice',
-        instructions:
-          'Does the quote clearly and unambiguously support the assigned claim label in the client text?',
-        criteria: {
-          supported: 'The quote explicitly backs the claim with no vague or relative wording.',
-          ambiguous: 'The quote is partial, vague, relative, or only loosely implies the claim.',
-          unsupported:
-            'The quote is missing, contradicts the claim, or does not appear in the text.',
-        },
+        type: 'noul',
+        instructions: 'Does the quote directly support and back up the claim stated above?',
       },
     },
   };
@@ -108,10 +99,15 @@ function extractSystemOneConfidence(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null) {
     return raw;
   }
-  const answers = (raw as { answers?: Record<string, { confidence?: unknown }> }).answers;
-  const score = answers?.[SYSTEM_ONE_QUESTION_KEY]?.confidence;
-  if (typeof score === 'number') {
-    return { score };
+  const answers = (raw as { answers?: Record<string, { noul?: unknown; confidence?: unknown }> })
+    .answers;
+  const noulProb = answers?.[SYSTEM_ONE_QUESTION_KEY]?.noul;
+  if (typeof noulProb === 'number') {
+    return { score: noulProb };
+  }
+  const fallbackChoiceScore = answers?.['quote_supports_claim']?.confidence;
+  if (typeof fallbackChoiceScore === 'number') {
+    return { score: fallbackChoiceScore };
   }
   return raw;
 }
@@ -252,7 +248,7 @@ export function createConfidenceHandler(
 
     const activeUrl = layaKey
       ? env.LAYA_API_URL?.trim() || DEFAULT_LAYA_API_URL
-      : env.JEV_API_URL?.trim() ?? '';
+      : (env.JEV_API_URL?.trim() ?? '');
     const activeKey = layaKey || jevKey;
     const activeModel = layaKey
       ? env.LAYA_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL

@@ -106,18 +106,17 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer test-jev-key');
   });
 
-  it('adapts natively to Laya Studio System One (/v1/systemone) with decisive fields first and trimmed context', async () => {
+  it('adapts natively to Laya Studio System One (/v1/systemone) noul probability with decisive fields first and trimmed context', async () => {
     const layaUrl = 'https://api.laya.studio/v1/systemone';
     const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
           model: 'laya-1',
           answers: {
-            quote_supports_claim: {
-              type: 'choice',
-              choice: 'supported',
+            quote_backs_claim: {
+              type: 'noul',
+              noul: 0.91,
               confidence: 0.91,
-              probabilities: { supported: 0.94, ambiguous: 0.06, unsupported: 0.0 },
             },
           },
         }),
@@ -148,14 +147,39 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer lsk_test_only');
     const sentBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
       model: string;
-      state: Record<string, string>;
-      questions: { quote_supports_claim: { type: string } };
+      state: string;
+      questions: { quote_backs_claim: { type: string } };
     };
     expect(sentBody.model).toBe('jev-latest');
-    expect(Object.keys(sentBody.state)).toEqual(['point', 'assigned_label', 'quote', 'client_text']);
-    expect(sentBody.state.quote).toBe(validPayload.quote);
-    expect(sentBody.state.client_text?.length).toBeLessThanOrEqual(1_600);
-    expect(sentBody.questions.quote_supports_claim.type).toBe('choice');
+    expect(sentBody.state.indexOf('Claim (')).toBe(0);
+    expect(sentBody.state.indexOf('Quote:')).toBeGreaterThan(0);
+    expect(sentBody.state.indexOf('Quote:')).toBeLessThan(sentBody.state.indexOf('Client text:'));
+    expect(sentBody.state).toContain(validPayload.quote);
+    expect(sentBody.state.length).toBeLessThan(1_900);
+    expect(sentBody.questions.quote_backs_claim.type).toBe('noul');
+  });
+
+  it('uses noul probability directly so a confident NO gates as low score (not high entropy confidence)', async () => {
+    const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          answers: {
+            quote_backs_claim: { type: 'noul', noul: 0.14, confidence: 0.86 },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const handler = createConfidenceHandler({
+      env: { LAYA_API_KEY: 'lsk_test_no' },
+      fetch: fetchMock,
+      logger: () => undefined,
+    });
+
+    const res = await handler(makeConfidenceRequest(validPayload));
+    expect(res.status).toBe(200);
+    expect(ConfidenceResponseSchema.parse(await res.json())).toEqual({ score: 0.14 });
   });
 
   it('prefers Laya Studio over Jev rollback when both keys are set', async () => {
@@ -163,7 +187,7 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
       new Response(
         JSON.stringify({
           answers: {
-            quote_supports_claim: { type: 'choice', choice: 'supported', confidence: 0.88 },
+            quote_backs_claim: { type: 'noul', noul: 0.88, confidence: 0.88 },
           },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -184,7 +208,9 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     expect(res.status).toBe(200);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe('https://api.laya.studio/v1/systemone');
-    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer lsk_primary_test');
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe(
+      'Bearer lsk_primary_test',
+    );
   });
 
   it('returns 502 upstream_failed on invalid Jev output schema or transport error', async () => {

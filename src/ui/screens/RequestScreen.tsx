@@ -45,7 +45,10 @@ export interface RequestScreenProps {
   project: DecryptedProject;
   aiEnabled: boolean;
   onToggleAi: (enabled: boolean) => void;
-  onParseFile?: (file: File) => Promise<{ text: string; sourceType: ParsedUiSourceType }>;
+  onParseFile?: (
+    file: File,
+    options?: { clientNames?: string[]; freelancerNames?: string[] },
+  ) => Promise<{ text: string; sourceType: ParsedUiSourceType }>;
   onAnalysisComplete: (result: AnalyzeRequestResult) => void;
   onOpenReview?: () => void;
   onOpenBrief?: () => void;
@@ -514,7 +517,12 @@ export function RequestScreen({
 
     try {
       if (onParseFile) {
-        const parsed = await onParseFile(file);
+        const clientNames = splitCommaNames(clientNamesRaw);
+        const freelancerNames = splitCommaNames(freelancerNamesRaw);
+        const parsed = await onParseFile(file, {
+          ...(clientNames.length > 0 ? { clientNames } : {}),
+          ...(freelancerNames.length > 0 ? { freelancerNames } : {}),
+        });
         setDraft((prev) =>
           prev.trim().length > 0 ? `${prev.trim()}\n\n${parsed.text}` : parsed.text,
         );

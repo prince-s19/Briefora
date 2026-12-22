@@ -210,7 +210,10 @@ describe('no-body-logging property (AGENTS.md §7, BP §11.3, §18)', () => {
             const env =
               scenario === 'unconfigured'
                 ? {}
-                : { LAYA_API_URL: 'https://api.laya.studio/v1/systemone', LAYA_API_KEY: 'laya-key' };
+                : {
+                    LAYA_API_URL: 'https://api.laya.studio/v1/systemone',
+                    LAYA_API_KEY: 'laya-key',
+                  };
 
             const handler = createConfidenceHandler({
               env,

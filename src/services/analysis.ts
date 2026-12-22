@@ -496,7 +496,10 @@ export async function analyzeRequest(
   const gatedClaims: GatedClaim[] = [];
   for (const vc of verified) {
     let score: number | null = null;
-    if (shouldScore) {
+    // Skip Laya/confidence calls for Missing slots or empty quotes (saves tokens and avoids
+    // sending unquoted gaps into the manual < 0.50 review gate).
+    const canScoreConfidence = shouldScore && vc.label !== 'Missing' && vc.quote.trim().length > 0;
+    if (canScoreConfidence) {
       const maskedPoint = core
         .maskPersonalData(vc.point)
         .maskedText.slice(0, MAX_OUTBOUND_CONFIDENCE_POINT_CHARS);

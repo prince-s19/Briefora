@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['tests/unit/**/*.test.ts', 'tests/property/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/property/**/*.test.ts', 'tests/gold/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],

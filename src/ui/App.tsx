@@ -175,8 +175,16 @@ export function App() {
   const handleParseFile = useCallback(
     async (
       file: File,
+      options?: { clientNames?: string[]; freelancerNames?: string[] },
     ): Promise<{ text: string; sourceType: 'pasted' | 'whatsapp' | 'pdf' | 'docx' }> => {
-      const imported = await parseUploadedRequestFile(file);
+      const imported = await parseUploadedRequestFile(file, {
+        ...(options?.clientNames && options.clientNames.length > 0
+          ? { clientNames: options.clientNames }
+          : {}),
+        ...(options?.freelancerNames && options.freelancerNames.length > 0
+          ? { freelancerNames: options.freelancerNames }
+          : {}),
+      });
       const sourceType =
         imported.sourceType === 'whatsapp'
           ? 'whatsapp'

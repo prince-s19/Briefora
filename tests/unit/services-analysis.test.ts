@@ -411,4 +411,84 @@ describe('analysis service, confidence gating, and WhatsApp parser (F03-F12)', (
     expect(pdfRes.sourceType).toBe('pdf');
     expect(pdfRes.plainText).toBe('Extracted PDF scope');
   });
+
+  it('skips /api/confidence calls for Missing or empty-quote items (saves Laya tokens)', async () => {
+    const store = createTestStore();
+    stores.push(store);
+    const project = await createProject(store, {
+      name: 'Skip Missing Test',
+      clientLabel: 'Meera',
+      language: 'en',
+      hourlyRate: 1000,
+    });
+
+    const confCalls: string[] = [];
+    const res = await analyzeRequest(store, {
+      projectId: project.id,
+      input: 'Homepage and contact page. Budget 15k, half now.',
+      scoreConfidence: true,
+      aiOptions: {
+        isOnline: () => true,
+        fetchFn: () =>
+          Promise.resolve(
+            new Response(
+              JSON.stringify({
+                task: 'review',
+                output: {
+                  points: [
+                    {
+                      point: 'Homepage and contact page',
+                      label: 'Confirmed',
+                      quote: 'Homepage and contact page.',
+                      slot: 'pages',
+                      reason: 'Explicit pages',
+                    },
+                    {
+                      point: 'Domain ownership not specified',
+                      label: 'Missing',
+                      quote: '',
+                      slot: 'domain',
+                      reason: 'Not mentioned',
+                    },
+                    {
+                      point: 'Hosting arrangement missing',
+                      label: 'Missing',
+                      quote: '',
+                      slot: 'hosting',
+                      reason: 'Not mentioned',
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+          ),
+      },
+      confidenceOptions: {
+        isOnline: () => true,
+        fetchFn: (_url, init) => {
+          if (typeof init?.body === 'string') {
+            confCalls.push(init.body);
+          }
+          return Promise.resolve(
+            new Response(JSON.stringify({ score: 0.91 }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        },
+      },
+    });
+
+    expect(confCalls).toHaveLength(1);
+    const confirmed = res.claims.find((c) => c.label === 'Confirmed');
+    const missingItems = res.claims.filter((c) => c.label === 'Missing');
+    expect(confirmed?.confidence).toBe(0.91);
+    expect(confirmed?.gate).toBe('auto_apply');
+    expect(missingItems).toHaveLength(2);
+    for (const m of missingItems) {
+      expect(m.confidence).toBeNull();
+      expect(m.gate).toBe('unscored');
+    }
+  });
 });
