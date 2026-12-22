@@ -156,7 +156,7 @@ describe('POST /api/ai (BP §11, §17, §18, Appendix B)', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(requestUrlString(url)).toContain('gemini-2.5-flash:generateContent');
+    expect(requestUrlString(url)).toContain('gemini-3-flash-preview:generateContent');
     expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('test-gemini-key');
 
     expect(logs).toHaveLength(1);

@@ -210,7 +210,7 @@ describe('no-body-logging property (AGENTS.md §7, BP §11.3, §18)', () => {
             const env =
               scenario === 'unconfigured'
                 ? {}
-                : { JEV_API_URL: 'https://api.typesafe.ai/confidence', JEV_API_KEY: 'jev-key' };
+                : { LAYA_API_URL: 'https://api.laya.studio/v1/systemone', LAYA_API_KEY: 'laya-key' };
 
             const handler = createConfidenceHandler({
               env,

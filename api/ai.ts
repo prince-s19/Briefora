@@ -20,8 +20,8 @@ import {
 export const MAX_BODY_BYTES = 40_000;
 export const DEFAULT_RATE_LIMIT_PER_MINUTE = 20;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview';
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 20_000;
 export const ANALYSIS_TEMPERATURE = 0.1;
 export const REPLY_TEMPERATURE = 0.5;
@@ -46,6 +46,9 @@ export interface ProxyEnv {
   GEMINI_MODEL?: string;
   GROQ_API_KEY?: string;
   GROQ_MODEL?: string;
+  LAYA_API_URL?: string;
+  LAYA_API_KEY?: string;
+  LAYA_MODEL?: string;
   JEV_API_URL?: string;
   JEV_API_KEY?: string;
   JEV_MODEL?: string;

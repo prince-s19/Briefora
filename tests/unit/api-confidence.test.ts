@@ -106,12 +106,12 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer test-jev-key');
   });
 
-  it('adapts natively to TypeSafe AI System One (/v1/systemone) request and response shape', async () => {
-    const systemOneUrl = 'https://api.typesafe.ai/v1/systemone';
+  it('adapts natively to Laya Studio System One (/v1/systemone) with decisive fields first and trimmed context', async () => {
+    const layaUrl = 'https://api.laya.studio/v1/systemone';
     const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          model: 'jev-latest',
+          model: 'laya-1',
           answers: {
             quote_supports_claim: {
               type: 'choice',
@@ -129,27 +129,62 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     );
 
     const handler = createConfidenceHandler({
-      env: { JEV_API_URL: systemOneUrl, JEV_API_KEY: 'ts-test-key' },
+      env: { LAYA_API_KEY: 'lsk_test_only' },
+      fetch: fetchMock,
+      logger: () => undefined,
+    });
+
+    const longPayload = {
+      ...validPayload,
+      text: `${validPayload.text} ${'x'.repeat(2_500)}`,
+    };
+    const res = await handler(makeConfidenceRequest(longPayload));
+    expect(res.status).toBe(200);
+    expect(ConfidenceResponseSchema.parse(await res.json())).toEqual({ score: 0.91 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(layaUrl);
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer lsk_test_only');
+    const sentBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      model: string;
+      state: Record<string, string>;
+      questions: { quote_supports_claim: { type: string } };
+    };
+    expect(sentBody.model).toBe('jev-latest');
+    expect(Object.keys(sentBody.state)).toEqual(['point', 'assigned_label', 'quote', 'client_text']);
+    expect(sentBody.state.quote).toBe(validPayload.quote);
+    expect(sentBody.state.client_text?.length).toBeLessThanOrEqual(1_600);
+    expect(sentBody.questions.quote_supports_claim.type).toBe('choice');
+  });
+
+  it('prefers Laya Studio over Jev rollback when both keys are set', async () => {
+    const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          answers: {
+            quote_supports_claim: { type: 'choice', choice: 'supported', confidence: 0.88 },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const handler = createConfidenceHandler({
+      env: {
+        LAYA_API_KEY: 'lsk_primary_test',
+        JEV_API_URL: 'https://api.typesafe.ai/v1/systemone',
+        JEV_API_KEY: 'jev_rollback_test',
+      },
       fetch: fetchMock,
       logger: () => undefined,
     });
 
     const res = await handler(makeConfidenceRequest(validPayload));
     expect(res.status).toBe(200);
-    expect(ConfidenceResponseSchema.parse(await res.json())).toEqual({ score: 0.91 });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe(systemOneUrl);
-    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer ts-test-key');
-    const sentBody = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
-      model: string;
-      state: { quote: string };
-      questions: { quote_supports_claim: { type: string } };
-    };
-    expect(sentBody.model).toBe('jev-latest');
-    expect(sentBody.state.quote).toBe(validPayload.quote);
-    expect(sentBody.questions.quote_supports_claim.type).toBe('choice');
+    expect(url).toBe('https://api.laya.studio/v1/systemone');
+    expect((init?.headers as Record<string, string>)['Authorization']).toBe('Bearer lsk_primary_test');
   });
 
   it('returns 502 upstream_failed on invalid Jev output schema or transport error', async () => {

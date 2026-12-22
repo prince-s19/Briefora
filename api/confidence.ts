@@ -23,9 +23,17 @@ import {
 } from './ai';
 
 /**
- * Edge confidence adapter for POST /api/confidence.
- * Governing spec: BP §11, §11.1, §17, §17.1, §18, §29 item 1; ASK_USER.md Q-002; Fig 1, Fig 3.
+ * Edge confidence adapter for POST /api/confidence (Laya Studio primary, TypeSafe Jev rollback).
+ * Governing spec: BP §11, §11.1, §17, §17.1, §18; Fig 1, Fig 3.
+ * Reference: https://laya.studio/docs/jev-migration
  */
+
+export const DEFAULT_LAYA_API_URL = 'https://api.laya.studio/v1/systemone';
+const DEFAULT_SYSTEM_ONE_MODEL = 'jev-latest';
+const SYSTEM_ONE_QUESTION_KEY = 'quote_supports_claim';
+// Laya reads the first 512 (English) / 1,024 (multilingual) tokens per question;
+// put decisive fields first and cap surrounding client context so quotes never truncate.
+const MAX_SYSTEM_ONE_CONTEXT_CHARS = 1_600;
 
 export interface JevTransportConfig {
   url: string;
@@ -57,9 +65,6 @@ function isValidHttpUrl(rawUrl: string): boolean {
   }
 }
 
-const DEFAULT_JEV_MODEL = 'jev-latest';
-const SYSTEM_ONE_QUESTION_KEY = 'quote_supports_claim';
-
 function isSystemOneEndpoint(rawUrl: string): boolean {
   try {
     return new URL(rawUrl).pathname.includes('/v1/systemone');
@@ -69,13 +74,19 @@ function isSystemOneEndpoint(rawUrl: string): boolean {
 }
 
 function buildSystemOnePayload(request: ConfidenceRequest, model: string): Record<string, unknown> {
+  const trimmedContext =
+    request.text.length > MAX_SYSTEM_ONE_CONTEXT_CHARS
+      ? request.text.slice(0, MAX_SYSTEM_ONE_CONTEXT_CHARS)
+      : request.text;
+
+  // Order decisive fields first per Laya Studio migration guide checklist #4.
   return {
     model,
     state: {
-      client_text: request.text,
       point: request.point,
       assigned_label: request.label,
       quote: request.quote,
+      client_text: trimmedContext,
     },
     questions: {
       [SYSTEM_ONE_QUESTION_KEY]: {
@@ -106,10 +117,9 @@ function extractSystemOneConfidence(raw: unknown): unknown {
 }
 
 /**
- * Default Jev HTTP transport adapter.
- * Automatically formats requests for TypeSafe AI's System One endpoint (`POST /v1/systemone`)
- * and extracts `answers.quote_supports_claim.confidence` (0..1), while keeping direct `{ score }`
- * responses working for custom adapters and tests (BP §11.1, ASK_USER.md Q-002).
+ * Default HTTP transport adapter for Laya Studio (`https://api.laya.studio/v1/systemone`)
+ * and TypeSafe Jev rollback (`https://api.typesafe.ai/v1/systemone`), sharing the exact
+ * `/v1/systemone` wire protocol. Direct `{ score }` responses remain supported for tests.
  */
 export function createHttpJevTransport(
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
@@ -123,7 +133,7 @@ export function createHttpJevTransport(
 
       const useSystemOne = isSystemOneEndpoint(config.url);
       const bodyPayload = useSystemOne
-        ? buildSystemOnePayload(request, config.model ?? DEFAULT_JEV_MODEL)
+        ? buildSystemOnePayload(request, config.model ?? DEFAULT_SYSTEM_ONE_MODEL)
         : request;
 
       try {
@@ -236,10 +246,19 @@ export function createConfidenceHandler(
       );
     }
 
-    const jevUrl = env.JEV_API_URL?.trim() ?? '';
+    // Prefer Laya Studio (LAYA_API_KEY), keeping optional TypeSafe Jev rollback (JEV_API_KEY).
+    const layaKey = env.LAYA_API_KEY?.trim() ?? '';
     const jevKey = env.JEV_API_KEY?.trim() ?? '';
 
-    if (!jevUrl || !jevKey || !isValidHttpUrl(jevUrl)) {
+    const activeUrl = layaKey
+      ? env.LAYA_API_URL?.trim() || DEFAULT_LAYA_API_URL
+      : env.JEV_API_URL?.trim() ?? '';
+    const activeKey = layaKey || jevKey;
+    const activeModel = layaKey
+      ? env.LAYA_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL
+      : env.JEV_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL;
+
+    if (!activeUrl || !activeKey || !isValidHttpUrl(activeUrl)) {
       return finish(
         503,
         { error: 'Confidence scorer is not configured', code: 'not_configured' } satisfies ApiError,
@@ -247,15 +266,13 @@ export function createConfidenceHandler(
       );
     }
 
-    const jevModel = env.JEV_MODEL?.trim() || DEFAULT_JEV_MODEL;
-
     let rawResponse: unknown;
     try {
       rawResponse = await transport.score(parsedRequest.data, {
-        url: jevUrl,
-        apiKey: jevKey,
+        url: activeUrl,
+        apiKey: activeKey,
         timeoutMs,
-        ...(isSystemOneEndpoint(jevUrl) ? { model: jevModel } : {}),
+        ...(isSystemOneEndpoint(activeUrl) ? { model: activeModel } : {}),
       });
     } catch {
       return finish(

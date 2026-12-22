@@ -18,7 +18,7 @@ Question: Please confirm or specify the UI brief (`docs/ui-brief.md`) covering:
 7. Motion: whether any animation/transitions are wanted (confirm BP §20.2 150-200ms fades with reduced-motion support, or disable).
 Blocked: Styled UI screens in P2+ (neutral `TODO(ui-brief)` placeholders are used until answered).
 Default if unanswered: none, blocked
-Answer: RESOLVED (2026-12-22): Verified TypeSafe AI System One API contract (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer <token>`, `model: "jev-latest"`, `state` + `questions` -> `answers.<key>.confidence` in `0..1`). `api/confidence.ts` adapts natively to `/v1/systemone` while returning `503 not_configured` (graceful `unscored` fallback per BP §28) when `JEV_API_KEY` is unset. RESOLVED in `docs/ui-brief.md` (2026-12-20 via `/grill-me`):
+Answer: RESOLVED in `docs/ui-brief.md` (2026-12-20 via `/grill-me`):
 1. Landing Page with product details + "Get Started" CTA -> Request & Analysis workspace (auto-selecting/creating default project if none).
 2. Astryx `@astryxdesign/theme-neutral` following OS light/dark (`reset.css`) + `defineTheme({ extends: neutralTheme, ... })` for Confirmed/Unclear/Missing semantic tints only.
 3. Bundled Figtree (Latin) + Noto Sans Tamil + Noto Sans Devanagari + `system-ui` fallback.
@@ -36,7 +36,7 @@ Q-002  [Raised by: Backend & Edge Engineer]  [BP §11, §17, §29 item 1; Fig 3]
 Question: What are the Jev (TypeSafe AI) endpoint URL (`JEV_API_URL`), request JSON shape, response JSON shape, authentication header format, and access terms?
 Blocked: P6 `/api/confidence` live integration (risk fallback in BP §28 keeps confidence off until resolved).
 Default if unanswered: none, blocked
-Answer: RESOLVED (2026-12-22): Verified TypeSafe AI System One API contract (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer <token>`, `model: "jev-latest"`, `state` + `questions` -> `answers.<key>.confidence` in `0..1`). `api/confidence.ts` adapts natively to `/v1/systemone` while returning `503 not_configured` (graceful `unscored` fallback per BP §28) when `JEV_API_KEY` is unset.
+Answer: RESOLVED (2026-12-22): Migrated from TypeSafe AI Jev to **Laya Studio** (`POST https://api.laya.studio/v1/systemone`, `Authorization: Bearer <LAYA_API_KEY>`, same `/v1/systemone` wire protocol). Decisive fields (`point`, `assigned_label`, `quote`) are placed first and `client_text` is capped at 1,600 chars for Laya's 512 (EN) / 1,024 (multilingual) token context window. Optional `JEV_*` rollback env vars remain supported. Note: confidence thresholds should be re-derived on labelled data per Laya migration docs.
 ```
 
 ```
@@ -52,7 +52,7 @@ Q-005  [Raised by: Backend & Edge Engineer]  [BP §11, §25.1, §29 item 5]
 Question: Confirm the exact `GEMINI_MODEL` (BP §25.1 default: `gemini-2.5-flash`) and `GROQ_MODEL` (BP §25.1 default: `llama-3.3-70b-versatile`) to use in production.
 Blocked: P5 `/api/ai` deployment configuration.
 Default if unanswered: `gemini-2.5-flash` and `llama-3.3-70b-versatile`
-Answer: RESOLVED (2026-12-22 via `/grill-me`): Confirmed `gemini-2.5-flash` (primary) -> `llama-3.3-70b-versatile` (Groq fallback) -> rule-only, local Vite `/api/*` dev middleware reading `.env.local`.
+Answer: RESOLVED (2026-12-22): Updated to live verified models `gemini-3-flash-preview` (Gemini primary) -> `openai/gpt-oss-120b` (Groq fallback) -> rule-only after live API probes confirmed `gemini-2.5-flash` and `llama-3.3-70b-versatile` returned `404` for this account.
 ```
 
 ```

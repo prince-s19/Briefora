@@ -21,6 +21,9 @@ function brieforaLocalApiPlugin(serverEnv: Record<string, string>): Plugin {
     const geminiModel = read('GEMINI_MODEL');
     const groqKey = read('GROQ_API_KEY');
     const groqModel = read('GROQ_MODEL');
+    const layaUrl = read('LAYA_API_URL');
+    const layaKey = read('LAYA_API_KEY');
+    const layaModel = read('LAYA_MODEL');
     const jevUrl = read('JEV_API_URL');
     const jevKey = read('JEV_API_KEY');
     const jevModel = read('JEV_MODEL');
@@ -30,6 +33,9 @@ function brieforaLocalApiPlugin(serverEnv: Record<string, string>): Plugin {
     if (geminiModel !== undefined) env.GEMINI_MODEL = geminiModel;
     if (groqKey !== undefined) env.GROQ_API_KEY = groqKey;
     if (groqModel !== undefined) env.GROQ_MODEL = groqModel;
+    if (layaUrl !== undefined) env.LAYA_API_URL = layaUrl;
+    if (layaKey !== undefined) env.LAYA_API_KEY = layaKey;
+    if (layaModel !== undefined) env.LAYA_MODEL = layaModel;
     if (jevUrl !== undefined) env.JEV_API_URL = jevUrl;
     if (jevKey !== undefined) env.JEV_API_KEY = jevKey;
     if (jevModel !== undefined) env.JEV_MODEL = jevModel;
