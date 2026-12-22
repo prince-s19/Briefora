@@ -285,8 +285,8 @@ export function ProjectHomeScreen({
         }
         description={
           requestCount === 0
-            ? 'Everything created here is encrypted with this project’s own key and stays isolated from all other projects.'
-            : `Latest scope snapshot v${String(latestSnapshotVersion)} · ${String(requestCount)} saved chat(s) · ${String(questionCount)} ranked client question(s).`
+            ? 'Step 1: Open Chat and paste, dictate, or upload a client message. Step 2: Check quotes in Review. Step 3: Export Brief or Share backup link to save a copy.'
+            : `Latest scope snapshot v${String(latestSnapshotVersion)} · ${String(requestCount)} saved chat(s) · ${String(questionCount)} ranked client question(s). Auto-saved on this device.`
         }
       />
 
@@ -305,7 +305,7 @@ export function ProjectHomeScreen({
               label={card.title}
               isSelected={selectedModuleId === card.id}
               variant={card.variant}
-              width={250}
+              width={230}
               padding={4}
               onChange={() => {
                 setSelectedModuleId(card.id);
@@ -353,21 +353,21 @@ export function ProjectHomeScreen({
                   hasValueLabel
                 />
                 <ProgressBar
-                  label={`Confirmed (${String(latestCounts.confirmed)})`}
+                  label={`Confirmed (${String(latestCounts.confirmed)}) — backed by verified quote`}
                   value={latestCounts.confirmed}
                   max={Math.max(1, latestCounts.total)}
                   variant="success"
                   hasValueLabel
                 />
                 <ProgressBar
-                  label={`Unclear (${String(latestCounts.unclear)})`}
+                  label={`Unclear (${String(latestCounts.unclear)}) — needs client detail`}
                   value={latestCounts.unclear}
                   max={Math.max(1, latestCounts.total)}
                   variant="warning"
                   hasValueLabel
                 />
                 <ProgressBar
-                  label={`Missing (${String(latestCounts.missing)})`}
+                  label={`Missing (${String(latestCounts.missing)}) — not mentioned yet`}
                   value={latestCounts.missing}
                   max={Math.max(1, latestCounts.total)}
                   variant="error"

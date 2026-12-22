@@ -160,7 +160,14 @@ export function ChatHistoryScreen({
                 ? 'Try clearing the search box to see all saved project chats.'
                 : 'Start a chat to analyze a client request. Each run is encrypted and stored here automatically.'
             }
-            actions={<Button label="+ New Chat" variant="primary" onClick={onStartNewChat} />}
+            actions={
+              <Button
+                label="New Chat"
+                variant="primary"
+                icon={<Icon icon={PlusIcon} size="sm" />}
+                onClick={onStartNewChat}
+              />
+            }
           />
         </Card>
       ) : (

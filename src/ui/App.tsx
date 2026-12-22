@@ -28,6 +28,7 @@ import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
 import { HomeIcon, PlusIcon } from '@/ui/components/NavIcons';
+import { WorkflowGuideBar } from '@/ui/components/WorkflowGuideBar';
 import { ThemeToggle, useThemeMode, useThemePreset } from '@/ui/components/ThemeToggle';
 import { createDefaultAnalysisCorePort, type VerifiedCoreClaim } from '@/services/analysis';
 import {
@@ -142,6 +143,7 @@ export function App() {
   const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSideNavCollapsed, setIsSideNavCollapsed] = useState(false);
+  const [projectsViewMode, setProjectsViewMode] = useState<'list' | 'create'>('list');
   const [chatSessionNonce, setChatSessionNonce] = useState(0);
   const [currentHash, setCurrentHash] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.hash : '',
@@ -420,10 +422,35 @@ export function App() {
     setIsMobileMenuOpen(false);
   }, [setScreen]);
 
+  const handleOpenProjectsList = useCallback(() => {
+    setProjectsViewMode('list');
+    setScreen('projects');
+    setIsMobileMenuOpen(false);
+  }, [setScreen]);
+
+  const handleOpenNewProject = useCallback(() => {
+    setProjectsViewMode('create');
+    setScreen('projects');
+    setIsMobileMenuOpen(false);
+  }, [setScreen]);
+
   const handleOpenProjectHome = useCallback(
     (projectId: string) => {
       void selectProject(projectId).then(() => {
         setScreen('project_home');
+      });
+      setIsMobileMenuOpen(false);
+    },
+    [selectProject, setScreen],
+  );
+
+  const handleOpenProjectScreen = useCallback(
+    (projectId: string, nextScreen: AppScreen) => {
+      void selectProject(projectId).then(() => {
+        if (nextScreen === 'request') {
+          setChatSessionNonce((n) => n + 1);
+        }
+        setScreen(nextScreen);
       });
       setIsMobileMenuOpen(false);
     },
@@ -444,23 +471,19 @@ export function App() {
           <SideNavItem
             label="New Project"
             icon={<Icon icon={PlusIcon} size="sm" />}
-            isSelected={false}
-            onClick={() => {
-              handleNavigate('projects');
-            }}
+            isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
+            onClick={handleOpenNewProject}
           />
           <SideNavItem
             label="All Projects"
             icon={<Icon icon="viewColumns" size="sm" />}
-            isSelected={state.screen === 'projects'}
+            isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
             endContent={
               state.projects.length > 0 ? (
                 <Badge label={state.projects.length} variant="neutral" />
               ) : undefined
             }
-            onClick={() => {
-              handleNavigate('projects');
-            }}
+            onClick={handleOpenProjectsList}
           />
           {state.projects.map((proj) => (
             <SideNavItem
@@ -535,23 +558,19 @@ export function App() {
         <SideNavItem
           label="New Project"
           icon={<Icon icon={PlusIcon} size="sm" />}
-          isSelected={false}
-          onClick={() => {
-            handleNavigate('projects');
-          }}
+          isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
+          onClick={handleOpenNewProject}
         />
         <SideNavItem
           label="All Projects"
           icon={<Icon icon="viewColumns" size="sm" />}
-          isSelected={state.screen === 'projects'}
+          isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
           endContent={
             state.projects.length > 0 ? (
               <Badge label={state.projects.length} variant="neutral" />
             ) : undefined
           }
-          onClick={() => {
-            handleNavigate('projects');
-          }}
+          onClick={handleOpenProjectsList}
         />
         {state.projects.map((proj) => (
           <SideNavItem
@@ -639,10 +658,19 @@ export function App() {
         <ProjectsScreen
           store={store}
           activeProjectId={state.activeProjectId}
+          mode={projectsViewMode}
+          onModeChange={setProjectsViewMode}
           onSelectProject={(id) => {
             handleOpenProjectHome(id);
           }}
+          onOpenProjectChat={(id) => {
+            handleOpenProjectScreen(id, 'request');
+          }}
+          onOpenProjectShare={(id) => {
+            handleOpenProjectScreen(id, 'share');
+          }}
           onProjectCreated={(created) => {
+            setProjectsViewMode('list');
             handleOpenProjectHome(created.id);
           }}
           onProjectsChanged={() => {
@@ -681,9 +709,7 @@ export function App() {
           onOpenClientLink={() => {
             setScreen('client_link');
           }}
-          onNewProject={() => {
-            setScreen('projects');
-          }}
+          onNewProject={handleOpenNewProject}
         />
       );
     }
@@ -738,6 +764,7 @@ export function App() {
           resolvedClaimIds={activeResolvedClaimIds}
           onResolveClaim={handleResolveClaim}
           onOverrideLabel={handleOverrideLabel}
+          onOpenChat={handleStartNewChat}
           onProceedToBrief={() => {
             setScreen('brief');
           }}
@@ -755,6 +782,7 @@ export function App() {
           onExportBrief={handleExportBrief}
           onCopyText={handleCopyText}
           onOpenClientLink={handleOpenClientLink}
+          onOpenChat={handleStartNewChat}
         />
       );
     }
@@ -852,6 +880,23 @@ export function App() {
           role="status"
           title="Offline mode"
           description="Local rules, quotes, briefs, and change orders work without a network. AI features are unavailable."
+        />
+      ) : null}
+
+      {availability.available &&
+      state.activeProject !== null &&
+      (state.screen === 'project_home' ||
+        state.screen === 'chat_history' ||
+        state.screen === 'review' ||
+        state.screen === 'brief' ||
+        state.screen === 'client_link' ||
+        state.screen === 'changes') ? (
+        <WorkflowGuideBar
+          currentScreen={state.screen}
+          hasAnalysis={state.latestAnalysis !== null}
+          questionCount={state.latestAnalysis?.brief.questions.length ?? 0}
+          onNavigate={handleNavigate}
+          onStartChat={handleStartNewChat}
         />
       ) : null}
 

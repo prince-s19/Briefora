@@ -39,6 +39,7 @@ export interface BriefScreenProps {
   onExportBrief?: (format: BriefExportFormat, brief: ComposedBriefView) => Promise<void>;
   onCopyText?: (text: string) => Promise<void>;
   onOpenClientLink?: (url: string) => void;
+  onOpenChat?: () => void;
 }
 
 /**
@@ -328,6 +329,7 @@ export function BriefScreen({
   onExportBrief,
   onCopyText,
   onOpenClientLink,
+  onOpenChat,
 }: BriefScreenProps) {
   const headingId = useId();
   const [brief, setBrief] = useState<ComposedBriefView | null>(() =>
@@ -575,7 +577,7 @@ export function BriefScreen({
           Project Brief — {project.name}
         </Heading>
         <Card variant="muted" padding={4}>
-          <VStack gap={2} role="status">
+          <VStack gap={3} role="status" hAlign="start">
             <HStack gap={2} vAlign="center">
               <Icon icon="info" color="secondary" size="sm" />
               <Text weight="semibold">No analysed request yet</Text>
@@ -584,6 +586,16 @@ export function BriefScreen({
               No analysed request yet for {project.name} ({project.client_label}). Analyse a client
               request first to compose a verified brief, checklist, and ranked questions.
             </Text>
+            {onOpenChat ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={<Icon icon="upload" size="sm" />}
+                label="Go to Chat"
+                onClick={onOpenChat}
+              />
+            ) : null}
           </VStack>
         </Card>
       </VStack>

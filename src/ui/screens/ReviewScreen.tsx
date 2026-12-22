@@ -48,6 +48,7 @@ export interface ReviewScreenProps {
   resolvedClaimIds?: ReadonlySet<string>;
   onResolveClaim?: (claimId: string) => void;
   onOverrideLabel?: (claimId: string, label: ClaimLabel) => void;
+  onOpenChat?: () => void;
   onProceedToBrief: () => void;
 }
 
@@ -254,6 +255,7 @@ export function ReviewScreen({
   resolvedClaimIds,
   onResolveClaim,
   onOverrideLabel,
+  onOpenChat,
   onProceedToBrief,
 }: ReviewScreenProps) {
   const manualNoticeId = useId();
@@ -285,8 +287,20 @@ export function ReviewScreen({
           <Card>
             <EmptyState
               title="No request analyzed yet"
-              description="Paste or upload a client request first."
-              actions={<Button type="button" isDisabled label="Proceed to brief" />}
+              description="Go to Chat to paste, dictate, or upload a client request. Every confirmed point will be backed by a quote here."
+              actions={
+                onOpenChat ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    icon={<Icon icon="upload" size="sm" />}
+                    label="Go to Chat"
+                    onClick={onOpenChat}
+                  />
+                ) : (
+                  <Button type="button" isDisabled label="Proceed to brief" />
+                )
+              }
             />
           </Card>
         </VStack>
