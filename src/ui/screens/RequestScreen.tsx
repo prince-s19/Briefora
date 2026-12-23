@@ -946,8 +946,8 @@ export function RequestScreen({
               </HStack>
             }
             headerContext={
-              <HStack gap={2} vAlign="center">
-                <Text type="supporting" color="secondary" textWrap="nowrap">
+              <HStack gap={1} vAlign="center" wrap="wrap">
+                <Text type="supporting" color="secondary" maxLines={1}>
                   {project.name}
                 </Text>
                 {dictation.isSupported ? (

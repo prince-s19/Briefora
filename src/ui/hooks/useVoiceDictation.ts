@@ -107,9 +107,22 @@ export function joinSpeechSegments(parts: readonly string[]): string {
     .trim();
 }
 
+function isMobileSpeechEnv(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) {
+    return true;
+  }
+  // iPadOS 13+ reports Macintosh UA with multi-touch points.
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+}
+
 /**
- * Deduplicates consecutive identical finalized segments emitted by some mobile browsers
- * (e.g. Android Chrome re-emitting `resultIndex = 0` inside `continuous` mode).
+ * Deduplicates consecutive identical AND cumulative-prefix finalized segments emitted by
+ * mobile browsers (e.g. Android Chrome emitting ["need", "need a", "need a website"] as
+ * separate `isFinal: true` entries in the same `event.results` list).
  */
 export function extractSessionTranscript(results: SpeechRecognitionEventLike['results']): {
   finalText: string;
@@ -117,7 +130,6 @@ export function extractSessionTranscript(results: SpeechRecognitionEventLike['re
 } {
   const finalParts: string[] = [];
   const interimParts: string[] = [];
-  let prevFinalNorm = '';
 
   for (let i = 0; i < results.length; i++) {
     const res = results[i];
@@ -130,10 +142,23 @@ export function extractSessionTranscript(results: SpeechRecognitionEventLike['re
     }
     if (res.isFinal) {
       const norm = text.toLowerCase();
-      if (norm !== prevFinalNorm) {
-        finalParts.push(text);
-        prevFinalNorm = norm;
+      const prev = finalParts[finalParts.length - 1];
+      if (prev !== undefined) {
+        const prevNorm = prev.toLowerCase();
+        if (norm === prevNorm) {
+          continue;
+        }
+        // Android Chrome cumulative-final bug: replace shorter prefix with full phrase.
+        if (norm.startsWith(prevNorm) && norm.length > prevNorm.length) {
+          finalParts[finalParts.length - 1] = text;
+          continue;
+        }
+        // Ignore stale shorter prefix emitted after a longer final entry.
+        if (prevNorm.startsWith(norm) && prevNorm.length > norm.length) {
+          continue;
+        }
       }
+      finalParts.push(text);
     } else {
       interimParts.push(text);
     }
@@ -151,9 +176,15 @@ interface MeterHandle {
 
 const ZERO_BANDS = [0, 0, 0, 0, 0];
 const BAND_UPDATE_INTERVAL_MS = 80;
-const AUTO_RESTART_DELAY_MS = 180;
-const MAX_CONSECUTIVE_RESTARTS = 20;
-const MAX_FATAL_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported']);
+const AUTO_RESTART_DELAY_DESKTOP_MS = 180;
+const AUTO_RESTART_DELAY_MOBILE_MS = 320;
+const MAX_CONSECUTIVE_RESTARTS = 30;
+const MAX_FATAL_ERRORS = new Set([
+  'not-allowed',
+  'service-not-allowed',
+  'audio-capture',
+  'language-not-supported',
+]);
 
 export interface UseVoiceDictationOptions {
   lang: string;
@@ -189,7 +220,9 @@ export function useVoiceDictation({
   const rafRef = useRef<number>(0);
   const lastBandCommitRef = useRef<number>(0);
   const smoothLevelRef = useRef<number>(0);
+  const speechPulseTargetRef = useRef<number>(0);
   const activeRunIdRef = useRef<number>(0);
+  const isMobileRef = useRef<boolean>(false);
 
   // Transcript assembly refs for rock-solid live updates across auto-restarts
   const sessionBaseTextRef = useRef('');
@@ -203,6 +236,7 @@ export function useVoiceDictation({
   });
 
   useEffect(() => {
+    isMobileRef.current = isMobileSpeechEnv();
     setIsSupported(getSpeechRecognitionCtor() !== null);
   }, []);
 
@@ -221,6 +255,7 @@ export function useVoiceDictation({
     meterRef.current?.cleanup();
     meterRef.current = null;
     smoothLevelRef.current = 0;
+    speechPulseTargetRef.current = 0;
     if (callbacksRef.current.volumeRef) {
       callbacksRef.current.volumeRef.current = 0;
     }
@@ -229,10 +264,59 @@ export function useVoiceDictation({
     setRawBands(ZERO_BANDS);
   }, []);
 
-  const startMeter = useCallback((runId: number) => {
-    if (meterRef.current || typeof navigator === 'undefined') {
+  /**
+   * Synthetic activity pulse for mobile (Android/iOS), where opening a second
+   * `getUserMedia` stream steals the OS audio session from `SpeechRecognition`.
+   */
+  const startMobilePulse = useCallback((runId: number) => {
+    if (rafRef.current) {
       return;
     }
+    const tick = (now: number) => {
+      if (!wantsListeningRef.current || activeRunIdRef.current !== runId) {
+        rafRef.current = 0;
+        return;
+      }
+      const wave = 0.5 + 0.5 * Math.sin(now * 0.011);
+      const target =
+        speechPulseTargetRef.current > 0
+          ? 0.35 + speechPulseTargetRef.current * 0.45 * wave
+          : 0.14 + 0.08 * wave;
+      const prev = smoothLevelRef.current;
+      const smoothed = prev + (target - prev) * 0.25;
+      smoothLevelRef.current = smoothed;
+      // Decay active speech boost gently between result/speech events.
+      speechPulseTargetRef.current = Math.max(0, speechPulseTargetRef.current * 0.96);
+
+      if (callbacksRef.current.volumeRef) {
+        callbacksRef.current.volumeRef.current = smoothed;
+      }
+      if (now - lastBandCommitRef.current >= BAND_UPDATE_INTERVAL_MS) {
+        lastBandCommitRef.current = now;
+        const nextBands = [0.65, 0.9, 1, 0.85, 0.6].map((w, idx) =>
+          Math.min(1, smoothed * w * (0.8 + 0.35 * Math.sin(now * 0.014 + idx * 1.3))),
+        );
+        setVolume(smoothed);
+        setBands(nextBands);
+        setRawBands(nextBands);
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  const startMeter = useCallback(
+    (runId: number) => {
+      // CRITICAL (Android Chrome & iOS Safari): never call getUserMedia while
+      // SpeechRecognition is active — mobile OS audio sessions are exclusive and
+      // a second mic stream steals audio focus, causing silent/garbled capture.
+      if (isMobileRef.current) {
+        startMobilePulse(runId);
+        return;
+      }
+      if (meterRef.current || typeof navigator === 'undefined') {
+        return;
+      }
     const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
       return;
@@ -334,18 +418,25 @@ export function useVoiceDictation({
         rafRef.current = requestAnimationFrame(tick);
       })
       .catch(() => {
-        // Meter is strictly visual; SpeechRecognition continues uninterrupted if dual capture is unavailable.
+        // Meter is strictly visual; fall back to lightweight pulse so SpeechRecognition continues uninterrupted.
+        if (wantsListeningRef.current && activeRunIdRef.current === runId) {
+          startMobilePulse(runId);
+        }
       });
-  }, []);
+    },
+    [startMobilePulse],
+  );
 
-  const emitCombinedDraft = useCallback(() => {
-    const combined = joinSpeechSegments([
+  const emitCombinedDraft = useCallback((includeInterim: boolean) => {
+    const parts = [
       sessionBaseTextRef.current,
       committedFinalRef.current,
       currentSessionFinalRef.current,
-      currentSessionInterimRef.current,
-    ]);
-    callbacksRef.current.onTextChange(combined);
+    ];
+    if (includeInterim) {
+      parts.push(currentSessionInterimRef.current);
+    }
+    callbacksRef.current.onTextChange(joinSpeechSegments(parts));
   }, []);
 
   const commitSessionText = useCallback(() => {
@@ -358,7 +449,7 @@ export function useVoiceDictation({
     currentSessionFinalRef.current = '';
     currentSessionInterimRef.current = '';
     setInterimTranscript('');
-    emitCombinedDraft();
+    emitCombinedDraft(false);
   }, [emitCombinedDraft]);
 
   const launchRecognition = useCallback(
@@ -381,7 +472,9 @@ export function useVoiceDictation({
 
       const recognition = new Ctor();
       recognition.lang = callbacksRef.current.lang;
-      recognition.continuous = true;
+      // On Android Chrome & iOS Safari, single-utterance mode (`continuous: false`) paired
+      // with automatic restart prevents cumulative-prefix corruption and dropped syllables.
+      recognition.continuous = !isMobileRef.current;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
@@ -397,6 +490,7 @@ export function useVoiceDictation({
         if (activeRunIdRef.current !== runId) {
           return;
         }
+        speechPulseTargetRef.current = 1;
         setIsSpeaking(true);
       };
 
@@ -404,6 +498,7 @@ export function useVoiceDictation({
         if (activeRunIdRef.current !== runId) {
           return;
         }
+        speechPulseTargetRef.current = 0;
         setIsSpeaking(false);
       };
 
@@ -412,13 +507,16 @@ export function useVoiceDictation({
           return;
         }
         restartCountRef.current = 0;
+        speechPulseTargetRef.current = 1;
         callbacksRef.current.onError?.(null);
 
         const { finalText, interimText } = extractSessionTranscript(event.results);
         currentSessionFinalRef.current = finalText;
         currentSessionInterimRef.current = interimText;
         setInterimTranscript(interimText);
-        emitCombinedDraft();
+        // On mobile, keep live interim words in the Listening banner so we never fight
+        // mobile IME/Gboard composition inside the contenteditable box.
+        emitCombinedDraft(!isMobileRef.current);
       };
 
       recognition.onerror = (event) => {
@@ -462,11 +560,14 @@ export function useVoiceDictation({
         if (wantsListeningRef.current && restartCountRef.current < MAX_CONSECUTIVE_RESTARTS) {
           restartCountRef.current += 1;
           clearRestartTimer();
+          const delay = isMobileRef.current
+            ? AUTO_RESTART_DELAY_MOBILE_MS
+            : AUTO_RESTART_DELAY_DESKTOP_MS;
           restartTimerRef.current = setTimeout(() => {
             if (wantsListeningRef.current && activeRunIdRef.current === runId) {
               launchRecognition(runId);
             }
-          }, AUTO_RESTART_DELAY_MS);
+          }, delay);
           return;
         }
 

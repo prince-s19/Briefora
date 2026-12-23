@@ -27,6 +27,22 @@ describe('useVoiceDictation helpers', () => {
     });
   });
 
+  it('collapses Android Chrome cumulative-prefix final chunks cleanly', () => {
+    const androidResults = {
+      length: 5,
+      0: { isFinal: true, length: 1, 0: { transcript: 'need' } },
+      1: { isFinal: true, length: 1, 0: { transcript: 'need a' } },
+      2: { isFinal: true, length: 1, 0: { transcript: 'need a bakery website' } },
+      3: { isFinal: true, length: 1, 0: { transcript: 'need a' } },
+      4: { isFinal: true, length: 1, 0: { transcript: 'budget 15k total' } },
+    };
+
+    expect(extractSessionTranscript(androidResults)).toEqual({
+      finalText: 'need a bakery website budget 15k total',
+      interimText: '',
+    });
+  });
+
   it('maps empty Chrome error messages to explicit user-facing messages and suppresses aborted', () => {
     expect(formatSpeechErrorMessage('aborted', 'en-IN', '')).toBeNull();
     expect(formatSpeechErrorMessage('not-allowed', 'en-IN', '')).toMatch(/permission was denied/i);
