@@ -17,12 +17,11 @@ import {
   ChatMessageMetadata,
   ChatSendButton,
   ChatToolCalls,
-  useChatDictation,
   useChatLayoutContext,
   useChatStreamScroll,
-  useSpeechRecognition,
   type ChatToolCallItem,
 } from '@astryxdesign/core/Chat';
+import { useVoiceDictation } from '@/ui/hooks/useVoiceDictation';
 import { Citation } from '@astryxdesign/core/Citation';
 import { Divider } from '@astryxdesign/core/Divider';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
@@ -102,34 +101,11 @@ const SPEECH_LANG_MAP: Record<DecryptedProject['language'], string> = {
   hinglish: 'en-IN',
 };
 
-function formatSpeechError(errorCode: string, rawMessage?: string): string | null {
-  const trimmed = rawMessage?.trim() ?? '';
-  if (errorCode === 'aborted') {
-    return null;
-  }
-  switch (errorCode) {
-    case 'not-allowed':
-    case 'service-not-allowed':
-      return 'Microphone permission was denied. Allow microphone access in your browser settings and try again.';
-    case 'audio-capture':
-      return 'No microphone was found, or it is currently in use by another app.';
-    case 'network':
-      return 'Voice dictation needs a stable internet connection in this browser (network error).';
-    case 'no-speech':
-      return 'No speech detected. Speak clearly closer to the microphone and try again.';
-    case 'language-not-supported':
-      return 'Speech recognition is not supported for the selected language in this browser.';
-    default:
-      return trimmed.length > 0 ? trimmed : `Voice input error (${errorCode}).`;
-  }
-}
+const DICTATION_LANG_CYCLE = ['en-IN', 'en-US', 'ta-IN', 'hi-IN'] as const;
 
-function appendTranscript(prev: string, incoming: string): string {
-  const clean = incoming.trim();
-  if (clean.length === 0) {
-    return prev;
-  }
-  return prev.trim().length > 0 ? `${prev.trim()} ${clean}` : clean;
+function nextDictationLang(current: string): string {
+  const idx = DICTATION_LANG_CYCLE.indexOf(current as (typeof DICTATION_LANG_CYCLE)[number]);
+  return DICTATION_LANG_CYCLE[(idx + 1) % DICTATION_LANG_CYCLE.length] ?? 'en-IN';
 }
 
 function toServiceSourceType(sourceType: ParsedUiSourceType): ServiceSourceType {
@@ -537,7 +513,7 @@ export function RequestScreen({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const runIdRef = useRef(0);
   const dictationVolumeRef = useRef(0);
-  const pendingInterimRef = useRef('');
+  const draftRef = useRef('');
   const clientNamesId = useId();
   const freelancerNamesId = useId();
 
@@ -563,88 +539,26 @@ export function RequestScreen({
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
-  const speechLang = useMemo(() => SPEECH_LANG_MAP[project.language], [project.language]);
+  const defaultSpeechLang = useMemo(() => SPEECH_LANG_MAP[project.language], [project.language]);
+  const [speechLangOverride, setSpeechLangOverride] = useState<string | null>(null);
+  const speechLang = speechLangOverride ?? defaultSpeechLang;
 
-  // Passive capability probe via useSpeechRecognition (never starts mic directly).
-  const speechCapability = useSpeechRecognition({ lang: speechLang });
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
 
-  const dictation = useChatDictation({
+  const dictation = useVoiceDictation({
     lang: speechLang,
-    continuous: true,
-    interimResults: true,
-    onStart: () => {
-      pendingInterimRef.current = '';
-      setVoiceError(null);
+    getBaseText: () => draftRef.current,
+    onTextChange: (nextText) => {
+      draftRef.current = nextText;
+      setDraft(nextText);
     },
-    onTranscript: (transcript, isFinal) => {
-      setVoiceError(null);
-      if (isFinal) {
-        pendingInterimRef.current = '';
-        setDraft((prev) => appendTranscript(prev, transcript));
-      } else {
-        pendingInterimRef.current = transcript;
-      }
-    },
-    onEnd: () => {
-      const leftover = pendingInterimRef.current.trim();
-      if (leftover.length > 0) {
-        pendingInterimRef.current = '';
-        setDraft((prev) => appendTranscript(prev, leftover));
-      }
-    },
-    onError: (err) => {
-      const formatted = formatSpeechError(err.error, err.message);
-      if (formatted !== null) {
-        setVoiceError(formatted);
-      }
+    volumeRef: dictationVolumeRef,
+    onError: (msg) => {
+      setVoiceError(msg);
     },
   });
-
-  const safeDictation = useMemo(
-    () => ({
-      ...dictation,
-      start: () => {
-        setVoiceError(null);
-        try {
-          dictation.start();
-        } catch (err) {
-          setVoiceError(
-            err instanceof Error && err.message.trim().length > 0
-              ? err.message
-              : 'Unable to start voice dictation. Check microphone permission and try again.',
-          );
-        }
-      },
-      toggle: () => {
-        if (dictation.isListening) {
-          dictation.stop();
-          return;
-        }
-        setVoiceError(null);
-        try {
-          dictation.start();
-        } catch (err) {
-          setVoiceError(
-            err instanceof Error && err.message.trim().length > 0
-              ? err.message
-              : 'Unable to start voice dictation. Check microphone permission and try again.',
-          );
-        }
-      },
-    }),
-    [dictation],
-  );
-
-  // Keep VoiceBeam's per-frame volume getter synced with Meta's useChatDictation without re-rendering.
-  // Combine calibrated volume with rawBands so the visual reacts immediately before the 60-frame floor finishes.
-  useEffect(() => {
-    if (!dictation.isListening) {
-      dictationVolumeRef.current = 0;
-      return;
-    }
-    const rawPeak = dictation.rawBands.length > 0 ? Math.max(...dictation.rawBands) : 0;
-    dictationVolumeRef.current = Math.max(dictation.volume, rawPeak * 0.7);
-  }, [dictation.isListening, dictation.volume, dictation.rawBands]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -735,12 +649,10 @@ export function RequestScreen({
 
   async function handleSendMessage(rawValue: string) {
     setComposerError(null);
-    const pendingInterim = pendingInterimRef.current.trim();
     if (dictation.isListening) {
-      pendingInterimRef.current = '';
       dictation.stop();
     }
-    const combinedValue = pendingInterim.length > 0 ? appendTranscript(rawValue, pendingInterim) : rawValue;
+    const combinedValue = rawValue.trim().length > 0 ? rawValue : draftRef.current;
     const trimmed = combinedValue.trim();
     if (trimmed.length === 0 && pendingBinaryFile === null) {
       setComposerError('Paste a client request, dictate by voice, or attach a file.');
@@ -1034,10 +946,23 @@ export function RequestScreen({
               </HStack>
             }
             headerContext={
-              <Text type="supporting" color="secondary" textWrap="nowrap">
-                {project.name}
-                {speechCapability.isSupported ? ` · ${speechLang}` : ''}
-              </Text>
+              <HStack gap={2} vAlign="center">
+                <Text type="supporting" color="secondary" textWrap="nowrap">
+                  {project.name}
+                </Text>
+                {dictation.isSupported ? (
+                  <Button
+                    label={`Dictation: ${speechLang}`}
+                    variant="ghost"
+                    size="sm"
+                    tooltip="Switch voice dictation language (en-IN, en-US, ta-IN, hi-IN)"
+                    isDisabled={dictation.isListening}
+                    onClick={() => {
+                      setSpeechLangOverride((prev) => nextDictationLang(prev ?? defaultSpeechLang));
+                    }}
+                  />
+                ) : null}
+              </HStack>
             }
             footerActions={
               <HStack gap={2} vAlign="center" wrap="wrap">
@@ -1056,7 +981,7 @@ export function RequestScreen({
             }
             sendActions={
               <ChatDictationButton
-                dictation={safeDictation}
+                dictation={dictation}
                 size="md"
                 isHiddenWhenUnsupported={false}
                 label={
