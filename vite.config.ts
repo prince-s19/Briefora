@@ -173,9 +173,6 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules/@astryxdesign/')) {
-              return 'astryx-vendor';
-            }
             if (id.includes('node_modules/framer-motion/') || id.includes('node_modules/gsap/')) {
               return 'motion-vendor';
             }

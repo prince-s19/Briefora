@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -45,21 +45,39 @@ import {
   type DecryptedRequest,
 } from '@/services/runtime';
 import type { ClaimLabel } from '@/shared/schemas';
-import {
-  BriefScreen,
-  type BriefExportFormat,
-  type ComposedBriefView,
-} from '@/ui/screens/BriefScreen';
-import { ChangesScreen } from '@/ui/screens/ChangesScreen';
-import { ChatHistoryScreen } from '@/ui/screens/ChatHistoryScreen';
-import { ClientLinkScreen } from '@/ui/screens/ClientLinkScreen';
+import type { BriefExportFormat, ComposedBriefView } from '@/ui/screens/BriefScreen';
 import { LandingScreen } from '@/ui/screens/LandingScreen';
-import { ProjectHomeScreen } from '@/ui/screens/ProjectHomeScreen';
-import { ProjectsScreen } from '@/ui/screens/ProjectsScreen';
-import { RequestScreen } from '@/ui/screens/RequestScreen';
-import { ReviewScreen } from '@/ui/screens/ReviewScreen';
-import { SettingsScreen } from '@/ui/screens/SettingsScreen';
-import { ShareImportScreen } from '@/ui/screens/ShareImportScreen';
+
+const BriefScreen = lazy(() =>
+  import('@/ui/screens/BriefScreen').then((m) => ({ default: m.BriefScreen })),
+);
+const ChangesScreen = lazy(() =>
+  import('@/ui/screens/ChangesScreen').then((m) => ({ default: m.ChangesScreen })),
+);
+const ChatHistoryScreen = lazy(() =>
+  import('@/ui/screens/ChatHistoryScreen').then((m) => ({ default: m.ChatHistoryScreen })),
+);
+const ClientLinkScreen = lazy(() =>
+  import('@/ui/screens/ClientLinkScreen').then((m) => ({ default: m.ClientLinkScreen })),
+);
+const ProjectHomeScreen = lazy(() =>
+  import('@/ui/screens/ProjectHomeScreen').then((m) => ({ default: m.ProjectHomeScreen })),
+);
+const ProjectsScreen = lazy(() =>
+  import('@/ui/screens/ProjectsScreen').then((m) => ({ default: m.ProjectsScreen })),
+);
+const RequestScreen = lazy(() =>
+  import('@/ui/screens/RequestScreen').then((m) => ({ default: m.RequestScreen })),
+);
+const ReviewScreen = lazy(() =>
+  import('@/ui/screens/ReviewScreen').then((m) => ({ default: m.ReviewScreen })),
+);
+const SettingsScreen = lazy(() =>
+  import('@/ui/screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
+);
+const ShareImportScreen = lazy(() =>
+  import('@/ui/screens/ShareImportScreen').then((m) => ({ default: m.ShareImportScreen })),
+);
 import {
   SCREEN_LABELS,
   getScreenAvailability,
@@ -1098,7 +1116,18 @@ export function App() {
           />
         </VStack>
       ) : null}
-      {renderActiveScreen()}
+      <Suspense
+        fallback={
+          <Section variant="transparent" padding={4} aria-label="Loading screen">
+            <VStack gap={3} width="100%">
+              <Skeleton width={220} height={28} />
+              <Skeleton width="100%" height={140} />
+            </VStack>
+          </Section>
+        }
+      >
+        {renderActiveScreen()}
+      </Suspense>
     </VStack>
   ) : (
     <VStack
@@ -1155,7 +1184,16 @@ export function App() {
         />
       ) : null}
 
-      {renderActiveScreen()}
+      <Suspense
+        fallback={
+          <VStack gap={3} width="100%">
+            <Skeleton width={220} height={28} />
+            <Skeleton width="100%" height={140} />
+          </VStack>
+        }
+      >
+        {renderActiveScreen()}
+      </Suspense>
     </VStack>
   );
 

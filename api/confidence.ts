@@ -7,7 +7,7 @@ import {
   type ConfidenceResponse,
 } from '../src/shared/schemas.js';
 import {
-  createIpRateLimiter,
+  createSharedIpRateLimiter,
   defaultProxyLogger,
   DEFAULT_UPSTREAM_TIMEOUT_MS,
   extractClientIp,
@@ -168,7 +168,13 @@ export function createConfidenceHandler(
   const transport = deps.transport ?? createHttpJevTransport(fetchFn);
   const now = deps.now ?? (() => Date.now());
   const logger = deps.logger ?? defaultProxyLogger;
-  const rateLimiter = deps.rateLimiter ?? createIpRateLimiter();
+  const rateLimiter =
+    deps.rateLimiter ??
+    createSharedIpRateLimiter({
+      fetchFn,
+      keyPrefix: 'confidence',
+      getEnv: () => deps.env ?? readProcessEnv(),
+    });
   const timeoutMs = deps.timeoutMs ?? DEFAULT_UPSTREAM_TIMEOUT_MS;
 
   return async (request: Request): Promise<Response> => {
@@ -200,7 +206,7 @@ export function createConfidenceHandler(
 
     const rateLimit = parseRateLimit(env.RATE_LIMIT_PER_MINUTE);
     const clientIp = extractClientIp(request);
-    if (!rateLimiter.consume(clientIp, now(), rateLimit)) {
+    if (!(await rateLimiter.consume(clientIp, now(), rateLimit))) {
       return finish(
         429,
         { error: 'Rate limit exceeded', code: 'rate_limited' } satisfies ApiError,

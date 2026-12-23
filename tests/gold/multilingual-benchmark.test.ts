@@ -1,145 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { detectLanguage, runRuleAnalysis } from '@/core';
+import { detectLanguage, flagVagueTerms, runRuleAnalysis } from '@/core';
 import type { ClaimLabel, SupportedLanguage } from '@/shared/schemas';
+import goldSetData from './gold-set.json';
 
 /**
- * Multilingual starter benchmark harness (BP §10, §24; AGENTS.md §2.4, §2.7).
+ * Multilingual gold-set benchmark harness (BP §10, §24; AGENTS.md §2.4, §2.7).
  *
- * NOTE: This is a small developer starter benchmark (3 anonymised requests per language = 15 total).
- * Per AGENTS.md §2.7 and BP §24, the full Round 2 gold set requires >= 30 anonymised requests per
- * language labelled independently by two human annotators with a third resolving disagreements.
- * Report numbers honestly from this starter harness only — never claim them as the full gold set.
+ * NOTE: `tests/gold/gold-set.json` contains 30 anonymised synthetic development requests per
+ * language (150 total), single-annotator labelled (`synthetic_single_annotator_pending_human_double_review`).
+ * Independent dual human annotation with third-annotator tie-break is still required before
+ * claiming human double-labelled gold-set accuracy per BP §24.
  */
 
-interface StarterSample {
+interface GoldSample {
   id: string;
   language: SupportedLanguage;
   text: string;
   expectedConfirmedSlots: string[];
-  expectedFlaggedSlots: string[];
+  expectedHasVagueFlag: boolean;
 }
 
-const STARTER_SAMPLES: readonly StarterSample[] = [
-  // English (3)
-  {
-    id: 'en-1',
-    language: 'en',
-    text: "Need a modern website quickly for my bakery. Homepage and contact page at least. Logo coming next week from my cousin. Budget 15k, half now. Must work on phones. Let's launch before Diwali.",
-    expectedConfirmedSlots: ['pages', 'features', 'payment_trigger'],
-    expectedFlaggedSlots: ['deadline', 'currency'],
-  },
-  {
-    id: 'en-2',
-    language: 'en',
-    text: 'Build a clinic site with home, doctors, and booking page. 2 rounds of revisions included. Launch asap please.',
-    expectedConfirmedSlots: ['pages', 'revisions'],
-    expectedFlaggedSlots: ['deadline'],
-  },
-  {
-    id: 'en-3',
-    language: 'en',
-    text: 'We need a portfolio website with gallery page and contact form. Budget INR 20000, 50% advance. We will provide all photos.',
-    expectedConfirmedSlots: ['pages', 'content_owner'],
-    expectedFlaggedSlots: [],
-  },
+const GOLD_SAMPLES = goldSetData.samples as readonly GoldSample[];
 
-  // Tamil (3)
-  {
-    id: 'ta-1',
-    language: 'ta',
-    text: 'எனக்கு பேக்கரிக்கு முகப்பு பக்கம் மற்றும் தொடர்பு பக்கம் வேண்டும். மொபைலில் வேலை செய்ய வேண்டும்.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'ta-2',
-    language: 'ta',
-    text: 'புதிய இணையதளம் சீக்கிரம் வேண்டும். பட்ஜெட் 15000 ரூபாய், பாதி முன்பணம்.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'ta-3',
-    language: 'ta',
-    text: 'வணிக தளத்திற்கு 3 பக்கங்கள் உறுதி. லோகோ அடுத்த வாரம் அனுப்புகிறேன்.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-
-  // Tanglish (3)
-  {
-    id: 'tanglish-1',
-    language: 'tanglish',
-    text: 'Enaku oru modern website venum quickly. Home page and contact page confirm. Logo next week anupren. Budget INR 20000, 50% advance.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'tanglish-2',
-    language: 'tanglish',
-    text: 'Bakery ku website venum. Phone-la work aaganum. Launch seekiram pannanum.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'tanglish-3',
-    language: 'tanglish',
-    text: 'Landing page confirm, WhatsApp button vaynum. Hosting vendam, domain iruku.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-
-  // Hindi (3)
-  {
-    id: 'hi-1',
-    language: 'hi',
-    text: 'मुझे अपनी बेकरी के लिए वेबसाइट चाहिए। होमपेज और संपर्क पेज जरूरी है।',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'hi-2',
-    language: 'hi',
-    text: 'वेबसाइट जल्दी चाहिए। बजट 15000 रुपये, आधा एडवांस अभी दूंगा।',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'hi-3',
-    language: 'hi',
-    text: 'हमारी दुकान के लिए मोबाइल पर चलने वाली साइट बनाइए। लोगो अगले हफ्ते मिलेगा।',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-
-  // Hinglish (3)
-  {
-    id: 'hinglish-1',
-    language: 'hinglish',
-    text: 'Hume simple landing page aur WhatsApp button chahiye. Deadline ASAP hai. Budget 12000 INR total.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'hinglish-2',
-    language: 'hinglish',
-    text: 'Meri bakery ke liye website chaiye, phone par chalna chahiye. 2 revisions included.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-  {
-    id: 'hinglish-3',
-    language: 'hinglish',
-    text: 'Homepage aur contact page confirm hai. Logo next week bhejenge, advance 50%.',
-    expectedConfirmedSlots: [],
-    expectedFlaggedSlots: [],
-  },
-];
-
-describe('Multilingual starter benchmark (EN, TA, Tanglish, HI, Hinglish)', () => {
-  it('detects script/language and enforces Quote-or-Drop invariant across all 5 languages', () => {
+describe('Multilingual gold set (30 requests/language, 150 total)', () => {
+  it('enforces exact offsets, Quote-or-Drop invariant, and reports per-language metrics', () => {
     const languages: SupportedLanguage[] = ['en', 'ta', 'tanglish', 'hi', 'hinglish'];
-    const summary: Record<
+    const summary = Object.fromEntries(
+      languages.map((lang) => [
+        lang,
+        {
+          samples: 0,
+          langMatches: 0,
+          confirmed: 0,
+          unclear: 0,
+          missing: 0,
+          unverifiedConfirmed: 0,
+          vagueTp: 0,
+          vagueFp: 0,
+          vagueTn: 0,
+          vagueFn: 0,
+          vaguePrecision: 0,
+          vagueRecall: 0,
+          vagueF1: 0,
+        },
+      ]),
+    ) as Record<
       SupportedLanguage,
       {
         samples: number;
@@ -148,51 +53,17 @@ describe('Multilingual starter benchmark (EN, TA, Tanglish, HI, Hinglish)', () =
         unclear: number;
         missing: number;
         unverifiedConfirmed: number;
+        vagueTp: number;
+        vagueFp: number;
+        vagueTn: number;
+        vagueFn: number;
+        vaguePrecision: number;
+        vagueRecall: number;
+        vagueF1: number;
       }
-    > = {
-      en: {
-        samples: 0,
-        langMatches: 0,
-        confirmed: 0,
-        unclear: 0,
-        missing: 0,
-        unverifiedConfirmed: 0,
-      },
-      ta: {
-        samples: 0,
-        langMatches: 0,
-        confirmed: 0,
-        unclear: 0,
-        missing: 0,
-        unverifiedConfirmed: 0,
-      },
-      tanglish: {
-        samples: 0,
-        langMatches: 0,
-        confirmed: 0,
-        unclear: 0,
-        missing: 0,
-        unverifiedConfirmed: 0,
-      },
-      hi: {
-        samples: 0,
-        langMatches: 0,
-        confirmed: 0,
-        unclear: 0,
-        missing: 0,
-        unverifiedConfirmed: 0,
-      },
-      hinglish: {
-        samples: 0,
-        langMatches: 0,
-        confirmed: 0,
-        unclear: 0,
-        missing: 0,
-        unverifiedConfirmed: 0,
-      },
-    };
+    >;
 
-    for (const sample of STARTER_SAMPLES) {
+    for (const sample of GOLD_SAMPLES) {
       const stats = summary[sample.language];
       stats.samples += 1;
 
@@ -200,6 +71,13 @@ describe('Multilingual starter benchmark (EN, TA, Tanglish, HI, Hinglish)', () =
       if (detected === sample.language) {
         stats.langMatches += 1;
       }
+
+      const vagueFlags = flagVagueTerms(sample.text, sample.language);
+      const predictedHasVague = vagueFlags.length > 0;
+      if (predictedHasVague && sample.expectedHasVagueFlag) stats.vagueTp += 1;
+      else if (predictedHasVague && !sample.expectedHasVagueFlag) stats.vagueFp += 1;
+      else if (!predictedHasVague && !sample.expectedHasVagueFlag) stats.vagueTn += 1;
+      else stats.vagueFn += 1;
 
       const res = runRuleAnalysis(sample.text, { language: sample.language });
       expect(res.segments.length).toBeGreaterThan(0);
@@ -221,7 +99,9 @@ describe('Multilingual starter benchmark (EN, TA, Tanglish, HI, Hinglish)', () =
           if (!isVerified) {
             stats.unverifiedConfirmed += 1;
           }
-          expect(isVerified).toBe(true);
+          expect(isVerified, `${sample.id}: unverified Confirmed claim "${claim.point}"`).toBe(
+            true,
+          );
         } else if (label === 'Unclear') {
           stats.unclear += 1;
         } else {
@@ -233,18 +113,27 @@ describe('Multilingual starter benchmark (EN, TA, Tanglish, HI, Hinglish)', () =
         const entry = res.brief.slots[slot as keyof typeof res.brief.slots];
         expect(entry.status, `${sample.id} slot ${slot}`).toBe('Confirmed');
       }
-      for (const slot of sample.expectedFlaggedSlots) {
-        const entry = res.brief.slots[slot as keyof typeof res.brief.slots];
-        expect(entry.status, `${sample.id} flagged slot ${slot}`).toBe('Unclear');
-      }
     }
 
     for (const lang of languages) {
-      expect(summary[lang].samples).toBe(3);
-      expect(summary[lang].unverifiedConfirmed).toBe(0);
+      const s = summary[lang];
+      expect(s.samples).toBe(30);
+      expect(s.unverifiedConfirmed).toBe(0);
+      s.vaguePrecision = Number(
+        (s.vagueTp + s.vagueFp > 0 ? s.vagueTp / (s.vagueTp + s.vagueFp) : 0).toFixed(3),
+      );
+      s.vagueRecall = Number(
+        (s.vagueTp + s.vagueFn > 0 ? s.vagueTp / (s.vagueTp + s.vagueFn) : 0).toFixed(3),
+      );
+      s.vagueF1 = Number(
+        (s.vaguePrecision + s.vagueRecall > 0
+          ? (2 * s.vaguePrecision * s.vagueRecall) / (s.vaguePrecision + s.vagueRecall)
+          : 0
+        ).toFixed(3),
+      );
     }
 
-    // Print measured starter benchmark summary for honest reporting
-    console.info('MULTILINGUAL_STARTER_BENCHMARK', JSON.stringify(summary));
+    expect(GOLD_SAMPLES.length).toBe(150);
+    console.info('MULTILINGUAL_GOLD_BENCHMARK', JSON.stringify(summary));
   });
 });

@@ -887,36 +887,36 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                   {filteredClaims.map((claim) => {
                     const isActive = activeClaim?.id === claim.id;
                     return (
-                      <button
-                        key={claim.id}
-                        type="button"
-                        role="listitem"
-                        aria-pressed={isActive}
-                        onClick={() => {
-                          setSelectedClaimId(claim.id);
-                        }}
-                        className={`flex w-full cursor-pointer flex-col gap-1.5 px-5 py-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 ${
-                          isActive ? 'bg-muted' : 'bg-surface hover:bg-muted/60'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <LabelBadge label={claim.label} />
-                            <span className="font-mono text-[11px] tracking-wider text-secondary uppercase">
-                              {claim.slot}
-                            </span>
+                      <div key={claim.id} role="listitem">
+                        <button
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            setSelectedClaimId(claim.id);
+                          }}
+                          className={`flex w-full cursor-pointer flex-col gap-1.5 px-5 py-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary sm:px-6 ${
+                            isActive ? 'bg-muted' : 'bg-surface hover:bg-muted/60'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <LabelBadge label={claim.label} />
+                              <span className="font-mono text-[11px] tracking-wider text-secondary uppercase">
+                                {claim.slot}
+                              </span>
+                            </div>
+                            {isActive ? (
+                              <span className="font-mono text-xs font-medium text-primary">
+                                Inspecting
+                              </span>
+                            ) : null}
                           </div>
-                          {isActive ? (
-                            <span className="font-mono text-xs font-medium text-primary">
-                              Inspecting
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className="text-base font-medium text-primary">{claim.point}</span>
-                        <span className="font-mono text-xs text-secondary">
-                          {claim.quote ? `"${claim.quote}"` : 'To be confirmed'}
-                        </span>
-                      </button>
+                          <span className="text-base font-medium text-primary">{claim.point}</span>
+                          <span className="font-mono text-xs text-secondary">
+                            {claim.quote ? `"${claim.quote}"` : 'To be confirmed'}
+                          </span>
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

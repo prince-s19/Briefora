@@ -53,10 +53,14 @@ export interface ProxyEnv {
   JEV_API_KEY?: string;
   JEV_MODEL?: string;
   RATE_LIMIT_PER_MINUTE?: string;
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
+  KV_REST_API_URL?: string;
+  KV_REST_API_TOKEN?: string;
 }
 
 export interface RateLimiter {
-  consume(ip: string, nowMs: number, limit: number): boolean;
+  consume(ip: string, nowMs: number, limit: number): boolean | Promise<boolean>;
 }
 
 export interface AiHandlerDeps {
@@ -102,7 +106,8 @@ export function parseRateLimit(rawLimit: string | undefined): number {
 
 /**
  * In-memory per-IP sliding-window rate limiter.
- * BP §11.3: replace with a shared store before production multi-instance use.
+ * Used for single-instance local development, tests, and automatic fallback when
+ * shared Redis/KV credentials are unset or unreachable.
  */
 export function createIpRateLimiter(windowMs: number = RATE_LIMIT_WINDOW_MS): RateLimiter {
   const buckets = new Map<string, number[]>();
@@ -133,6 +138,97 @@ export function createIpRateLimiter(windowMs: number = RATE_LIMIT_WINDOW_MS): Ra
       }
 
       return true;
+    },
+  };
+}
+
+function hashIpBucketKey(ip: string, windowBucket: number): string {
+  // Non-reversible FNV-1a 64-bit style digest so raw client IPs are never stored as plain Redis keys.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < ip.length; i++) {
+    const code = ip.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const digest = `${(h1 >>> 0).toString(16)}${(h2 >>> 0).toString(16)}`;
+  return `briefora:rl:${String(windowBucket)}:${digest}`;
+}
+
+export interface SharedRateLimiterOptions {
+  fetchFn?: typeof globalThis.fetch;
+  windowMs?: number;
+  fallback?: RateLimiter;
+  keyPrefix?: string;
+  timeoutMs?: number;
+  getEnv?: () => ProxyEnv;
+}
+
+/**
+ * Shared multi-instance per-IP rate limiter backed by Upstash Redis REST / Vercel KV REST API.
+ * Uses atomic `INCR` + `EXPIRE` via `/pipeline` with zero external runtime dependencies.
+ * Gracefully falls back to the in-memory limiter if env vars are unset or Redis is unreachable.
+ */
+export function createSharedIpRateLimiter(options: SharedRateLimiterOptions = {}): RateLimiter {
+  const fetchFn = options.fetchFn ?? globalThis.fetch;
+  const windowMs = options.windowMs ?? RATE_LIMIT_WINDOW_MS;
+  const fallback = options.fallback ?? createIpRateLimiter(windowMs);
+  const timeoutMs = options.timeoutMs ?? 2_500;
+  const getEnv = options.getEnv ?? readProcessEnv;
+  const ttlSec = Math.max(1, Math.ceil(windowMs / 1_000));
+
+  return {
+    async consume(ip: string, nowMs: number, limit: number): Promise<boolean> {
+      const env = getEnv();
+      const restUrl = (env.UPSTASH_REDIS_REST_URL ?? env.KV_REST_API_URL ?? '')
+        .trim()
+        .replace(/\/+$/, '');
+      const restToken = (env.UPSTASH_REDIS_REST_TOKEN ?? env.KV_REST_API_TOKEN ?? '').trim();
+
+      if (!restUrl || !restToken) {
+        return fallback.consume(ip, nowMs, limit);
+      }
+
+      const bucket = Math.floor(nowMs / windowMs);
+      const baseKey = hashIpBucketKey(ip, bucket);
+      const redisKey = options.keyPrefix ? `${options.keyPrefix}:${baseKey}` : baseKey;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        controller.abort();
+      }, timeoutMs);
+
+      try {
+        const response = await fetchFn(`${restUrl}/pipeline`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${restToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify([
+            ['INCR', redisKey],
+            ['EXPIRE', redisKey, ttlSec + 2],
+          ]),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          return await fallback.consume(ip, nowMs, limit);
+        }
+
+        const results = (await response.json()) as Array<{ result?: unknown }>;
+        const count = Number(results[0]?.result);
+        if (!Number.isFinite(count) || count <= 0) {
+          return await fallback.consume(ip, nowMs, limit);
+        }
+        return count <= limit;
+      } catch {
+        return await fallback.consume(ip, nowMs, limit);
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }
@@ -438,7 +534,13 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
   const fetchFn = deps.fetch ?? globalThis.fetch;
   const now = deps.now ?? (() => Date.now());
   const logger = deps.logger ?? defaultProxyLogger;
-  const rateLimiter = deps.rateLimiter ?? createIpRateLimiter();
+  const rateLimiter =
+    deps.rateLimiter ??
+    createSharedIpRateLimiter({
+      fetchFn,
+      keyPrefix: 'ai',
+      getEnv: () => deps.env ?? readProcessEnv(),
+    });
   const timeoutMs = deps.timeoutMs ?? DEFAULT_UPSTREAM_TIMEOUT_MS;
 
   return async (request: Request): Promise<Response> => {
@@ -477,7 +579,7 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
 
     const rateLimit = parseRateLimit(env.RATE_LIMIT_PER_MINUTE);
     const clientIp = extractClientIp(request);
-    if (!rateLimiter.consume(clientIp, now(), rateLimit)) {
+    if (!(await rateLimiter.consume(clientIp, now(), rateLimit))) {
       return finish(
         429,
         { error: 'Rate limit exceeded', code: 'rate_limited' } satisfies ApiError,

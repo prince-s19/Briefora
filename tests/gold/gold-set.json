@@ -1,0 +1,1135 @@
+{
+  "version": 1,
+  "label_source": "synthetic_single_annotator_pending_human_double_review",
+  "note": "Anonymised development gold set (30 requests per language, 150 total). Requires independent dual human annotation and third-annotator tie-break before claiming human gold-set accuracy per BP §24.",
+  "languages": [
+    "en",
+    "ta",
+    "tanglish",
+    "hi",
+    "hinglish"
+  ],
+  "samples": [
+    {
+      "id": "en-01",
+      "language": "en",
+      "text": "Need a modern website quickly for my bakery. Homepage and contact page at least. Logo coming next week from my cousin. Budget 15k, half now. Must work on phones. Let's launch before Diwali.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "features",
+        "payment_trigger"
+      ],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-02",
+      "language": "en",
+      "text": "Build a clinic site with home, doctors, and booking page. 2 rounds of revisions included. Launch asap please.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "revisions"
+      ],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-03",
+      "language": "en",
+      "text": "We need a portfolio website with gallery page and contact form. Budget INR 20000, 50% advance. We will provide all photos.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "content_owner"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-04",
+      "language": "en",
+      "text": "Create an online menu site for a south Indian cafe. Home, menu, about, contact pages. Must work on mobile. Budget INR 18000, 50% advance.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "features"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-05",
+      "language": "en",
+      "text": "Need a clean simple landing page for my gym quickly. Include WhatsApp button. Budget maybe 10k.",
+      "expectedConfirmedSlots": [
+        "features"
+      ],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-06",
+      "language": "en",
+      "text": "Dental clinic website with 4 pages: home, services, team, contact. Launch by 2026-12-30. Client provides copy. INR 25000 total.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "content_owner"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-07",
+      "language": "en",
+      "text": "Want a nice modern redesign of our coaching center site. Launch next month. Logo coming soon.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-08",
+      "language": "en",
+      "text": "E-commerce site with home, catalog, product, cart, checkout pages. 2 revision rounds included. Domain already owned.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "revisions",
+        "domain"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-09",
+      "language": "en",
+      "text": "Photography portfolio with gallery page and enquiry form. Budget INR 12000. 50% advance on start, rest on handover.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "payment_trigger"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-10",
+      "language": "en",
+      "text": "Need a salon booking site ASAP. Make it classy and fast. Budget around 15k.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-11",
+      "language": "en",
+      "text": "Build a restaurant site: home, menu, reservations, contact pages. Must work on phones. Hosting client pays directly.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "features",
+        "hosting"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-12",
+      "language": "en",
+      "text": "Looking for a simple brochure site for a hardware shop. Probably 3 or 4 pages. Send quote quickly.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-13",
+      "language": "en",
+      "text": "Accounting firm website with home, services, about, contact pages. 3 revision rounds. Final sign-off by partner Rajesh.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "revisions",
+        "sign_off"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-14",
+      "language": "en",
+      "text": "Startup waitlist landing page with email form. Launch before Pongal. Make it look premium.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-15",
+      "language": "en",
+      "text": "Real estate showcase site with home, listings, detail, contact pages. Budget INR 45000. We already have domain and hosting.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "domain",
+        "hosting"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-16",
+      "language": "en",
+      "text": "Event planner site needed quickly. Gallery and contact page at least. Photos coming next week.",
+      "expectedConfirmedSlots": [
+        "pages"
+      ],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-17",
+      "language": "en",
+      "text": "Music school website with home, courses, faculty, contact pages. Mobile friendly. 50% advance to start.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "payment_trigger"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-18",
+      "language": "en",
+      "text": "Need a minimalist attractive site for my boutique. Budget 20k maybe. Launch before wedding season.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-19",
+      "language": "en",
+      "text": "Tuition center site with home, batches, results, contact pages. Client supplies all text and logo. 2 rounds of revisions.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "content_owner",
+        "revisions"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-20",
+      "language": "en",
+      "text": "Pet grooming site with home, services, booking, contact pages. Must work on phones. Budget INR 16000.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "features"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-21",
+      "language": "en",
+      "text": "Urgent landing page for webinar registration. Need it super fast and modern. Copy not ready yet.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-22",
+      "language": "en",
+      "text": "Travel agency site: home, packages, gallery, contact pages. INR 30000 total, 50% upfront. Hosting included by client.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "hosting"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-23",
+      "language": "en",
+      "text": "Plumbing service site with home, services, areas, contact pages. WhatsApp button needed. Domain owned by client.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "features",
+        "domain"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-24",
+      "language": "en",
+      "text": "Want a stylish website for my jewellery store. Let us finalize price later. Launch soon.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-25",
+      "language": "en",
+      "text": "Car detailing website with home, pricing, gallery, contact pages. 2 revision rounds. 50% advance on kickoff.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "revisions",
+        "payment_trigger"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-26",
+      "language": "en",
+      "text": "Yoga studio website with home, schedule, instructors, contact pages. Client provides images and text.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "content_owner"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-27",
+      "language": "en",
+      "text": "Need an updated homepage and blog. Keep it fresh and engaging. Team will share notes sometime next week.",
+      "expectedConfirmedSlots": [
+        "pages"
+      ],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "en-28",
+      "language": "en",
+      "text": "Tailor shop site with home, catalogue, measurements, contact pages. Mobile responsive. Budget INR 14000.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "features"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-29",
+      "language": "en",
+      "text": "Architecture studio portfolio with home, projects, team, contact pages. Partner Anita gives final sign-off.",
+      "expectedConfirmedSlots": [
+        "pages",
+        "sign_off"
+      ],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "en-30",
+      "language": "en",
+      "text": "Need a quick website for catering business. Nice photos coming soon. Budget around 12k.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-01",
+      "language": "ta",
+      "text": "எனக்கு பேக்கரிக்கு முகப்பு பக்கம் மற்றும் தொடர்பு பக்கம் வேண்டும். மொபைலில் வேலை செய்ய வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-02",
+      "language": "ta",
+      "text": "புதிய இணையதளம் சீக்கிரம் வேண்டும். பட்ஜெட் 15000 ரூபாய், பாதி முன்பணம்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-03",
+      "language": "ta",
+      "text": "வணிக தளத்திற்கு 3 பக்கங்கள் உறுதி. லோகோ அடுத்த வாரம் அனுப்புகிறேன்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-04",
+      "language": "ta",
+      "text": "எங்கள் கடைக்கு அழகான இணையதளம் வேண்டும். எப்போது முடிக்க முடியும்?",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-05",
+      "language": "ta",
+      "text": "மருத்துவமனைக்கு முகப்பு, மருத்துவர்கள், தொடர்பு ஆகிய 3 பக்கங்கள் வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-06",
+      "language": "ta",
+      "text": "பட்ஜெட் ரூபாய் 20000. 50% முன்பணம் இப்போது. மீதி முடிந்ததும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-07",
+      "language": "ta",
+      "text": "சலூன் கடைக்கு எளிமையான இணையதளம் உடனடியாக வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-08",
+      "language": "ta",
+      "text": "உணவகத்திற்கு மெனு மற்றும் தொடர்பு பக்கம் வேண்டும். டொமைன் ஏற்கனவே உள்ளது.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-09",
+      "language": "ta",
+      "text": "படங்கள் அடுத்த மாதம் தருவேன். தளம் நவீனமாக இருக்க வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-10",
+      "language": "ta",
+      "text": "2 முறை திருத்தம் போதும். மொபைல் மற்றும் கணினியில் வேலை செய்ய வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-11",
+      "language": "ta",
+      "text": "துணிக்கடைக்கு ஆன்லைன் பட்டியல் பக்கம் வேண்டும். சீக்கிரம் தயாரிக்கவும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-12",
+      "language": "ta",
+      "text": "பள்ளி தளத்திற்கு முகப்பு, வகுப்புகள், தொடர்பு பக்கங்கள் உறுதி.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-13",
+      "language": "ta",
+      "text": "எங்கள் பயிற்சி மையத்திற்கு வலைத்தளம் தேவை. வடிவமைப்பு சுத்தமாக இருக்க வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-14",
+      "language": "ta",
+      "text": "புகைப்படக்கலைஞர் போர்ட்ஃபோலியோ: கேலரி மற்றும் தொடர்பு பக்கம். ரூபாய் 12000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-15",
+      "language": "ta",
+      "text": "ஹோஸ்டிங் மற்றும் டொமைன் பற்றி பிறகு பேசலாம். விரைவில் தொடங்க வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-16",
+      "language": "ta",
+      "text": "டெண்டல் கிளினிக் தளம்: 4 பக்கங்கள், வாட்ஸ்அப் பொத்தான் தேவை.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-17",
+      "language": "ta",
+      "text": "அடுத்த வாரம் லோகோ மற்றும் உரை அனுப்புகிறேன். எளிதாக இருக்குமாறு செய்யவும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-18",
+      "language": "ta",
+      "text": "நகைக்கடைக்கு பிரீமியம் தளம் வேண்டும். பட்ஜெட் சுமார் 25000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-19",
+      "language": "ta",
+      "text": "யோகா ஸ்டூடியோ: முகப்பு, அட்டவணை, தொடர்பு பக்கங்கள். 50% முன்பணம்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-20",
+      "language": "ta",
+      "text": "உடனடியாக ஒரு லேண்டிங் பக்கம் வேண்டும். தீபாவளிக்கு முன் வெளியிட வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-21",
+      "language": "ta",
+      "text": "வாடகை கார் நிறுவனத்திற்கு முகப்பு, வாகனங்கள், முன்பதிவு, தொடர்பு பக்கங்கள்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-22",
+      "language": "ta",
+      "text": "தளத்தின் அனைத்து உரைகளையும் நாங்களே தருவோம். 2 திருத்தங்கள் போதும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-23",
+      "language": "ta",
+      "text": "புதிய தயாரிப்புக்கு நவீன இணையதளம் சீக்கிரம் உருவாக்கவும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-24",
+      "language": "ta",
+      "text": "ரியல் எஸ்டேட் தளத்திற்கு பட்டியல் மற்றும் தொடர்பு பக்கம் உறுதி. ரூபாய் 40000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-25",
+      "language": "ta",
+      "text": "ஆசிரியர் தளம்: எளிய வடிவமைப்பு, விரைவில் தொடங்க வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-26",
+      "language": "ta",
+      "text": "ஆடை வடிவமைப்பு கடைக்கு 3 பக்கங்கள் மற்றும் கேலரி வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-27",
+      "language": "ta",
+      "text": "லோகோ இன்னும் தயாராக இல்லை. அடுத்த வாரம் உறுதி செய்கிறேன்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-28",
+      "language": "ta",
+      "text": "உடற்பயிற்சி கூடத்திற்கு முகப்பு, திட்டங்கள், தொடர்பு பக்கங்கள் தேவை.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "ta-29",
+      "language": "ta",
+      "text": "விரைவில் தகவல் தருகிறேன். தளம் நல்ல முறையில் இருக்க வேண்டும்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "ta-30",
+      "language": "ta",
+      "text": "இசை பள்ளிக்கு 4 பக்கங்கள் உறுதி. இறுதி ஒப்புதல் நிர்வாகி வழங்குவார்.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-01",
+      "language": "tanglish",
+      "text": "Enaku oru modern website venum quickly. Home page and contact page confirm. Logo next week anupren. Budget INR 20000, 50% advance.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-02",
+      "language": "tanglish",
+      "text": "Bakery ku website venum. Phone-la work aaganum. Launch seekiram pannanum.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-03",
+      "language": "tanglish",
+      "text": "Landing page confirm, WhatsApp button vaynum. Hosting vendam, domain iruku.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-04",
+      "language": "tanglish",
+      "text": "Clinic site venum: home, doctors, booking, contact pages. 2 revisions ok.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-05",
+      "language": "tanglish",
+      "text": "Oru simple clean site venum urgent-ah. Budget around 15k.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-06",
+      "language": "tanglish",
+      "text": "Restaurant ku menu page and contact page confirm. INR 18000, 50% advance.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-07",
+      "language": "tanglish",
+      "text": "Jewellery shop ku nice modern website venum. Diwali munadi launch pannanum.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-08",
+      "language": "tanglish",
+      "text": "Tuition center site: home, batches, results, contact. Photos naanga anupuvom.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-09",
+      "language": "tanglish",
+      "text": "Logo next week tharen, copy konjam later send panren. Fast ah mudinga.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-10",
+      "language": "tanglish",
+      "text": "Salon website venum, mobile responsive aaganum. Budget INR 16000 total.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-11",
+      "language": "tanglish",
+      "text": "Oru nalla attractive site venum. Cost apram pesikalam.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-12",
+      "language": "tanglish",
+      "text": "Photography portfolio: gallery page and contact form confirm. INR 12000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-13",
+      "language": "tanglish",
+      "text": "Gym ku website vaynum seekiram. Modern look venum.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-14",
+      "language": "tanglish",
+      "text": "Real estate site: listings, about, contact pages. Domain enga kitta iruku.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-15",
+      "language": "tanglish",
+      "text": "Car service ku simple landing page asap. Budget maybe 10k.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-16",
+      "language": "tanglish",
+      "text": "Boutique site: 4 pages confirm. 50% advance ippo, balance delivery apo.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-17",
+      "language": "tanglish",
+      "text": "Catering ku website venum, urgent launch pannanum. Photos next week.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-18",
+      "language": "tanglish",
+      "text": "Dental site: home, services, doctors, contact. 2 rounds revision include.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-19",
+      "language": "tanglish",
+      "text": "Coaching site konjam classy ah venum. Launch next month plan.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-20",
+      "language": "tanglish",
+      "text": "Tailor shop site confirm: home, catalogue, contact. Hosting vendam.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-21",
+      "language": "tanglish",
+      "text": "Event planner ku stylish website venum quickly. Logo cousin anupuvanga.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-22",
+      "language": "tanglish",
+      "text": "Yoga studio site: schedule and contact page confirm. INR 14000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-23",
+      "language": "tanglish",
+      "text": "Startup landing page venum, romba neat ah irukanum. Deadline asap.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-24",
+      "language": "tanglish",
+      "text": "Hardware shop site: home, products, contact pages. Client text kudupom.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-25",
+      "language": "tanglish",
+      "text": "Music class website vaynum. Next week details confirm panren.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-26",
+      "language": "tanglish",
+      "text": "Pet care site: home, services, booking, contact. Mobile la work aaganum.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-27",
+      "language": "tanglish",
+      "text": "Travel site venum seekiram. Budget suumar 25k, half now.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-28",
+      "language": "tanglish",
+      "text": "Accounting site: 4 pages confirm. Final sign-off Ramesh sir kuduparu.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "tanglish-29",
+      "language": "tanglish",
+      "text": "Architecture portfolio clean modern ah venum. Launch soon.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "tanglish-30",
+      "language": "tanglish",
+      "text": "Plumbing service site: services and contact page. WhatsApp button venum.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-01",
+      "language": "hi",
+      "text": "मुझे अपनी बेकरी के लिए वेबसाइट चाहिए। होमपेज और संपर्क पेज जरूरी है।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-02",
+      "language": "hi",
+      "text": "वेबसाइट जल्दी चाहिए। बजट 15000 रुपये, आधा एडवांस अभी दूंगा।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-03",
+      "language": "hi",
+      "text": "हमारी दुकान के लिए मोबाइल पर चलने वाली साइट बनाइए। लोगो अगले हफ्ते मिलेगा।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-04",
+      "language": "hi",
+      "text": "क्लीनिक के लिए 3 पेज चाहिए: होम, डॉक्टर, और संपर्क। 2 बार बदलाव ठीक हैं।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-05",
+      "language": "hi",
+      "text": "हमें एक सुंदर और आधुनिक वेबसाइट तुरंत चाहिए। बजट बाद में तय करेंगे।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-06",
+      "language": "hi",
+      "text": "रेस्टोरेंट वेबसाइट: मेनू, गैलरी, और संपर्क पेज। बजट 20000 रुपये।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-07",
+      "language": "hi",
+      "text": "सैलून के लिए सिंपल साइट जल्दी बना दो। लोगो अभी तैयार नहीं है।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-08",
+      "language": "hi",
+      "text": "कोचिंग सेंटर के 4 पेज पक्के हैं। डोमेन हमारे पास पहले से है।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-09",
+      "language": "hi",
+      "text": "डिजाइन अच्छा और प्रीमियम होना चाहिए। दिवाली से पहले लॉन्च करना है।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-10",
+      "language": "hi",
+      "text": "फोटोग्राफी पोर्टफोलियो के लिए गैलरी और कॉन्टैक्ट फॉर्म चाहिए। 50% एडवांस।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-11",
+      "language": "hi",
+      "text": "तुरंत एक लैंडिंग पेज चाहिए। टेक्स्ट अगले सप्ताह भेजूंगा।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-12",
+      "language": "hi",
+      "text": "जिम वेबसाइट: होम, प्लान, और संपर्क पेज। मोबाइल पर सही चलनी चाहिए।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-13",
+      "language": "hi",
+      "text": "बूटिक के लिए साफ-सुथरी वेबसाइट जल्दी चाहिए। कीमत लगभग 12000।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-14",
+      "language": "hi",
+      "text": "रियल एस्टेट साइट: लिस्टिंग, हमारे बारे में, और संपर्क पेज। 40000 रुपये।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-15",
+      "language": "hi",
+      "text": "होस्टिंग और डोमेन पर बाद में बात होगी। अभी काम शुरू कर दीजिए।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-16",
+      "language": "hi",
+      "text": "डेंटल क्लीनिक के लिए 4 पेज और व्हाट्सएप बटन चाहिए।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-17",
+      "language": "hi",
+      "text": "अगले महीने लॉन्च करना है। साइट बहुत बढ़िया और तेज होनी चाहिए।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-18",
+      "language": "hi",
+      "text": "योगा स्टूडियो: होम, समय-सारणी, और संपर्क पेज। 50% अभी दूंगा।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-19",
+      "language": "hi",
+      "text": "गहनों की दुकान के लिए आधुनिक वेबसाइट जल्दी बनानी है।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-20",
+      "language": "hi",
+      "text": "ट्यूशन सेंटर के सभी टेक्स्ट और फोटो हम खुद देंगे। 2 रिवीजन।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-21",
+      "language": "hi",
+      "text": "इवेंट प्लानर के लिए बढ़िया साइट ASAP चाहिए।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-22",
+      "language": "hi",
+      "text": "ट्रैवल एजेंसी: पैकेज, गैलरी, और संपर्क पेज पक्के हैं। 30000 रुपये।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-23",
+      "language": "hi",
+      "text": "फोटो अगले हफ्ते मिलेंगी। फिलहाल साधारण डिजाइन दिखाएं।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-24",
+      "language": "hi",
+      "text": "संगीत स्कूल: 4 पेज चाहिए। अंतिम मंजूरी निदेशक देंगे।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-25",
+      "language": "hi",
+      "text": "कार वॉश के लिए आसान वेबसाइट जल्दी चाहिए। बजट 10000 के आसपास।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-26",
+      "language": "hi",
+      "text": "टेलर शॉप: होम, कैटलॉग, और संपर्क पेज। होस्टिंग ग्राहक देगा।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-27",
+      "language": "hi",
+      "text": "नए उत्पाद के लिए आकर्षक लैंडिंग पेज तुरंत चाहिए।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-28",
+      "language": "hi",
+      "text": "प्लंबिंग सेवा: सेवाएं, क्षेत्र, और संपर्क पेज। व्हाट्सएप बटन जरूरी।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hi-29",
+      "language": "hi",
+      "text": "लोगो कजिन अगले हफ्ते भेजेगा। तब तक काम आगे बढ़ाएं।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hi-30",
+      "language": "hi",
+      "text": "अकाउंटिंग फर्म के लिए 4 पेज पक्के हैं। कुल बजट 25000 रुपये।",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-01",
+      "language": "hinglish",
+      "text": "Hume simple landing page aur WhatsApp button chahiye. Deadline ASAP hai. Budget 12000 INR total.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-02",
+      "language": "hinglish",
+      "text": "Meri bakery ke liye website chaiye, phone par chalna chahiye. 2 revisions included.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-03",
+      "language": "hinglish",
+      "text": "Homepage aur contact page confirm hai. Logo next week bhejenge, advance 50%.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-04",
+      "language": "hinglish",
+      "text": "Clinic site chahiye: home, doctors, booking, contact pages. Budget INR 25000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-05",
+      "language": "hinglish",
+      "text": "Oru clean modern site urgent chahiye. Diwali se pehle launch karna hai.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-06",
+      "language": "hinglish",
+      "text": "Restaurant ke liye menu aur contact page confirm hai. Domain already hai.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-07",
+      "language": "hinglish",
+      "text": "Salon website banana hai jaldi. Design classy aur fresh chahiye.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-08",
+      "language": "hinglish",
+      "text": "Coaching site: home, courses, results, contact pages. 50% advance kickoff pe.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-09",
+      "language": "hinglish",
+      "text": "Logo next week bhejunga, content thoda later milega. Fast kar do.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-10",
+      "language": "hinglish",
+      "text": "Photography portfolio: gallery aur contact form confirm. INR 15000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-11",
+      "language": "hinglish",
+      "text": "Gym ke liye nice landing page chaiye ASAP. Budget around 10k.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-12",
+      "language": "hinglish",
+      "text": "Real estate site: listings, about, contact. Hosting client dega.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-13",
+      "language": "hinglish",
+      "text": "Jewellery shop ke liye premium site chahiye. Launch next month.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-14",
+      "language": "hinglish",
+      "text": "Dental clinic: 4 pages aur WhatsApp button confirm. 2 revisions.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-15",
+      "language": "hinglish",
+      "text": "Boutique website jaldi chahiye. Price baad me discuss karenge.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-16",
+      "language": "hinglish",
+      "text": "Tuition center: home, batches, contact pages. Text hum provide karenge.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-17",
+      "language": "hinglish",
+      "text": "Event planner site stylish honi chahiye. Photos coming soon.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-18",
+      "language": "hinglish",
+      "text": "Yoga studio: schedule, instructors, contact pages. INR 14000 total.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-19",
+      "language": "hinglish",
+      "text": "Startup landing page urgent chahiye. Simple aur modern rakho.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-20",
+      "language": "hinglish",
+      "text": "Travel agency: packages, gallery, contact confirm. 50% advance.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-21",
+      "language": "hinglish",
+      "text": "Catering business ke liye website jaldi chaiye. Budget maybe 12k.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-22",
+      "language": "hinglish",
+      "text": "Tailor shop site: home, catalogue, contact. Mobile responsive.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-23",
+      "language": "hinglish",
+      "text": "Car detailing site sleek aur clean chahiye. Launch soon.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-24",
+      "language": "hinglish",
+      "text": "Accounting firm: 4 pages confirm. Final sign-off Ramesh sir denge.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-25",
+      "language": "hinglish",
+      "text": "Music school website next week details denge. Urgent hai.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-26",
+      "language": "hinglish",
+      "text": "Pet care site: home, services, booking, contact. INR 16000.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-27",
+      "language": "hinglish",
+      "text": "Hardware shop site simple chahiye ASAP. Copy ready nahi hai.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-28",
+      "language": "hinglish",
+      "text": "Plumbing site: services, areas, contact pages. WhatsApp button.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    },
+    {
+      "id": "hinglish-29",
+      "language": "hinglish",
+      "text": "Architecture portfolio nice modern chahiye. Deadline flexible hai.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": true
+    },
+    {
+      "id": "hinglish-30",
+      "language": "hinglish",
+      "text": "Furniture store: home, catalog, contact pages. Domain client owned.",
+      "expectedConfirmedSlots": [],
+      "expectedHasVagueFlag": false
+    }
+  ]
+}
