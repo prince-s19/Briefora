@@ -6,12 +6,14 @@ import { join } from 'node:path';
  * Ensures no VITE_-prefixed secret names or known API key formats appear in client code or built dist/.
  */
 const FORBIDDEN_PATTERNS = [
-  /VITE_(?:GEMINI|GROQ|JEV|API_KEY|SECRET|TOKEN)/,
+  /VITE_(?:GEMINI|GROQ|LAYA|JEV|API_KEY|SECRET|TOKEN)/,
   /GEMINI_API_KEY/,
   /GROQ_API_KEY/,
+  /LAYA_API_KEY/,
   /JEV_API_KEY/,
   /AIza[0-9A-Za-z_-]{35}/,
   /gsk_[0-9A-Za-z]{20,}/,
+  /lsk_live_[0-9A-Za-z_-]{15,}/,
 ];
 
 const TARGET_DIRS = ['src', 'dist'];

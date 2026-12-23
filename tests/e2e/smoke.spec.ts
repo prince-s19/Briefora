@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 import LZString from 'lz-string';
 
-test('starts on landing page -> Get Started -> Request workspace -> analyze -> review -> brief -> client link', async ({
+test('starts on landing page -> Get Started -> Chat -> analyze -> review -> brief -> client link', async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Briefora' }).first()).toBeVisible();
+  await expect(page.getByText('Briefora').first()).toBeVisible();
   await expect(page.getByText(/Quote-or-Drop/).first()).toBeVisible();
   await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Unclear', { exact: true }).first()).toBeVisible();
@@ -19,30 +19,28 @@ test('starts on landing page -> Get Started -> Request workspace -> analyze -> r
   await expect(page.getByRole('heading', { name: /What did the client send\?/ })).toBeVisible();
 
   await page.getByRole('button', { name: /AI: On \(masked\)/ }).click();
-  await page
-    .getByPlaceholder(/Paste a client request/)
-    .fill(
-      'We need 5 pages: home, menu, gallery, about, contact. Budget is INR 15000 with 50% advance. Launch ASAP please.',
-    );
-  await page.getByRole('button', { name: /Send/i }).click();
+  const messageInput = page.getByRole('textbox', { name: 'Message input' }).first();
+  await messageInput.click();
+  await messageInput.fill(
+    'We need 5 pages: home, menu, gallery, about, contact. Budget is INR 15000 with 50% advance. Launch ASAP please.',
+  );
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
 
   await expect(page.getByRole('button', { name: 'Open full Review' })).toBeVisible();
   await page.getByRole('button', { name: 'Open full Review' }).click();
 
-  await expect(
-    page.getByRole('heading', { name: /Review Extracted Points — Quick Brief/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Review Extracted Points/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Original request text' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Set Unclear' }).first().click();
   await page.getByRole('button', { name: 'Proceed to brief' }).click();
 
-  await expect(page.getByRole('heading', { name: /Project Brief — Quick Brief/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Project Brief/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Deliverables Checklist' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Ranked Client Questions/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Create client link' }).click();
-  await expect(page.locator('#brief-generated-client-link')).toHaveValue(/#q=/);
+  await expect(page.locator('input[value*="#q="]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Open client link' }).click();
 
   await expect(page.getByRole('heading', { name: 'Client Answer Link' })).toBeVisible();
