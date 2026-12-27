@@ -107,6 +107,10 @@ export type DocxExportAdapter = (
   brief: ComposedBriefDocument,
   options?: Partial<ExportDocumentOptions>,
 ) => Promise<Uint8Array>;
+export type DocxEvidenceExportAdapter = (
+  pack: EvidencePackDocument,
+  options?: Partial<ExportDocumentOptions>,
+) => Promise<Uint8Array>;
 export type PdfBriefExportAdapter = (
   brief: ComposedBriefDocument,
   options?: Partial<ExportDocumentOptions>,
@@ -122,6 +126,7 @@ export type PdfChangeOrderExportAdapter = (
 
 export interface DocumentExporterHooks {
   loadDocxBriefExporter?: () => Promise<DocxExportAdapter>;
+  loadDocxEvidenceExporter?: () => Promise<DocxEvidenceExportAdapter>;
   loadPdfBriefExporter?: () => Promise<PdfBriefExportAdapter>;
   loadPdfEvidenceExporter?: () => Promise<PdfEvidenceExportAdapter>;
   loadPdfChangeOrderExporter?: () => Promise<PdfChangeOrderExportAdapter>;
@@ -700,6 +705,22 @@ export async function exportEvidencePackToPdf(
     throw new ExporterNotAvailableError('pdf');
   }
   const exporter = await active.loadPdfEvidenceExporter();
+  return exporter(pack, options);
+}
+
+/**
+ * Exports an Evidence Pack to DOCX via the lazy-loaded DOCX adapter (F21).
+ */
+export async function exportEvidencePackToDocx(
+  pack: EvidencePackDocument,
+  hooks?: DocumentExporterHooks,
+  options?: Partial<ExportDocumentOptions>,
+): Promise<Uint8Array> {
+  const active = hooks ?? registeredExporters;
+  if (!active.loadDocxEvidenceExporter) {
+    throw new ExporterNotAvailableError('docx');
+  }
+  const exporter = await active.loadDocxEvidenceExporter();
   return exporter(pack, options);
 }
 

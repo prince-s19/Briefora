@@ -63,6 +63,7 @@ import {
   downloadFileInBrowser,
   exportChangeOrderPdf,
   exportEvidencePackDocument,
+  exportEvidencePackDocxDocument,
   formatEvidenceMarkdown,
   readCoBrandingConfig,
   runExportPreFlightPiiCheck,
@@ -1014,6 +1015,24 @@ export function ChangesScreen({
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to export evidence pack.');
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleExportEvidenceDocx(): Promise<void> {
+    setBusyAction('export_evidence_docx');
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const result = await exportEvidencePack(store, project.id);
+      const docxFile = await exportEvidencePackDocxDocument(result.pack, buildExportOptions());
+      downloadFileInBrowser(docxFile.filename, docxFile.content, docxFile.mimeType);
+      setStatusMessage(
+        `Evidence pack DOCX exported with ${pluralize(result.pack.events.length, 'audit event')}.`,
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to export DOCX evidence pack.');
     } finally {
       setBusyAction(null);
     }
@@ -2628,6 +2647,19 @@ export function ChangesScreen({
               loading={busyAction === 'export_evidence'}
               onClick={() => {
                 void handleExportEvidence();
+              }}
+            />
+            <BentoActionTile
+              title="Evidence Pack DOCX"
+              description="Editable Word version of the chronological evidence pack with financial totals and audit notes."
+              icon={<FileCheck2 size={22} aria-hidden="true" />}
+              tone="blue"
+              badgeText=".docx"
+              ctaLabel="Download Evidence DOCX"
+              disabled={busyAction !== null}
+              loading={busyAction === 'export_evidence_docx'}
+              onClick={() => {
+                void handleExportEvidenceDocx();
               }}
             />
             <BentoActionTile

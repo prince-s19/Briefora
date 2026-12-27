@@ -6,6 +6,7 @@ import {
   exportBriefToMarkdown,
   exportBriefToPlainText,
   exportChangeOrderToPdf,
+  exportEvidencePackToDocx,
   formatEvidencePackMarkdown,
   type ChangeOrderDocument,
   type ComposedBriefDocument,
@@ -30,8 +31,10 @@ const localFontHooks = {
       ),
     ),
   loadBrandLogo: () =>
+    Promise.resolve(readFileSync(path.resolve('public/assets/brand/briefora_report_logo_v2.png'))),
+  loadHolographicSeal: () =>
     Promise.resolve(
-      readFileSync(path.resolve('public/assets/brand/briefora_combination_transparent.png')),
+      readFileSync(path.resolve('public/assets/brand/briefora_holographic_seal.png')),
     ),
   loadBrandSymbol: () =>
     Promise.resolve(
@@ -146,6 +149,7 @@ describe('Lazy document adapters (F03, F14, F21, F28)', () => {
     expect(typeof exporters.loadPdfEvidenceExporter).toBe('function');
     expect(typeof exporters.loadPdfChangeOrderExporter).toBe('function');
     expect(typeof exporters.loadDocxBriefExporter).toBe('function');
+    expect(typeof exporters.loadDocxEvidenceExporter).toBe('function');
   });
 
   it('exports valid PDF bytes for both Brief and Evidence Pack', async () => {
@@ -494,6 +498,110 @@ describe('Lazy document adapters (F03, F14, F21, F28)', () => {
     expect(evParsed.fullText).not.toContain('change_accepted');
     expect(evParsed.fullText).toContain('26 Dec 2026, 02:15 PM');
   }, 30_000);
+
+  it('exports Evidence Pack DOCX with chronological oldest-first events and financial totals (Brand Kit v2)', async () => {
+    const exporters = createDefaultExporterHooks(localFontHooks);
+    const unorderedPack: EvidencePackDocument = {
+      ...sampleEvidencePack,
+      events: [
+        {
+          id: 'ev-late',
+          timestampIso: '2026-12-25T16:00:00.000Z',
+          createdAt: 1_798_214_400_000,
+          type: 'change_rejected',
+          summary: 'Second later event rejected',
+          quote: 'Skip custom blog for now.',
+        },
+        {
+          id: 'ev-early',
+          timestampIso: '2026-12-20T09:00:00.000Z',
+          createdAt: 1_797_757_200_000,
+          type: 'change_accepted',
+          summary: 'First earlier event accepted',
+          quote: 'Add WhatsApp button.',
+          rateUsed: 1000,
+          amount: 4000,
+        },
+      ],
+    };
+
+    const docxBytes = await exportEvidencePackToDocx(unorderedPack, exporters, {
+      audienceMode: 'internal_audit',
+      auditChainHead: 'e'.repeat(64),
+    });
+    expect(docxBytes[0]).toBe(0x50);
+    expect(docxBytes[1]).toBe(0x4b);
+
+    const mammoth = await import('mammoth');
+    const extracted = await mammoth.extractRawText({ buffer: Buffer.from(docxBytes) });
+    expect(extracted.value).toContain('Project evidence pack');
+    expect(extracted.value).toContain('INR 4000');
+    expect(extracted.value).toContain('1 accepted · 1 rejected');
+    expect(extracted.value).toContain('First earlier event accepted');
+    expect(extracted.value).toContain('Second later event rejected');
+    expect(extracted.value.indexOf('First earlier event accepted')).toBeLessThan(
+      extracted.value.indexOf('Second later event rejected'),
+    );
+    expect(extracted.value).not.toContain('{{');
+    expect(extracted.value).not.toContain('}}');
+  }, 20_000);
+
+  it('covers all 7 change-order states, empty/partial projects, long names, and zero placeholders', async () => {
+    const exporters = createDefaultExporterHooks(localFontHooks);
+    const allStates = [
+      'draft',
+      'pending_approval',
+      'approved',
+      'sent_to_client',
+      'accepted',
+      'rejected',
+      'withdrawn',
+    ] as const;
+
+    for (const state of allStates) {
+      const pdfBytes = await exportChangeOrderToPdf(
+        {
+          ...sampleChangeOrder,
+          id: `CO-${state.toUpperCase()}`,
+          state,
+          projectName: 'Enterprise Multi-Region Retail Platform Rebuild & Seasonal Campaign Portal',
+          clientLabel: 'Sri Venkateswara Heritage Confectionery & Bakery Private Limited',
+        },
+        { audienceMode: 'client_safe', includeQr: true, includeSignOff: false },
+        exporters,
+      );
+      const parsed = await extractPdfText(pdfBytes);
+      expect(parsed.fullText).toContain('Change order');
+      expect(parsed.fullText).toContain(`CO-${state.toUpperCase()}`);
+      expect(parsed.fullText).not.toContain('{{');
+      expect(parsed.fullText).not.toContain('}}');
+    }
+
+    if (!exporters.loadPdfBriefExporter) {
+      throw new Error('Expected PDF brief exporter');
+    }
+    const emptyBriefPdf = await (
+      await exporters.loadPdfBriefExporter()
+    )({
+      projectTitle: 'Partial Draft Project',
+      clientLabel: '',
+      scopeConfirmed: [],
+      paymentConfirmed: [],
+      timeline: '',
+      clientResponsibilities: [],
+      styleNotes: '',
+      otherNotes: [],
+      checklist: [],
+      questions: [],
+      readiness: 'not_ready',
+    });
+    const emptyParsed = await extractPdfText(emptyBriefPdf);
+    expect(emptyParsed.fullText).toContain('To be confirmed');
+    expect(emptyParsed.fullText).not.toContain('{{');
+    expect(emptyParsed.fullText).not.toContain('}}');
+    // Unverified empty draft must not claim "Verified with Briefora"
+    expect(emptyParsed.fullText).not.toContain('Verified with Briefora');
+  }, 45_000);
 
   it('keeps PDF, DOCX, and Markdown strictly English-only when user text has no Tamil/Hindi script', async () => {
     const exporters = createDefaultExporterHooks(localFontHooks);

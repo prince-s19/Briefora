@@ -30,6 +30,7 @@ import {
   exportBriefToPdf,
   exportBriefToPlainText,
   exportChangeOrderToPdf,
+  exportEvidencePackToDocx,
   exportEvidencePackToPdf,
   formatEvidencePackMarkdown,
   registerDocumentExporters,
@@ -253,6 +254,23 @@ export async function exportEvidencePackDocument(
   return {
     filename: `${baseName}-evidence.pdf`,
     mimeType: 'application/pdf',
+    content: bytes,
+  };
+}
+
+/**
+ * F21: exportEvidencePackDocxDocument — Exports an evidence pack DOCX with filename and MIME metadata.
+ */
+export async function exportEvidencePackDocxDocument(
+  pack: EvidencePackDocument,
+  options?: Partial<ExportDocumentOptions>,
+  hooks?: DocumentExporterHooks,
+): Promise<ExportedBriefFile> {
+  const baseName = sanitizeFilenameBase(pack.projectName);
+  const bytes = await exportEvidencePackToDocx(pack, hooks, options);
+  return {
+    filename: `${baseName}-evidence.docx`,
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     content: bytes,
   };
 }

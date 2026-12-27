@@ -43,10 +43,27 @@ import type { DocumentParserHooks } from './parsers';
  * only when the user actually imports or exports a document (zero initial bundle impact).
  */
 
-const BRAND_LOGO_URL = '/assets/brand/briefora_combination_transparent.png';
+const BRAND_LOGO_URL = '/assets/brand/briefora_report_logo_v2.png';
+const BRAND_HOLO_SEAL_URL = '/assets/brand/briefora_holographic_seal.png';
 const BRAND_SYMBOL_URL = '/assets/brand/briefora_symbol_transparent.png';
 const BRAND_LOGO_ASPECT_RATIO = 4968 / 1044;
-const BRAND_SYMBOL_ASPECT_RATIO = 1008 / 1044;
+const BRAND_HOLO_SEAL_ASPECT_RATIO = 1267 / 1136;
+
+const MM_TO_PT = 72 / 25.4;
+const V2_MARGIN_LEFT_PT = 17 * MM_TO_PT;
+const V2_MARGIN_RIGHT_PT = 17 * MM_TO_PT;
+const V2_MARGIN_TOP_PT = 18 * MM_TO_PT;
+const V2_MARGIN_BOTTOM_PT = 19 * MM_TO_PT;
+
+const V2_HEX = {
+  ink: '15191D',
+  slate: '52616B',
+  muted: '6B747B',
+  line: 'D9DEDF',
+  surface: 'F4F6F5',
+  tableHeader: 'EEF3F5',
+  white: 'FFFFFF',
+} as const;
 
 const EDITORIAL_FONT_URLS = {
   sans: '/assets/fonts/InstrumentSans-Regular.ttf',
@@ -221,6 +238,7 @@ export interface PdfFontLoaderHooks {
   loadTamilFont?: () => Promise<ArrayBuffer | Uint8Array>;
   loadDevanagariFont?: () => Promise<ArrayBuffer | Uint8Array>;
   loadBrandLogo?: () => Promise<ArrayBuffer | Uint8Array | null>;
+  loadHolographicSeal?: () => Promise<ArrayBuffer | Uint8Array | null>;
   loadBrandSymbol?: () => Promise<ArrayBuffer | Uint8Array | null>;
   loadEditorialFont?: (fileName: string) => Promise<ArrayBuffer | Uint8Array | null>;
 }
@@ -292,6 +310,7 @@ interface PdfFontSet {
 
 interface PdfImageAssets {
   combinationLogo: PDFImage | null;
+  holographicSeal: PDFImage | null;
   symbolLogo: PDFImage | null;
   studioLogo: PDFImage | null;
   studioLogoAspect: number;
@@ -308,6 +327,7 @@ interface PdfPalette {
   ruleHair: RGB;
   washFog: RGB;
   washAlt: RGB;
+  tableHeader: RGB;
   white: RGB;
 }
 
@@ -324,6 +344,7 @@ interface PdfRenderContext {
   pageWidth: number;
   pageHeight: number;
   margin: number;
+  marginRight: number;
   topMarginPage1: number;
   topMarginRunning: number;
   bottomMargin: number;
@@ -334,6 +355,8 @@ interface PdfRenderContext {
   runningTitle: string;
   generatedLabel: string;
   footerBrandText: string;
+  isProjectBrief?: boolean;
+  isVerifiedRecord?: boolean;
   watermarkLabel?: string;
   sectionCounter: number;
 }
@@ -608,6 +631,7 @@ async function createPdfContext(
   watermarkLabel: string | undefined,
   generatedAtInput: string | number | Date | undefined,
   fontHooks?: PdfFontLoaderHooks,
+  meta?: { isProjectBrief?: boolean; isVerifiedRecord?: boolean },
 ): Promise<PdfRenderContext> {
   const {
     PDFDocument,
@@ -628,8 +652,9 @@ async function createPdfContext(
   const fullCorpus = `${corpusText}\n${runningTitle}\n${coBrandStudio ?? ''}\n${options.freelancerName ?? ''}\n${options.clientOrCompanyName ?? ''}\n${options.typedSignature ?? ''}`;
   const fonts = await loadAllFonts(pdfDoc, StandardFonts, fullCorpus, fontHooks);
 
-  const [comboBytes, symbolBytes] = await Promise.all([
+  const [comboBytes, sealBytes, symbolBytes] = await Promise.all([
     resolveAssetBytes(BRAND_LOGO_URL, fontHooks?.loadBrandLogo),
+    resolveAssetBytes(BRAND_HOLO_SEAL_URL, fontHooks?.loadHolographicSeal),
     resolveAssetBytes(BRAND_SYMBOL_URL, fontHooks?.loadBrandSymbol),
   ]);
 
@@ -639,6 +664,15 @@ async function createPdfContext(
       combinationLogo = await pdfDoc.embedPng(comboBytes);
     } catch {
       combinationLogo = null;
+    }
+  }
+
+  let holographicSeal: PDFImage | null = null;
+  if (sealBytes) {
+    try {
+      holographicSeal = await pdfDoc.embedPng(sealBytes);
+    } catch {
+      holographicSeal = null;
     }
   }
 
@@ -681,28 +715,34 @@ async function createPdfContext(
     }
   }
 
+  // Exact Briefora Report Exports Brand Kit v2 palette (DESIGN_TOKENS.json)
   const palette: PdfPalette = {
-    black: rgb(0.05, 0.05, 0.05),
-    body: rgb(0.14, 0.14, 0.14),
-    slate: rgb(0.32, 0.32, 0.32),
-    ash: rgb(0.48, 0.48, 0.48),
-    ruleDark: rgb(0.12, 0.12, 0.12),
-    ruleHair: rgb(0.8, 0.8, 0.8),
-    washFog: rgb(0.945, 0.945, 0.945),
-    washAlt: rgb(0.98, 0.98, 0.98),
-    white: rgb(1, 1, 1),
+    black: rgb(21 / 255, 25 / 255, 29 / 255), // #15191D ink
+    body: rgb(21 / 255, 25 / 255, 29 / 255), // #15191D ink
+    slate: rgb(82 / 255, 97 / 255, 107 / 255), // #52616B slate
+    ash: rgb(107 / 255, 116 / 255, 123 / 255), // #6B747B muted
+    ruleDark: rgb(21 / 255, 25 / 255, 29 / 255), // #15191D ink rule
+    ruleHair: rgb(217 / 255, 222 / 255, 223 / 255), // #D9DEDF line
+    washFog: rgb(244 / 255, 246 / 255, 245 / 255), // #F4F6F5 surface
+    washAlt: rgb(250 / 255, 251 / 255, 251 / 255), // subtle alternating row
+    tableHeader: rgb(238 / 255, 243 / 255, 245 / 255), // #EEF3F5 table_header
+    white: rgb(1, 1, 1), // #FFFFFF
   };
 
-  const pageWidth = 595.28; // A4
+  const pageWidth = 595.28; // A4 portrait
   const pageHeight = 841.89;
-  const margin = 46;
-  const contentWidth = pageWidth - margin * 2;
+  const margin = V2_MARGIN_LEFT_PT;
+  const marginRight = V2_MARGIN_RIGHT_PT;
+  const contentWidth = pageWidth - margin - marginRight;
   const snapshotSuffix =
     options.snapshotVersion !== undefined ? ` · Snapshot v${String(options.snapshotVersion)}` : '';
   const safeRunningTitle = `${runningTitle}${snapshotSuffix}`;
+  const isVerifiedRecord = Boolean(meta?.isVerifiedRecord);
   const footerBrandText = coBrandStudio
-    ? `${coBrandStudio} · Verified with Briefora`
-    : 'Verified with Briefora · Local-first';
+    ? `${coBrandStudio} · ${isVerifiedRecord ? 'Verified with Briefora' : 'Briefora'}`
+    : isVerifiedRecord
+      ? 'Verified with Briefora · Local-first'
+      : 'Briefora · Local-first';
   const generatedLabel = formatReportDateTime(generatedAtInput ?? options.generatedAtIso);
 
   const ctx: PdfRenderContext = {
@@ -716,6 +756,7 @@ async function createPdfContext(
     fonts,
     assets: {
       combinationLogo,
+      holographicSeal,
       symbolLogo,
       studioLogo,
       studioLogoAspect,
@@ -725,16 +766,19 @@ async function createPdfContext(
     pageWidth,
     pageHeight,
     margin,
-    topMarginPage1: 42,
-    topMarginRunning: 64,
-    bottomMargin: 56,
+    marginRight,
+    topMarginPage1: V2_MARGIN_TOP_PT,
+    topMarginRunning: V2_MARGIN_TOP_PT + 18,
+    bottomMargin: V2_MARGIN_BOTTOM_PT,
     contentWidth,
     page: undefined as unknown as PDFPage,
-    cursorY: pageHeight - 42,
+    cursorY: pageHeight - V2_MARGIN_TOP_PT,
     docTypeTag,
     runningTitle: safeRunningTitle,
     generatedLabel,
     footerBrandText,
+    isProjectBrief: Boolean(meta?.isProjectBrief),
+    isVerifiedRecord,
     ...(watermarkLabel ? { watermarkLabel } : {}),
     sectionCounter: 0,
   };
@@ -744,9 +788,12 @@ async function createPdfContext(
 }
 
 /**
- * Draws the crisp Swiss editorial masthead on Page 1:
- * logo/co-branding bar, structural rule, monospace eyebrow + pill badge, bold title,
- * and 2-column metadata grid (Prepared For, Prepared By, Generated, Snapshot/Status).
+ * Draws the Brand Kit v2 first-page masthead:
+ * - Official Briefora combination logo left (54 mm Project Brief / 43 mm other reports)
+ * - Original holographic verification seal right (31 mm Project Brief / 25 mm other reports)
+ *   shown strictly when `includeVerifiedSeal !== false` and underlying record is verified.
+ * - Uppercase slate eyebrow, 25 pt bold title, muted 9 pt subtitle, crisp #15191D rule,
+ *   and shaded #F4F6F5 2-pair × 3-row metadata grid.
  */
 function drawEditorialMasthead(
   ctx: PdfRenderContext,
@@ -755,11 +802,7 @@ function drawEditorialMasthead(
     eyebrow: string;
     title: string;
     subtitle?: string;
-    preparedFor: string;
-    preparedBy: string;
-    pillText?: string;
-    rightMetaLabel: string;
-    rightMetaValue: string;
+    metaRows: readonly [{ label: string; value: string }, { label: string; value: string }][];
   },
 ): void {
   const { palette, fonts, assets } = ctx;
@@ -768,266 +811,281 @@ function drawEditorialMasthead(
       ? options.coBranding.studioName.trim()
       : undefined;
 
+  const isBrief = Boolean(ctx.isProjectBrief);
+  const logoTargetW = (isBrief ? 54 : 43) * MM_TO_PT;
+  const sealTargetW = (isBrief ? 31 : 25) * MM_TO_PT;
+  const sealDrawH = sealTargetW / BRAND_HOLO_SEAL_ASPECT_RATIO;
+  const logoDrawH = logoTargetW / BRAND_LOGO_ASPECT_RATIO;
+  const showHolographicSeal =
+    options.includeVerifiedSeal !== false &&
+    ctx.isVerifiedRecord &&
+    Boolean(assets.holographicSeal);
+
+  const bandH = showHolographicSeal ? Math.max(logoDrawH, sealDrawH) : Math.max(logoDrawH, 28);
   const topY = ctx.cursorY;
-  let brandBarH = 0;
+  const rightEdge = ctx.pageWidth - ctx.marginRight;
 
   if (coBrandStudio) {
     let leftX = ctx.margin;
+    const centerY = topY - bandH / 2;
     if (assets.studioLogo) {
-      const maxH = 22;
-      const drawW = Math.min(108, maxH * assets.studioLogoAspect);
+      const maxH = 26;
+      const drawW = Math.min(112, maxH * assets.studioLogoAspect);
       const drawH = drawW / assets.studioLogoAspect;
       ctx.page.drawImage(assets.studioLogo, {
         x: leftX,
-        y: topY - drawH,
+        y: centerY - drawH / 2,
         width: drawW,
         height: drawH,
       });
-      leftX += drawW + 8;
-      brandBarH = Math.max(brandBarH, drawH);
+      leftX += drawW + 10;
     }
-    drawMixedText(ctx.page, coBrandStudio, leftX, topY - 4, 12.5, 'sansBold', fonts, palette.black);
-    brandBarH = Math.max(brandBarH, 22);
-
-    const credit = 'Verified with Briefora';
-    const creditW = measureMixedWidth(credit, 7, 'mono', fonts);
     drawMixedText(
       ctx.page,
-      credit,
-      ctx.pageWidth - ctx.margin - creditW,
-      topY - 1,
-      7,
-      'mono',
+      coBrandStudio,
+      leftX,
+      centerY + 8,
+      13,
+      'sansBold',
       fonts,
-      palette.ash,
+      palette.black,
     );
     if (assets.combinationLogo) {
-      const logoH = 12;
-      const logoW = logoH * BRAND_LOGO_ASPECT_RATIO;
+      const smallLogoW = Math.min(logoTargetW * 0.72, 110);
+      const smallLogoH = smallLogoW / BRAND_LOGO_ASPECT_RATIO;
       ctx.page.drawImage(assets.combinationLogo, {
-        x: ctx.pageWidth - ctx.margin - logoW,
-        y: topY - 11 - logoH,
-        width: logoW,
-        height: logoH,
+        x: leftX,
+        y: centerY - 6 - smallLogoH,
+        width: smallLogoW,
+        height: smallLogoH,
       });
-      brandBarH = Math.max(brandBarH, 24);
     }
   } else if (assets.combinationLogo) {
-    const logoH = 18;
-    const logoW = logoH * BRAND_LOGO_ASPECT_RATIO;
     ctx.page.drawImage(assets.combinationLogo, {
       x: ctx.margin,
-      y: topY - logoH,
-      width: logoW,
-      height: logoH,
+      y: topY - bandH / 2 - logoDrawH / 2,
+      width: logoTargetW,
+      height: logoDrawH,
     });
-    brandBarH = Math.max(brandBarH, logoH);
-
-    if (spec.pillText) {
-      const pillLabel = sanitizeLatinForWinAnsi(spec.pillText.toUpperCase());
-      const pillW = fonts.monoBold.widthOfTextAtSize(pillLabel, 7.2) + 16;
-      const pillH = 18;
-      const pillX = ctx.pageWidth - ctx.margin - pillW;
-      const pillY = topY - pillH;
-      ctx.page.drawRectangle({
-        x: pillX,
-        y: pillY,
-        width: pillW,
-        height: pillH,
-        color: palette.washFog,
-        borderColor: palette.ruleDark,
-        borderWidth: 0.85,
-      });
-      ctx.page.drawText(pillLabel, {
-        x: pillX + 8,
-        y: pillY + 6,
-        size: 7.2,
-        font: fonts.monoBold,
-        color: palette.black,
-      });
-      brandBarH = Math.max(brandBarH, pillH);
-    }
   }
 
-  ctx.cursorY -= Math.max(brandBarH, 16) + 10;
+  if (showHolographicSeal && assets.holographicSeal) {
+    ctx.page.drawImage(assets.holographicSeal, {
+      x: rightEdge - sealTargetW,
+      y: topY - bandH / 2 - sealDrawH / 2,
+      width: sealTargetW,
+      height: sealDrawH,
+    });
+  }
 
-  // Primary structural equator rule
-  ctx.page.drawLine({
-    start: { x: ctx.margin, y: ctx.cursorY },
-    end: { x: ctx.pageWidth - ctx.margin, y: ctx.cursorY },
-    thickness: 1.0,
-    color: palette.ruleDark,
-  });
-  ctx.cursorY -= 14;
+  ctx.cursorY -= bandH + 14;
 
-  // Eyebrow tag (left) + right-aligned secondary pill when co-branded
+  // Eyebrow kicker (7 pt uppercase slate)
   drawMixedText(
     ctx.page,
-    spec.eyebrow,
+    spec.eyebrow.toUpperCase(),
     ctx.margin,
     ctx.cursorY,
-    7.6,
-    'monoBold',
+    7,
+    'sansBold',
     fonts,
-    palette.ash,
+    palette.slate,
   );
-  if (spec.pillText && coBrandStudio) {
-    const pillLabel = sanitizeLatinForWinAnsi(spec.pillText.toUpperCase());
-    const pillW = fonts.monoBold.widthOfTextAtSize(pillLabel, 7) + 12;
-    const pillX = ctx.pageWidth - ctx.margin - pillW;
-    ctx.page.drawRectangle({
-      x: pillX,
-      y: ctx.cursorY - 12,
-      width: pillW,
-      height: 15,
-      color: palette.washFog,
-      borderColor: palette.ruleDark,
-      borderWidth: 0.7,
-    });
-    ctx.page.drawText(pillLabel, {
-      x: pillX + 6,
-      y: ctx.cursorY - 7.5,
-      size: 7,
-      font: fonts.monoBold,
-      color: palette.black,
-    });
-  }
-  ctx.cursorY -= 15;
+  ctx.cursorY -= 12;
 
-  // Monumental title
-  const titleLines = wrapTextMeasured(spec.title, ctx.contentWidth, 20, 'sansBold', fonts);
+  // Monumental v2 title (25 pt bold)
+  const titleLines = wrapTextMeasured(spec.title, ctx.contentWidth, 25, 'sansBold', fonts);
   for (const line of titleLines) {
-    drawMixedText(ctx.page, line, ctx.margin, ctx.cursorY, 20, 'sansBold', fonts, palette.black);
-    ctx.cursorY -= 24;
+    drawMixedText(ctx.page, line, ctx.margin, ctx.cursorY, 25, 'sansBold', fonts, palette.black);
+    ctx.cursorY -= 29;
   }
 
   if (spec.subtitle) {
     ctx.cursorY -= 1;
-    const subLines = wrapTextMeasured(spec.subtitle, ctx.contentWidth, 10.5, 'sans', fonts);
+    const subLines = wrapTextMeasured(spec.subtitle, ctx.contentWidth, 9, 'sans', fonts);
     for (const line of subLines) {
-      drawMixedText(ctx.page, line, ctx.margin, ctx.cursorY, 10.5, 'sans', fonts, palette.slate);
-      ctx.cursorY -= 14;
+      drawMixedText(ctx.page, line, ctx.margin, ctx.cursorY, 9, 'sans', fonts, palette.ash);
+      ctx.cursorY -= 13;
     }
   }
 
-  ctx.cursorY -= 8;
+  ctx.cursorY -= 9;
 
-  // 2-column archival metadata grid
-  const gridH = 52;
-  const halfW = ctx.contentWidth / 2;
+  // Primary horizontal rule (#15191D)
   ctx.page.drawLine({
     start: { x: ctx.margin, y: ctx.cursorY },
-    end: { x: ctx.pageWidth - ctx.margin, y: ctx.cursorY },
-    thickness: 0.6,
+    end: { x: rightEdge, y: ctx.cursorY },
+    thickness: 1.2,
+    color: palette.ruleDark,
+  });
+  ctx.cursorY -= 12;
+
+  // Shaded #F4F6F5 2-pair × N-row metadata grid matching Brand Kit v2 templates
+  const labelColW = ctx.contentWidth * 0.145;
+  const valColW = ctx.contentWidth * 0.355;
+  const colXs = [
+    ctx.margin,
+    ctx.margin + labelColW,
+    ctx.margin + labelColW + valColW,
+    ctx.margin + labelColW * 2 + valColW,
+  ] as const;
+  const padX = 7;
+  const padY = 6;
+
+  const measuredRows = spec.metaRows.map(([left, right]) => {
+    const lLabelLines = wrapTextMeasured(
+      left.label.toUpperCase(),
+      labelColW - padX * 2,
+      7,
+      'sansBold',
+      fonts,
+    );
+    const lValLines = wrapTextMeasured(left.value, valColW - padX * 2, 8.6, 'sans', fonts);
+    const rLabelLines = wrapTextMeasured(
+      right.label.toUpperCase(),
+      labelColW - padX * 2,
+      7,
+      'sansBold',
+      fonts,
+    );
+    const rValLines = wrapTextMeasured(right.value, valColW - padX * 2, 8.6, 'sans', fonts);
+    const rowH = Math.max(
+      24,
+      lLabelLines.length * 9.5 + padY * 2,
+      lValLines.length * 11.2 + padY * 2,
+      rLabelLines.length * 9.5 + padY * 2,
+      rValLines.length * 11.2 + padY * 2,
+    );
+    return { lLabelLines, lValLines, rLabelLines, rValLines, rowH };
+  });
+
+  const totalGridH = measuredRows.reduce((sum, r) => sum + r.rowH, 0);
+  const gridBottom = ctx.cursorY - totalGridH;
+  ctx.page.drawRectangle({
+    x: ctx.margin,
+    y: gridBottom,
+    width: ctx.contentWidth,
+    height: totalGridH,
+    color: palette.washFog,
+    borderColor: palette.ruleHair,
+    borderWidth: 0.6,
+  });
+
+  let rowTop = ctx.cursorY;
+  measuredRows.forEach((mr, idx) => {
+    const rowBottom = rowTop - mr.rowH;
+    const drawLinesCentered = (
+      lines: string[],
+      x: number,
+      size: number,
+      style: LatinStyle,
+      color: RGB,
+      lineH: number,
+    ) => {
+      const blockH = lines.length * lineH;
+      let ty = rowTop - (mr.rowH - blockH) / 2 - 1;
+      for (const line of lines) {
+        drawMixedText(ctx.page, line, x + padX, ty, size, style, fonts, color);
+        ty -= lineH;
+      }
+    };
+
+    drawLinesCentered(mr.lLabelLines, colXs[0], 7, 'sansBold', palette.slate, 9.5);
+    drawLinesCentered(mr.lValLines, colXs[1], 8.6, 'sans', palette.black, 11.2);
+    drawLinesCentered(mr.rLabelLines, colXs[2], 7, 'sansBold', palette.slate, 9.5);
+    drawLinesCentered(mr.rValLines, colXs[3], 8.6, 'sans', palette.black, 11.2);
+
+    if (idx < measuredRows.length - 1) {
+      ctx.page.drawLine({
+        start: { x: ctx.margin, y: rowBottom },
+        end: { x: rightEdge, y: rowBottom },
+        thickness: 0.5,
+        color: palette.ruleHair,
+      });
+    }
+    rowTop = rowBottom;
+  });
+
+  // Subtle vertical divider between left and right metadata pairs
+  ctx.page.drawLine({
+    start: { x: colXs[2], y: ctx.cursorY },
+    end: { x: colXs[2], y: gridBottom },
+    thickness: 0.5,
     color: palette.ruleHair,
   });
 
-  const drawMetaCell = (col: 0 | 1, row: 0 | 1, label: string, value: string) => {
-    const x = ctx.margin + (col === 1 ? halfW + 12 : 0);
-    const y = ctx.cursorY - 7 - row * 24;
-    const maxW = halfW - 14;
-    drawMixedText(ctx.page, label.toUpperCase(), x, y, 6.6, 'monoBold', fonts, palette.ash);
-    const trimmed = wrapTextMeasured(value, maxW, 8.8, 'sansBold', fonts)[0] ?? value;
-    drawMixedText(ctx.page, trimmed, x, y - 9.5, 8.8, 'sansBold', fonts, palette.body);
-  };
-
-  drawMetaCell(0, 0, 'Prepared For', spec.preparedFor);
-  drawMetaCell(1, 0, 'Prepared By', spec.preparedBy);
-  drawMetaCell(0, 1, 'Generated', ctx.generatedLabel);
-  drawMetaCell(1, 1, spec.rightMetaLabel, spec.rightMetaValue);
-
-  ctx.cursorY -= gridH;
-  ctx.page.drawLine({
-    start: { x: ctx.margin, y: ctx.cursorY },
-    end: { x: ctx.pageWidth - ctx.margin, y: ctx.cursorY },
-    thickness: 0.6,
-    color: palette.ruleHair,
-  });
-  ctx.cursorY -= 14;
+  ctx.cursorY = gridBottom - 12;
 }
 
 function drawRunningChromeOnAllPages(ctx: PdfRenderContext): void {
   const pages = ctx.pdfDoc.getPages();
   const totalPages = pages.length;
-  const { palette, fonts, assets } = ctx;
+  const { palette, fonts } = ctx;
+  const rightEdge = ctx.pageWidth - ctx.marginRight;
 
   pages.forEach((p, idx) => {
     const pageNum = idx + 1;
 
-    // Pages 2+: uniform running header with miniature official Briefora symbol + title + date
+    // Pages 2+: Brand Kit v2 running header (BRIEFORA left, <DOC TYPE> right, thin #D9DEDF rule)
     if (pageNum >= 2) {
-      let headerX = ctx.margin;
-      const headerTop = ctx.pageHeight - 23;
-      if (assets.symbolLogo) {
-        const symH = 12;
-        const symW = symH * BRAND_SYMBOL_ASPECT_RATIO;
-        p.drawImage(assets.symbolLogo, {
-          x: headerX,
-          y: headerTop - symH,
-          width: symW,
-          height: symH,
-        });
-        headerX += symW + 7;
-      }
-      drawMixedText(
-        p,
-        ctx.runningTitle,
-        headerX,
-        headerTop - 2,
-        7.6,
-        'monoBold',
-        fonts,
-        palette.slate,
-      );
+      const headerTop = ctx.pageHeight - 28;
+      drawMixedText(p, 'BRIEFORA', ctx.margin, headerTop, 7, 'sansBold', fonts, palette.slate);
 
-      const rightText = ctx.watermarkLabel
-        ? `${ctx.watermarkLabel}  ·  ${ctx.generatedLabel}`
-        : ctx.generatedLabel;
-      const rightW = measureMixedWidth(rightText, 6.8, 'mono', fonts);
-      drawMixedText(
-        p,
-        rightText,
-        ctx.pageWidth - ctx.margin - rightW,
-        headerTop - 2.5,
-        6.8,
-        'mono',
-        fonts,
-        palette.ash,
-      );
+      const docLabel = sanitizeLatinForWinAnsi(ctx.docTypeTag.toUpperCase());
+      const docLabelW = fonts.sansBold.widthOfTextAtSize(docLabel, 7);
+      p.drawText(docLabel, {
+        x: rightEdge - docLabelW,
+        y: headerTop - 7,
+        size: 7,
+        font: fonts.sansBold,
+        color: palette.slate,
+      });
 
       p.drawLine({
-        start: { x: ctx.margin, y: ctx.pageHeight - 44 },
-        end: { x: ctx.pageWidth - ctx.margin, y: ctx.pageHeight - 44 },
-        thickness: 0.5,
+        start: { x: ctx.margin, y: headerTop - 13 },
+        end: { x: rightEdge, y: headerTop - 13 },
+        thickness: 0.6,
         color: palette.ruleHair,
       });
     }
 
-    // Every page footer: hairline, brand left, centered Page X of Y, doc type right
+    // Every page footer: #D9DEDF rule above, brand left, centered Page X of Y, doc type right
+    const footerLineY = 39;
+    const footerTextY = 27;
     p.drawLine({
-      start: { x: ctx.margin, y: 40 },
-      end: { x: ctx.pageWidth - ctx.margin, y: 40 },
-      thickness: 0.5,
+      start: { x: ctx.margin, y: footerLineY },
+      end: { x: rightEdge, y: footerLineY },
+      thickness: 0.6,
       color: palette.ruleHair,
     });
-    drawMixedText(p, ctx.footerBrandText, ctx.margin, 31, 7, 'mono', fonts, palette.ash);
+    drawMixedText(
+      p,
+      ctx.footerBrandText,
+      ctx.margin,
+      footerTextY + 6,
+      7,
+      'sans',
+      fonts,
+      palette.ash,
+    );
 
     const pageLabel = `Page ${String(pageNum)} of ${String(totalPages)}`;
-    const pageLabelW = fonts.mono.widthOfTextAtSize(pageLabel, 7.2);
+    const pageLabelW = fonts.sans.widthOfTextAtSize(pageLabel, 7);
     p.drawText(pageLabel, {
       x: (ctx.pageWidth - pageLabelW) / 2,
-      y: 24,
-      size: 7.2,
-      font: fonts.mono,
-      color: palette.slate,
+      y: footerTextY,
+      size: 7,
+      font: fonts.sans,
+      color: palette.ash,
     });
 
-    const tagW = fonts.mono.widthOfTextAtSize(ctx.docTypeTag, 6.8);
-    p.drawText(ctx.docTypeTag, {
-      x: ctx.pageWidth - ctx.margin - tagW,
-      y: 24,
-      size: 6.8,
-      font: fonts.mono,
+    const tagText = sanitizeLatinForWinAnsi(ctx.docTypeTag.toUpperCase());
+    const tagW = fonts.sans.widthOfTextAtSize(tagText, 7);
+    p.drawText(tagText, {
+      x: rightEdge - tagW,
+      y: footerTextY,
+      size: 7,
+      font: fonts.sans,
       color: palette.ash,
     });
   });
@@ -1070,57 +1128,70 @@ function drawParagraph(
 function drawSectionHeading(
   ctx: PdfRenderContext,
   label: BilingualLabelPair,
-  spaceBefore = 12,
+  spaceBefore = 11,
   numbered = true,
+  kicker?: string,
 ): void {
   ctx.cursorY -= spaceBefore;
-  ensureSpace(ctx, 30);
+  // Prevent headings from being stranded at the bottom of a page (heading + rule + header/first row).
+  ensureSpace(ctx, 86);
   const { palette, fonts } = ctx;
+  const rightEdge = ctx.pageWidth - ctx.marginRight;
 
-  let prefixX = ctx.margin;
-  if (numbered) {
-    ctx.sectionCounter += 1;
-    const indexStr = String(ctx.sectionCounter).padStart(2, '0');
-    drawMixedText(
-      ctx.page,
-      indexStr,
-      prefixX,
-      ctx.cursorY - 1.5,
-      7.8,
-      'monoBold',
-      fonts,
-      palette.ash,
-    );
-    prefixX += 20;
+  const headingTitle = numbered
+    ? `${String(++ctx.sectionCounter).padStart(2, '0')} ${label.en}`
+    : label.en;
+
+  if (kicker) {
+    const kText = sanitizeLatinForWinAnsi(kicker.toUpperCase());
+    const kw = fonts.sansBold.widthOfTextAtSize(kText, 7);
+    ctx.page.drawText(kText, {
+      x: rightEdge - kw,
+      y: ctx.cursorY - 10,
+      size: 7,
+      font: fonts.sansBold,
+      color: palette.slate,
+    });
   }
 
   if (label.secondary) {
-    const leftW = ctx.contentWidth * 0.48 - (prefixX - ctx.margin);
-    const rightX = ctx.margin + ctx.contentWidth * 0.52;
-    const rightW = ctx.contentWidth * 0.48;
-    const leftLines = wrapTextMeasured(label.en, leftW, 10.5, 'sansBold', fonts);
+    const kickerReserve = kicker ? 120 : 0;
+    const availW = ctx.contentWidth - kickerReserve;
+    const leftW = availW * 0.5;
+    const rightX = ctx.margin + leftW + 8;
+    const rightW = availW - leftW - 8;
+    const leftLines = wrapTextMeasured(headingTitle, leftW, 12, 'sansBold', fonts);
     const rightLines = wrapTextMeasured(label.secondary, rightW, 9.5, 'sans', fonts);
     let ly = ctx.cursorY;
     for (const line of leftLines) {
-      drawMixedText(ctx.page, line, prefixX, ly, 10.5, 'sansBold', fonts, palette.black);
-      ly -= 13.5;
+      drawMixedText(ctx.page, line, ctx.margin, ly, 12, 'sansBold', fonts, palette.black);
+      ly -= 15;
     }
-    let ry = ctx.cursorY;
+    let ry = ctx.cursorY - 1;
     for (const line of rightLines) {
       drawMixedText(ctx.page, line, rightX, ry, 9.5, 'sans', fonts, palette.slate);
       ry -= 13.5;
     }
     ctx.cursorY = Math.min(ly, ry) - 2;
   } else {
-    drawMixedText(ctx.page, label.en, prefixX, ctx.cursorY, 10.5, 'sansBold', fonts, palette.black);
-    ctx.cursorY -= 14.5;
+    drawMixedText(
+      ctx.page,
+      headingTitle,
+      ctx.margin,
+      ctx.cursorY,
+      12,
+      'sansBold',
+      fonts,
+      palette.black,
+    );
+    ctx.cursorY -= 16;
   }
 
   ctx.page.drawLine({
     start: { x: ctx.margin, y: ctx.cursorY },
-    end: { x: ctx.pageWidth - ctx.margin, y: ctx.cursorY },
-    thickness: 0.75,
-    color: palette.ruleDark,
+    end: { x: rightEdge, y: ctx.cursorY },
+    thickness: 0.65,
+    color: palette.ruleHair,
   });
   ctx.cursorY -= 8;
 }
@@ -1276,7 +1347,8 @@ function drawScopeHealthCard(ctx: PdfRenderContext, brief: ComposedBriefDocument
 }
 
 /**
- * Crisp Swiss table renderer: fog-wash header, alternating rows, horizontal hairlines only.
+ * Brand Kit v2 bordered table renderer: #EEF3F5 header fill, crisp #D9DEDF outer + inner
+ * grid borders, repeating header rows across page breaks, and right-alignment support.
  */
 function drawEditorialTable(
   ctx: PdfRenderContext,
@@ -1287,26 +1359,38 @@ function drawEditorialTable(
   >,
 ): void {
   const { palette, fonts } = ctx;
-  const padX = 8;
+  const padX = 7;
   const padY = 6;
+  const rightEdge = ctx.pageWidth - ctx.marginRight;
+
+  const drawVerticalGridLines = (topY: number, bottomY: number) => {
+    let vx = ctx.margin;
+    for (let i = 0; i < colWidths.length - 1; i += 1) {
+      vx += colWidths[i] ?? 0;
+      ctx.page.drawLine({
+        start: { x: vx, y: topY },
+        end: { x: vx, y: bottomY },
+        thickness: 0.5,
+        color: palette.ruleHair,
+      });
+    }
+  };
 
   const drawHeaderRow = () => {
-    const headerH = 21;
-    ensureSpace(ctx, headerH);
-    const bottom = ctx.cursorY - headerH;
+    const headerH = 22;
+    ensureSpace(ctx, headerH + 22);
+    const topY = ctx.cursorY;
+    const bottom = topY - headerH;
     ctx.page.drawRectangle({
       x: ctx.margin,
       y: bottom,
       width: ctx.contentWidth,
       height: headerH,
-      color: palette.washFog,
+      color: palette.tableHeader,
+      borderColor: palette.ruleHair,
+      borderWidth: 0.6,
     });
-    ctx.page.drawLine({
-      start: { x: ctx.margin, y: bottom },
-      end: { x: ctx.pageWidth - ctx.margin, y: bottom },
-      thickness: 0.75,
-      color: palette.ruleDark,
-    });
+    drawVerticalGridLines(topY, bottom);
     let cx = ctx.margin;
     headers.forEach((h, i) => {
       const cw = colWidths[i] ?? 100;
@@ -1314,9 +1398,9 @@ function drawEditorialTable(
         ctx.page,
         h.toUpperCase(),
         cx + padX,
-        ctx.cursorY - 6.5,
+        topY - 7.5,
         7,
-        'monoBold',
+        'sansBold',
         fonts,
         palette.slate,
       );
@@ -1327,18 +1411,18 @@ function drawEditorialTable(
 
   drawHeaderRow();
 
-  rows.forEach((cells, rowIdx) => {
+  rows.forEach((cells) => {
     const wrappedCells = cells.map((cell, i) => {
       const cw = (colWidths[i] ?? 100) - padX * 2;
-      const mainLines = wrapTextMeasured(cell.text, cw, 8.3, cell.style ?? 'sans', fonts);
-      const subLines = cell.subtext ? wrapTextMeasured(cell.subtext, cw, 7.3, 'sans', fonts) : [];
+      const mainLines = wrapTextMeasured(cell.text, cw, 8.6, cell.style ?? 'sans', fonts);
+      const subLines = cell.subtext ? wrapTextMeasured(cell.subtext, cw, 7.6, 'sans', fonts) : [];
       return { cell, mainLines, subLines };
     });
     const maxHeight = Math.max(
-      18,
+      14,
       ...wrappedCells.map(
         (wc) =>
-          wc.mainLines.length * 11 + (wc.subLines.length > 0 ? wc.subLines.length * 9.8 + 2 : 0),
+          wc.mainLines.length * 11.4 + (wc.subLines.length > 0 ? wc.subLines.length * 10 + 2 : 0),
       ),
     );
     const rowH = maxHeight + padY * 2;
@@ -1348,32 +1432,34 @@ function drawEditorialTable(
       drawHeaderRow();
     }
 
-    const bottom = ctx.cursorY - rowH;
-    if (rowIdx % 2 === 1) {
-      ctx.page.drawRectangle({
-        x: ctx.margin,
-        y: bottom,
-        width: ctx.contentWidth,
-        height: rowH,
-        color: palette.washAlt,
-      });
-    }
+    const topY = ctx.cursorY;
+    const bottom = topY - rowH;
+    ctx.page.drawRectangle({
+      x: ctx.margin,
+      y: bottom,
+      width: ctx.contentWidth,
+      height: rowH,
+      color: palette.white,
+      borderColor: palette.ruleHair,
+      borderWidth: 0.5,
+    });
+    drawVerticalGridLines(topY, bottom);
 
     let cx = ctx.margin;
     wrappedCells.forEach((wc, i) => {
       const cw = colWidths[i] ?? 100;
-      let ty = ctx.cursorY - padY;
+      let ty = topY - padY;
       for (const line of wc.mainLines) {
-        const w = measureMixedWidth(line, 8.3, wc.cell.style ?? 'sans', fonts);
+        const w = measureMixedWidth(line, 8.6, wc.cell.style ?? 'sans', fonts);
         const tx = wc.cell.align === 'right' ? cx + cw - padX - w : cx + padX;
-        drawMixedText(ctx.page, line, tx, ty, 8.3, wc.cell.style ?? 'sans', fonts, palette.body);
-        ty -= 11;
+        drawMixedText(ctx.page, line, tx, ty, 8.6, wc.cell.style ?? 'sans', fonts, palette.body);
+        ty -= 11.4;
       }
       if (wc.subLines.length > 0) {
         ty -= 1.5;
         for (const sub of wc.subLines) {
-          drawMixedText(ctx.page, sub, cx + padX, ty, 7.3, 'sans', fonts, palette.ash);
-          ty -= 9.8;
+          drawMixedText(ctx.page, sub, cx + padX, ty, 7.6, 'sans', fonts, palette.ash);
+          ty -= 10;
         }
       }
       cx += cw;
@@ -1381,8 +1467,8 @@ function drawEditorialTable(
 
     ctx.page.drawLine({
       start: { x: ctx.margin, y: bottom },
-      end: { x: ctx.pageWidth - ctx.margin, y: bottom },
-      thickness: 0.45,
+      end: { x: rightEdge, y: bottom },
+      thickness: 0.5,
       color: palette.ruleHair,
     });
     ctx.cursorY = bottom;
@@ -1443,6 +1529,37 @@ function drawTrackedCenteredText(
  * Crisp native vector StampSeal (@f0rextasy design) — rotated circular stamp with
  * solid outer border, inner dashed ring, vector stars flanking subtext, bold tracked
  * center label, and footer word. Razor sharp at any zoom level.
+ */
+/**
+ * Draws the official Briefora holographic verification seal centered at `(cx, cy)`
+ * with exact aspect ratio preserved and a slight stamp tilt (`rotateDeg`, default `-8°`).
+ */
+function drawTiltedHolographicSeal(
+  ctx: PdfRenderContext,
+  cx: number,
+  cy: number,
+  drawW: number,
+  rotateDeg = -8,
+): void {
+  const { page, assets, pushGraphicsState, popGraphicsState, concatTransformationMatrix } = ctx;
+  if (!assets.holographicSeal) return;
+  const drawH = drawW / BRAND_HOLO_SEAL_ASPECT_RATIO;
+  const rad = (rotateDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  page.pushOperators(pushGraphicsState(), concatTransformationMatrix(cos, sin, -sin, cos, cx, cy));
+  page.drawImage(assets.holographicSeal, {
+    x: -drawW / 2,
+    y: -drawH / 2,
+    width: drawW,
+    height: drawH,
+  });
+  page.pushOperators(popGraphicsState());
+}
+
+/**
+ * Fallback vector stamp rendered only when the holographic seal PNG asset is unavailable.
  */
 function drawVerifiedSeal(
   ctx: PdfRenderContext,
@@ -1527,94 +1644,6 @@ function drawVerifiedSeal(
   );
 
   page.pushOperators(popGraphicsState());
-}
-
-/**
- * Tabular Pricing Summary Card for Proposal and Change Order PDFs.
- */
-function drawPricingSummaryCard(
-  ctx: PdfRenderContext,
-  items: ReadonlyArray<{ label: string; value: string; muted?: boolean }>,
-  totalLabel: string,
-  totalValue: string,
-  note?: string,
-): void {
-  const lineCount = items.length;
-  const noteLines = note
-    ? wrapTextMeasured(note, ctx.contentWidth - 28, 7.6, 'sans', ctx.fonts)
-    : [];
-  const cardH = 24 + lineCount * 15 + 32 + (noteLines.length > 0 ? noteLines.length * 10 + 6 : 0);
-  ensureSpace(ctx, cardH + 10);
-
-  const { palette, fonts } = ctx;
-  const bottom = ctx.cursorY - cardH;
-
-  ctx.page.drawRectangle({
-    x: ctx.margin,
-    y: bottom,
-    width: ctx.contentWidth,
-    height: cardH,
-    color: palette.washFog,
-    borderColor: palette.ruleDark,
-    borderWidth: 0.8,
-  });
-
-  let ty = ctx.cursorY - 12;
-  for (const row of items) {
-    const style: LatinStyle = row.muted ? 'sans' : 'sansBold';
-    const col = row.muted ? palette.slate : palette.body;
-    drawMixedText(ctx.page, row.label, ctx.margin + 14, ty, 8.6, style, fonts, col);
-    const valW = measureMixedWidth(row.value, 8.6, 'mono', fonts);
-    drawMixedText(
-      ctx.page,
-      row.value,
-      ctx.pageWidth - ctx.margin - 14 - valW,
-      ty,
-      8.6,
-      'mono',
-      fonts,
-      col,
-    );
-    ty -= 15;
-  }
-
-  ctx.page.drawLine({
-    start: { x: ctx.margin + 14, y: ty - 2 },
-    end: { x: ctx.pageWidth - ctx.margin - 14, y: ty - 2 },
-    thickness: 0.85,
-    color: palette.ruleDark,
-  });
-  ty -= 12;
-
-  drawMixedText(
-    ctx.page,
-    totalLabel.toUpperCase(),
-    ctx.margin + 14,
-    ty - 2,
-    8.2,
-    'monoBold',
-    fonts,
-    palette.slate,
-  );
-  const totW = measureMixedWidth(totalValue, 15.5, 'sansBold', fonts);
-  drawMixedText(
-    ctx.page,
-    totalValue,
-    ctx.pageWidth - ctx.margin - 14 - totW,
-    ty + 2,
-    15.5,
-    'sansBold',
-    fonts,
-    palette.black,
-  );
-  ty -= 22;
-
-  for (const line of noteLines) {
-    drawMixedText(ctx.page, line, ctx.margin + 14, ty, 7.6, 'sans', fonts, palette.ash);
-    ty -= 10;
-  }
-
-  ctx.cursorY = bottom - 12;
 }
 
 /**
@@ -1942,17 +1971,21 @@ function drawSignOffAndSignatureCard(
     palette.ash,
   );
 
-  // Center: Native Vector StampSeal (rotated dashed-ring Verified Seal)
+  // Center: Slightly tilted official Briefora holographic verification seal
   if (showSeal) {
     const sealCx = ctx.margin + partyColW + sealColW / 2;
-    const sealCy = bottomY + sigAreaH / 2 + 8;
-    drawVerifiedSeal(ctx, sealCx, sealCy, 28.5, {
-      text: 'VERIFIED',
-      subtext: 'QUOTE',
-      footer: 'LOCAL RECORD',
-      rotateDeg: -8,
-    });
-    const cap1 = 'Quote-backed local record;';
+    const sealCy = bottomY + 60;
+    if (assets.holographicSeal) {
+      drawTiltedHolographicSeal(ctx, sealCx, sealCy, 66, -8);
+    } else {
+      drawVerifiedSeal(ctx, sealCx, sealCy, 28.5, {
+        text: 'VERIFIED',
+        subtext: 'QUOTE',
+        footer: 'LOCAL RECORD',
+        rotateDeg: -8,
+      });
+    }
+    const cap1 = 'VERIFIED · Quote-backed local record;';
     const cap2 = 'not a legal notarization.';
     const cap1W = fonts.sans.widthOfTextAtSize(cap1, 5.7);
     const cap2W = fonts.sans.widthOfTextAtSize(cap2, 5.7);
@@ -2175,7 +2208,12 @@ async function renderBriefPdf(
   const watermarkLabel = options.approvalStatus
     ? formatApprovalWatermark(options.approvalStatus)
     : undefined;
-  const docTypeTag = options.proposalMode ? 'PROPOSAL' : 'PROJECT BRIEF';
+  const docTypeTag = options.proposalMode ? 'PROPOSAL / QUOTATION' : 'PROJECT BRIEF';
+  const audienceLabel =
+    options.audienceMode === 'internal_audit' ? 'Internal Audit' : 'Client-Safe';
+  const isVerifiedRecord =
+    brief.checklist.some((item) => item.status === 'confirmed' && Boolean(item.quote?.trim())) ||
+    brief.scopeConfirmed.length > 0;
 
   const ctx = await createPdfContext(
     collectBriefCorpus(brief, options, labels, provenance),
@@ -2185,6 +2223,10 @@ async function renderBriefPdf(
     watermarkLabel,
     options.generatedAtIso,
     fontHooks,
+    {
+      isProjectBrief: !options.proposalMode,
+      isVerifiedRecord,
+    },
   );
 
   const coBrandStudio =
@@ -2192,29 +2234,45 @@ async function renderBriefPdf(
       ? options.coBranding.studioName.trim()
       : undefined;
   const titleLabel = options.proposalMode ? labels.proposalTitle : labels.briefTitle;
-  const preparedFor = options.clientOrCompanyName?.trim() || brief.clientLabel;
-  const preparedBy = options.freelancerName?.trim() || coBrandStudio || 'Independent Freelancer';
-  const audienceLabel =
-    options.audienceMode === 'internal_audit' ? 'Internal Audit' : 'Client-Safe';
+  const preparedFor = options.clientOrCompanyName?.trim() || brief.clientLabel || 'To be confirmed';
+  const preparedBy = options.freelancerName?.trim() || coBrandStudio || 'To be confirmed';
   const snapshotText =
     options.snapshotVersion !== undefined
       ? `Snapshot v${String(options.snapshotVersion)} · ${audienceLabel}`
       : `Draft · ${audienceLabel}`;
-
-  drawEditorialMasthead(ctx, options, {
-    eyebrow: options.proposalMode ? 'PROPOSAL & QUOTATION SUMMARY' : 'VERIFIED PROJECT BRIEF',
-    title: `${titleLabel.en}: ${brief.projectTitle}`,
-    ...(titleLabel.secondary ? { subtitle: titleLabel.secondary } : {}),
-    preparedFor,
-    preparedBy,
-    pillText: watermarkLabel ?? humanizeReadiness(brief.readiness),
-    rightMetaLabel: 'Version & Audience',
-    rightMetaValue: snapshotText,
-  });
-
-  drawScopeHealthCard(ctx, brief);
+  const health = computeScopeHealthCounts(brief.checklist, brief.readiness);
 
   if (options.proposalMode) {
+    const proposalRef =
+      options.snapshotVersion !== undefined
+        ? `PROP-v${String(options.snapshotVersion)} (Snapshot v${String(options.snapshotVersion)})`
+        : 'Draft (unversioned)';
+    const validUntil = options.validityNote?.trim() || 'To be confirmed';
+
+    drawEditorialMasthead(ctx, options, {
+      eyebrow: `PROPOSAL / QUOTATION / ${audienceLabel.toUpperCase()} RECORD`,
+      title: `${titleLabel.en}: ${brief.projectTitle}`,
+      subtitle: titleLabel.secondary
+        ? `${titleLabel.secondary} — A client-facing offer with a clear scope, price, schedule and acceptance record.`
+        : 'A client-facing offer with a clear scope, price, schedule and acceptance record.',
+      metaRows: [
+        [
+          { label: 'Project', value: brief.projectTitle || 'To be confirmed' },
+          { label: 'Prepared For', value: preparedFor },
+        ],
+        [
+          { label: 'Proposal Reference', value: proposalRef },
+          { label: 'Prepared By', value: preparedBy },
+        ],
+        [
+          { label: 'Issue Date', value: ctx.generatedLabel },
+          { label: 'Valid Until', value: validUntil },
+        ],
+      ],
+    });
+
+    drawScopeHealthCard(ctx, brief);
+
     const risks = extractUnresolvedRisks(brief.checklist);
     const proposal = deriveProposalSummary({
       scopeConfirmed: brief.scopeConfirmed,
@@ -2225,86 +2283,375 @@ async function renderBriefPdf(
       ...(options.validityNote !== undefined ? { validityNote: options.validityNote } : {}),
     });
 
-    drawSectionHeading(ctx, labels.confirmedScope, 6);
-    drawBulletList(ctx, proposal.fixedScope, labels.toBeConfirmed.combined);
-
+    // 01 Executive summary
     drawSectionHeading(
       ctx,
-      { en: 'Optional Add-Ons (Unconfirmed)', combined: 'Optional Add-Ons (Unconfirmed)' },
-      8,
+      { en: 'Executive summary', combined: 'Executive summary' },
+      6,
+      true,
+      'WHAT IS BEING PROPOSED',
     );
-    drawBulletList(ctx, proposal.optionalAddOns, 'None');
+    drawParagraph(
+      ctx,
+      proposal.fixedScope.length > 0
+        ? `Proposal prepared for ${preparedFor} covering ${String(proposal.fixedScope.length)} confirmed scope item(s) for ${brief.projectTitle}. Unconfirmed items remain excluded until agreed in writing.`
+        : 'Scope summary pending client confirmation. To be confirmed.',
+      { size: 9, spaceAfter: 4 },
+    );
 
-    drawSectionHeading(ctx, labels.payment, 8);
-    const milestoneItems: Array<{ label: string; value: string; muted?: boolean }> = [];
-    if (options.paymentMilestones && options.paymentMilestones.length > 0) {
-      for (const m of options.paymentMilestones) {
-        const cur = m.currency ?? options.currency ?? '';
-        milestoneItems.push({
-          label: m.trigger ? `${m.label} (${m.trigger})` : m.label,
-          value:
-            m.amount !== undefined
-              ? cur
-                ? `${cur} ${String(m.amount)}`
-                : String(m.amount)
-              : 'TBD',
-          muted: true,
-        });
-      }
-    } else if (proposal.paymentTerms.length > 0) {
-      for (const term of proposal.paymentTerms) {
-        milestoneItems.push({ label: term, value: 'Confirmed', muted: true });
-      }
-    } else {
-      milestoneItems.push({
-        label: 'Payment schedule',
-        value: labels.toBeConfirmed.en,
-        muted: true,
-      });
+    // 02 Scope of work
+    drawSectionHeading(
+      ctx,
+      { en: 'Scope of work', combined: 'Scope of work' },
+      8,
+      true,
+      'INCLUDED SERVICES',
+    );
+    const scopeRows =
+      proposal.fixedScope.length > 0
+        ? proposal.fixedScope.map((item, idx) => [
+            { text: `Item ${String(idx + 1).padStart(2, '0')}`, style: 'sansBold' as const },
+            { text: item },
+            { text: 'Confirmed deliverable', style: 'sans' as const },
+          ])
+        : [
+            [
+              { text: 'Scope', style: 'sansBold' as const },
+              { text: 'To be confirmed' },
+              { text: 'Pending verified quote' },
+            ],
+          ];
+    drawEditorialTable(
+      ctx,
+      ['Phase', 'Work included', 'Acceptance / output'],
+      [ctx.contentWidth * 0.18, ctx.contentWidth * 0.56, ctx.contentWidth * 0.26],
+      scopeRows,
+    );
+
+    // 03 Deliverables
+    drawSectionHeading(
+      ctx,
+      { en: 'Deliverables', combined: 'Deliverables' },
+      8,
+      true,
+      'WHAT THE CLIENT RECEIVES',
+    );
+    const delivRows =
+      brief.checklist.length > 0
+        ? brief.checklist.map((item) => [
+            { text: item.label, style: 'sansBold' as const },
+            { text: item.quote ? `"${item.quote}"` : 'To be confirmed' },
+            {
+              text:
+                item.status === 'confirmed'
+                  ? 'Confirmed'
+                  : item.status === 'unclear'
+                    ? 'Unclear'
+                    : 'Missing',
+              style: 'sansBold' as const,
+            },
+          ])
+        : [
+            [
+              { text: 'Deliverables', style: 'sansBold' as const },
+              { text: 'To be confirmed' },
+              { text: 'Missing' },
+            ],
+          ];
+    drawEditorialTable(
+      ctx,
+      ['Deliverable', 'Format / evidence', 'Status'],
+      [ctx.contentWidth * 0.3, ctx.contentWidth * 0.52, ctx.contentWidth * 0.18],
+      delivRows,
+    );
+
+    // 04 Commercial summary
+    drawSectionHeading(
+      ctx,
+      { en: 'Commercial summary', combined: 'Commercial summary' },
+      8,
+      true,
+      'CONFIRMED PRICING ONLY',
+    );
+    const commercialRows = [
+      [
+        { text: 'Professional fees' },
+        {
+          text:
+            options.quoteAmount !== undefined
+              ? `${options.currency ? `${options.currency} ` : ''}${String(options.quoteAmount)}`
+              : proposal.paymentTerms.length > 0
+                ? proposal.paymentTerms.join('; ')
+                : 'To be confirmed',
+          align: 'right' as const,
+        },
+      ],
+      [
+        { text: 'Additional costs' },
+        {
+          text:
+            proposal.optionalAddOns.length > 0
+              ? `${String(proposal.optionalAddOns.length)} unconfirmed optional item(s) — excluded`
+              : 'None confirmed',
+          align: 'right' as const,
+        },
+      ],
+      [{ text: 'Taxes' }, { text: 'To be confirmed', align: 'right' as const }],
+      [
+        { text: 'TOTAL QUOTED', style: 'sansBold' as const },
+        { text: proposal.totalLabel, style: 'sansBold' as const, align: 'right' as const },
+      ],
+    ];
+    drawEditorialTable(
+      ctx,
+      ['Item', 'Amount'],
+      [ctx.contentWidth * 0.58, ctx.contentWidth * 0.42],
+      commercialRows,
+    );
+
+    // 05 Payment schedule
+    drawSectionHeading(ctx, labels.payment, 8, true, 'MILESTONES AND TRIGGERS');
+    const scheduleRows =
+      options.paymentMilestones && options.paymentMilestones.length > 0
+        ? options.paymentMilestones.map((m) => {
+            const cur = m.currency ?? options.currency ?? '';
+            return [
+              { text: m.label, style: 'sansBold' as const },
+              { text: m.trigger || 'To be confirmed' },
+              {
+                text:
+                  m.amount !== undefined
+                    ? cur
+                      ? `${cur} ${String(m.amount)}`
+                      : String(m.amount)
+                    : 'To be confirmed',
+                align: 'right' as const,
+              },
+            ];
+          })
+        : proposal.paymentTerms.length > 0
+          ? proposal.paymentTerms.map((term, idx) => [
+              { text: `Term ${String(idx + 1)}`, style: 'sansBold' as const },
+              { text: term },
+              { text: 'Confirmed', align: 'right' as const },
+            ])
+          : [
+              [
+                { text: 'Payment schedule', style: 'sansBold' as const },
+                { text: 'To be confirmed' },
+                { text: 'To be confirmed', align: 'right' as const },
+              ],
+            ];
+    drawEditorialTable(
+      ctx,
+      ['Milestone', 'Due / trigger', 'Amount'],
+      [ctx.contentWidth * 0.3, ctx.contentWidth * 0.44, ctx.contentWidth * 0.26],
+      scheduleRows,
+    );
+
+    // 06 Timeline and dependencies
+    drawSectionHeading(
+      ctx,
+      { en: 'Timeline and dependencies', combined: 'Timeline and dependencies' },
+      8,
+      true,
+      'DATES AND CLIENT INPUTS',
+    );
+    drawParagraph(ctx, brief.timeline || labels.toBeConfirmed.combined, {
+      size: 9,
+      spaceAfter: 3,
+    });
+    if (brief.clientResponsibilities.length > 0) {
+      drawBulletList(ctx, brief.clientResponsibilities, labels.toBeConfirmed.combined);
     }
 
-    drawPricingSummaryCard(
+    // 07 Exclusions and change control
+    drawSectionHeading(
       ctx,
-      milestoneItems,
-      'Quoted Total',
-      proposal.totalLabel,
-      `Validity: ${proposal.validityNote}`,
+      { en: 'Exclusions and change control', combined: 'Exclusions and change control' },
+      8,
+      true,
+      'BOUNDARIES',
     );
+    const exclusionBullets = [
+      ...(options.exclusions && options.exclusions.length > 0 ? options.exclusions : []),
+      ...(proposal.optionalAddOns.length > 0
+        ? [
+            `Optional unconfirmed items excluded unless approved: ${proposal.optionalAddOns.join(', ')}`,
+          ]
+        : []),
+      options.revisionLimit?.trim()
+        ? `Revision limit: ${options.revisionLimit.trim()}`
+        : 'Revision limit: To be confirmed.',
+      'Any work outside the confirmed scope above requires a written change order before work begins.',
+    ];
+    drawBulletList(ctx, exclusionBullets, labels.toBeConfirmed.combined);
+
+    if (options.includeRisksBox) {
+      drawUnresolvedRisksBox(ctx, brief, labels);
+    }
+
+    // 08 Open questions (if any)
+    if (brief.questions.length > 0) {
+      drawSectionHeading(ctx, labels.questions, 8, true, 'RANKED BY IMPACT');
+      drawEditorialTable(
+        ctx,
+        ['Priority', 'Question', 'Impact'],
+        [ctx.contentWidth * 0.16, ctx.contentWidth * 0.62, ctx.contentWidth * 0.22],
+        brief.questions.map((q, idx) => [
+          {
+            text: `${String(idx + 1).padStart(2, '0')} · ${q.impactsPriceOrDate ? 'High' : 'Medium'}`,
+            style: 'sansBold' as const,
+          },
+          { text: q.question },
+          { text: q.impactsPriceOrDate ? 'Price / timeline' : 'Scope detail' },
+        ]),
+      );
+    }
+
+    // Acceptance / sign-off
+    if (!options.includeSignOff) {
+      drawSectionHeading(
+        ctx,
+        { en: 'Acceptance', combined: 'Acceptance' },
+        8,
+        true,
+        'CLIENT DECISION',
+      );
+      drawEditorialTable(
+        ctx,
+        ['Prepared by / freelancer', 'Client / company'],
+        [ctx.contentWidth * 0.5, ctx.contentWidth * 0.5],
+        [
+          [
+            {
+              text: `${preparedBy}\nSignature: _________________________\nDate: ${ctx.generatedLabel}`,
+            },
+            {
+              text: `${preparedFor}\nSignature: _________________________\nDate: _________________________`,
+            },
+          ],
+        ],
+      );
+    }
   } else {
-    drawSectionHeading(ctx, labels.confirmedScope, 6);
+    drawEditorialMasthead(ctx, options, {
+      eyebrow: `PROJECT BRIEF / ${audienceLabel.toUpperCase()} RECORD`,
+      title: `${titleLabel.en}: ${brief.projectTitle}`,
+      subtitle: titleLabel.secondary
+        ? `${titleLabel.secondary} — A concise record of confirmed work, commercial terms and decisions still required.`
+        : 'A concise record of confirmed work, commercial terms and decisions still required.',
+      metaRows: [
+        [
+          { label: 'Project', value: brief.projectTitle || 'To be confirmed' },
+          { label: 'Prepared For', value: preparedFor },
+        ],
+        [
+          { label: 'Prepared By', value: preparedBy },
+          { label: 'Generated', value: ctx.generatedLabel },
+        ],
+        [
+          { label: 'Document Version', value: snapshotText },
+          { label: 'Quote Readiness', value: humanizeReadiness(health.readiness) },
+        ],
+      ],
+    });
+
+    drawScopeHealthCard(ctx, brief);
+
+    // 01 Confirmed scope
+    drawSectionHeading(ctx, labels.confirmedScope, 6, true, 'VERIFIED POINTS ONLY');
     drawBulletList(ctx, brief.scopeConfirmed, labels.toBeConfirmed.combined);
 
-    drawSectionHeading(ctx, labels.payment, 8);
+    // 02 Confirmed payment
+    drawSectionHeading(ctx, labels.payment, 8, true, 'CURRENCY AND SPLIT');
     drawBulletList(ctx, brief.paymentConfirmed, labels.toBeConfirmed.combined);
 
-    drawSectionHeading(ctx, labels.timeline, 8);
-    drawParagraph(ctx, brief.timeline || labels.toBeConfirmed.combined, { spaceAfter: 2 });
+    // 03 Timeline
+    drawSectionHeading(ctx, labels.timeline, 8, true, 'EXPLICIT DATES ONLY');
+    drawParagraph(ctx, brief.timeline || labels.toBeConfirmed.combined, {
+      size: 9,
+      spaceAfter: 2,
+    });
 
-    drawSectionHeading(ctx, labels.clientResponsibilities, 8);
+    // 04 Client responsibilities
+    drawSectionHeading(ctx, labels.clientResponsibilities, 8, true, 'INPUTS OWED BY CLIENT');
     drawBulletList(ctx, brief.clientResponsibilities, labels.toBeConfirmed.combined);
 
-    drawSectionHeading(ctx, labels.styleNotes, 8);
-    drawParagraph(ctx, brief.styleNotes || labels.toBeConfirmed.combined, { spaceAfter: 2 });
+    // 05 Style and references
+    drawSectionHeading(ctx, labels.styleNotes, 8, true, 'CONFIRMED PREFERENCES');
+    drawParagraph(ctx, brief.styleNotes || labels.toBeConfirmed.combined, {
+      size: 9,
+      spaceAfter: 2,
+    });
 
-    drawSectionHeading(ctx, labels.otherTerms, 8);
+    // 06 Other project notes
+    drawSectionHeading(ctx, labels.otherTerms, 8, true, 'BOUNDARIES AND SIGN-OFF');
     drawBulletList(ctx, brief.otherNotes, labels.toBeConfirmed.combined);
-  }
 
-  drawSectionHeading(ctx, labels.questions, 10);
-  if (brief.questions.length === 0) {
-    drawParagraph(ctx, 'No open questions remaining.', {
-      style: 'sansItalic',
-      color: ctx.palette.ash,
-    });
-  } else {
-    brief.questions.forEach((q, idx) => {
-      const suffix = q.impactsPriceOrDate ? '  [affects price or schedule]' : '';
-      drawParagraph(ctx, `${String(idx + 1)}. ${q.question}${suffix}`, { spaceAfter: 2.5 });
-    });
-  }
+    // 07 Deliverables checklist
+    drawSectionHeading(
+      ctx,
+      { en: 'Deliverables checklist', combined: 'Deliverables checklist' },
+      8,
+      true,
+      'STATUS BY DELIVERABLE',
+    );
+    const checklistRows =
+      brief.checklist.length > 0
+        ? brief.checklist.map((item) => [
+            { text: item.label, style: 'sansBold' as const },
+            {
+              text:
+                item.status === 'confirmed'
+                  ? 'confirmed'
+                  : item.status === 'unclear'
+                    ? 'unclear'
+                    : 'missing',
+              style: 'sans' as const,
+            },
+            { text: item.quote ? `"${item.quote}"` : 'To be confirmed' },
+          ])
+        : [
+            [
+              { text: 'No checklist items recorded', style: 'sansItalic' as const },
+              { text: 'missing' },
+              { text: 'To be confirmed' },
+            ],
+          ];
+    drawEditorialTable(
+      ctx,
+      ['Deliverable', 'Status', 'Evidence / note'],
+      [ctx.contentWidth * 0.28, ctx.contentWidth * 0.17, ctx.contentWidth * 0.55],
+      checklistRows,
+    );
 
-  if (options.includeRisksBox) {
-    drawUnresolvedRisksBox(ctx, brief, labels);
+    // 08 Questions for the client
+    drawSectionHeading(ctx, labels.questions, 8, true, 'RANKED BY IMPACT');
+    if (brief.questions.length === 0) {
+      drawParagraph(ctx, 'No open questions remaining.', {
+        style: 'sansItalic',
+        color: ctx.palette.ash,
+      });
+    } else {
+      drawEditorialTable(
+        ctx,
+        ['Priority', 'Question', 'Impact'],
+        [ctx.contentWidth * 0.16, ctx.contentWidth * 0.62, ctx.contentWidth * 0.22],
+        brief.questions.map((q, idx) => [
+          {
+            text: `${String(idx + 1).padStart(2, '0')} · ${q.impactsPriceOrDate ? 'High' : 'Medium'}`,
+            style: 'sansBold' as const,
+          },
+          { text: q.question },
+          { text: q.impactsPriceOrDate ? 'Price / timeline / scope' : 'Scope detail' },
+        ]),
+      );
+    }
+
+    if (options.includeRisksBox) {
+      drawUnresolvedRisksBox(ctx, brief, labels);
+    }
   }
 
   drawInternalAuditSection(ctx, options);
@@ -2339,6 +2686,15 @@ async function renderBriefPdf(
   return ctx.pdfDoc.save();
 }
 
+function sortEvidenceEventsChronological(
+  events: EvidencePackDocument['events'],
+): EvidencePackDocument['events'] {
+  return [...events].sort((a, b) => {
+    if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+    return a.timestampIso.localeCompare(b.timestampIso);
+  });
+}
+
 async function renderEvidencePackPdf(
   rawPack: EvidencePackDocument,
   rawOptions?: Partial<ExportDocumentOptions>,
@@ -2351,11 +2707,13 @@ async function renderEvidencePackPdf(
   const watermarkLabel = options.approvalStatus
     ? formatApprovalWatermark(options.approvalStatus)
     : undefined;
+  const sortedEvents = sortEvidenceEventsChronological(pack.events);
+  const isVerifiedRecord = sortedEvents.length > 0 || Boolean(options.auditChainHead);
 
   const corpus = [
     pack.projectName,
     pack.clientLabel,
-    ...pack.events.map((ev) => `${humanizeEventType(ev.type)} ${ev.summary} ${ev.quote ?? ''}`),
+    ...sortedEvents.map((ev) => `${humanizeEventType(ev.type)} ${ev.summary} ${ev.quote ?? ''}`),
     ...(options.droppedClaims ?? []).map((d) => `${d.point} ${d.reason} ${d.quote ?? ''}`),
     ...(options.confidenceEntries ?? []).map((c) => `${c.point} ${c.note ?? ''}`),
   ].join('\n');
@@ -2368,117 +2726,219 @@ async function renderEvidencePackPdf(
     watermarkLabel,
     options.generatedAtIso ?? pack.generatedAtIso,
     fontHooks,
+    {
+      isProjectBrief: false,
+      isVerifiedRecord,
+    },
   );
 
-  const coBrandStudio =
-    options.coBranding?.enabled && options.coBranding.studioName.trim().length > 0
-      ? options.coBranding.studioName.trim()
-      : undefined;
-  const preparedFor = options.clientOrCompanyName?.trim() || pack.clientLabel;
-  const preparedBy = options.freelancerName?.trim() || coBrandStudio || 'Independent Freelancer';
   const audienceLabel = isInternalAudit ? 'Internal Audit' : 'Client-Safe';
+  const dateRangeText =
+    pack.dateRange.fromIso || pack.dateRange.toIso
+      ? `${pack.dateRange.fromIso ? formatReportDateTime(pack.dateRange.fromIso) : 'Project start'} - ${pack.dateRange.toIso ? formatReportDateTime(pack.dateRange.toIso) : 'Now'}`
+      : 'All records';
+  const currencyRateLabel = isInternalAudit
+    ? `${pack.currency} · ${String(pack.hourlyRate)}/hr`
+    : `${pack.currency} (Client-Safe)`;
 
   drawEditorialMasthead(ctx, options, {
-    eyebrow: 'ARCHIVAL EVIDENCE PACK',
-    title: `Evidence Pack: ${pack.projectName}`,
-    preparedFor,
-    preparedBy,
-    pillText: watermarkLabel ?? `${String(pack.events.length)} Events`,
-    rightMetaLabel: 'Audience & Scope',
-    rightMetaValue: `${options.snapshotVersion !== undefined ? `Snapshot v${String(options.snapshotVersion)} · ` : ''}${audienceLabel}`,
+    eyebrow: `EVIDENCE PACK / ${audienceLabel.toUpperCase()} RECORD`,
+    title: 'Project evidence pack',
+    subtitle:
+      'A chronological, auditable summary of scope changes, recorded work and financial impact.',
+    metaRows: [
+      [
+        { label: 'Project', value: pack.projectName || 'To be confirmed' },
+        {
+          label: 'Client',
+          value: options.clientOrCompanyName?.trim() || pack.clientLabel || 'To be confirmed',
+        },
+      ],
+      [
+        { label: 'Currency / Rate', value: currencyRateLabel },
+        { label: 'Generated', value: ctx.generatedLabel },
+      ],
+      [
+        { label: 'Date Range', value: dateRangeText },
+        {
+          label: 'Record Set',
+          value: `${String(sortedEvents.length)} event(s)${options.snapshotVersion !== undefined ? ` · Snapshot v${String(options.snapshotVersion)}` : ''}`,
+        },
+      ],
+    ],
   });
 
-  drawSectionHeading(ctx, { en: 'Summary Totals', combined: 'Summary Totals' }, 4);
-  const summaryRows: Array<{ label: string; value: string; muted?: boolean }> = [
-    {
-      label: 'Unpaid unplanned hours',
-      value: `${String(pack.totals.unpaidUnplannedHours)} hr(s)`,
-      muted: true,
-    },
-    {
-      label: 'Paid unplanned hours',
-      value: `${String(pack.totals.paidUnplannedHours)} hr(s)`,
-      muted: true,
-    },
-    {
-      label: 'Total unplanned hours',
-      value: `${String(pack.totals.totalUnplannedHours)} hr(s)`,
-      muted: true,
-    },
-  ];
-  if (isInternalAudit) {
-    summaryRows.unshift({
-      label: 'Hourly rate',
-      value: `${pack.currency} ${String(pack.hourlyRate)}/hr`,
-      muted: true,
-    });
-  }
-  drawPricingSummaryCard(
+  // 01 Financial totals
+  drawSectionHeading(
     ctx,
-    summaryRows,
-    'Accepted Change Orders',
-    `${pack.currency} ${String(pack.totals.acceptedChangeOrderAmount)}`,
-    pack.dateRange.fromIso || pack.dateRange.toIso
-      ? `Period: ${pack.dateRange.fromIso ? formatReportDateTime(pack.dateRange.fromIso) : 'Project start'} to ${pack.dateRange.toIso ? formatReportDateTime(pack.dateRange.toIso) : 'Now'}`
-      : 'Covers full recorded project timeline.',
+    { en: 'Financial totals', combined: 'Financial totals' },
+    4,
+    true,
+    'COMPUTED FROM RECORDED EVENTS',
+  );
+  const acceptedCount = sortedEvents.filter((ev) => ev.type === 'change_accepted').length;
+  const rejectedCount = sortedEvents.filter((ev) => ev.type === 'change_rejected').length;
+  drawEditorialTable(
+    ctx,
+    ['Measure', 'Value', 'Calculation basis'],
+    [ctx.contentWidth * 0.36, ctx.contentWidth * 0.24, ctx.contentWidth * 0.4],
+    [
+      [
+        { text: 'Accepted change order amount' },
+        {
+          text: `${pack.currency} ${String(pack.totals.acceptedChangeOrderAmount)}`,
+          style: 'sansBold' as const,
+          align: 'right' as const,
+        },
+        {
+          text: `${String(acceptedCount)} accepted · ${String(rejectedCount)} rejected (deterministic)`,
+        },
+      ],
+      [
+        { text: 'Unpaid unplanned hours' },
+        { text: `${String(pack.totals.unpaidUnplannedHours)} hr(s)`, align: 'right' as const },
+        { text: 'Recorded unpaid hours' },
+      ],
+      [
+        { text: 'Paid unplanned hours' },
+        { text: `${String(pack.totals.paidUnplannedHours)} hr(s)`, align: 'right' as const },
+        { text: 'Recorded paid hours' },
+      ],
+      [
+        { text: 'Total unplanned hours', style: 'sansBold' as const },
+        {
+          text: `${String(pack.totals.totalUnplannedHours)} hr(s)`,
+          style: 'sansBold' as const,
+          align: 'right' as const,
+        },
+        { text: 'Paid + unpaid hours' },
+      ],
+    ],
   );
 
-  drawSectionHeading(ctx, { en: 'Scope & Change Events', combined: 'Scope & Change Events' }, 6);
-  if (pack.events.length === 0) {
+  // 02 Scope and change event log (chronological — oldest first)
+  drawSectionHeading(
+    ctx,
+    { en: 'Scope and change event log', combined: 'Scope and change event log' },
+    6,
+    true,
+    'CHRONOLOGICAL - OLDEST FIRST',
+  );
+  if (sortedEvents.length === 0) {
     drawParagraph(ctx, 'No events recorded in this date range.', {
       style: 'sansItalic',
       color: ctx.palette.ash,
+      spaceAfter: 4,
     });
   } else {
-    const colDate = ctx.contentWidth * 0.22;
-    const colEvent = ctx.contentWidth * 0.24;
-    const colSummary = ctx.contentWidth * (isInternalAudit ? 0.38 : 0.41);
-    const colAmount = ctx.contentWidth - colDate - colEvent - colSummary;
-
     drawEditorialTable(
       ctx,
-      ['Date & Time', 'Event', 'Details & Source Quote', 'Amount'],
-      [colDate, colEvent, colSummary, colAmount],
-      pack.events.map((ev) => {
-        const subParts: string[] = [];
-        if (ev.quote) subParts.push(`Quote: "${ev.quote}"`);
-        if (isInternalAudit && ev.rateUsed !== undefined) {
-          subParts.push(`Rate: ${pack.currency} ${String(ev.rateUsed)}/hr`);
-        }
-        return [
-          { text: formatReportDateTime(ev.timestampIso), style: 'mono' },
-          { text: humanizeEventType(ev.type), style: 'sansBold' },
-          {
-            text: ev.summary,
-            ...(subParts.length > 0 ? { subtext: subParts.join(' · ') } : {}),
-          },
-          {
-            text: ev.amount !== undefined ? `${pack.currency} ${String(ev.amount)}` : '—',
-            style: 'mono',
-            align: 'right',
-          },
-        ];
-      }),
+      ['Timestamp', 'Event', 'Summary / source quote'],
+      [ctx.contentWidth * 0.23, ctx.contentWidth * 0.24, ctx.contentWidth * 0.53],
+      sortedEvents.map((ev) => [
+        { text: formatReportDateTime(ev.timestampIso), style: 'mono' as const },
+        { text: humanizeEventType(ev.type), style: 'sansBold' as const },
+        {
+          text: ev.summary,
+          ...(ev.quote ? { subtext: `Quote: "${ev.quote}"` } : {}),
+        },
+      ]),
+    );
+  }
+
+  // 03 Commercial trace
+  const pricedEvents = sortedEvents.filter(
+    (ev) => ev.amount !== undefined || (isInternalAudit && ev.rateUsed !== undefined),
+  );
+  drawSectionHeading(
+    ctx,
+    { en: 'Commercial trace', combined: 'Commercial trace' },
+    6,
+    true,
+    'RATE AND AMOUNT BY EVENT',
+  );
+  if (pricedEvents.length === 0) {
+    drawParagraph(ctx, 'No commercially priced change events recorded in this date range.', {
+      style: 'sansItalic',
+      color: ctx.palette.ash,
+      spaceAfter: 4,
+    });
+  } else {
+    drawEditorialTable(
+      ctx,
+      ['Event reference', 'Rate used', 'Amount'],
+      [ctx.contentWidth * 0.42, ctx.contentWidth * 0.28, ctx.contentWidth * 0.3],
+      pricedEvents.map((ev) => [
+        { text: `${ev.id} · ${humanizeEventType(ev.type)}`, style: 'mono' as const },
+        {
+          text:
+            isInternalAudit && ev.rateUsed !== undefined
+              ? `${pack.currency} ${String(ev.rateUsed)}/hr`
+              : 'Client-safe (hidden)',
+        },
+        {
+          text:
+            ev.amount !== undefined ? `${pack.currency} ${String(ev.amount)}` : 'To be confirmed',
+          style: 'mono' as const,
+          align: 'right' as const,
+        },
+      ]),
+    );
+  }
+
+  // 04 Evidence notes
+  const missingQuoteCount = sortedEvents.filter((ev) => !ev.quote?.trim()).length;
+  drawSectionHeading(
+    ctx,
+    { en: 'Evidence notes', combined: 'Evidence notes' },
+    6,
+    true,
+    'PROVENANCE AND LIMITATIONS',
+  );
+  drawParagraph(
+    ctx,
+    `Date filter: ${dateRangeText}. ${String(sortedEvents.length)} recorded event(s) ordered oldest-first (${String(acceptedCount)} accepted, ${String(rejectedCount)} rejected, ${String(missingQuoteCount)} without attached quote). Missing quotes are not inferred or fabricated; unrecorded offline work does not appear in this pack.`,
+    { size: 9, spaceAfter: 4 },
+  );
+
+  // 05 Verification
+  drawSectionHeading(
+    ctx,
+    { en: 'Verification', combined: 'Verification' },
+    6,
+    true,
+    'RECORD INTEGRITY',
+  );
+  if (options.auditChainHead) {
+    drawParagraph(
+      ctx,
+      `Audit-chain head (SHA-256): ${options.auditChainHead} · Fingerprint: ${shortHashFingerprint(options.auditChainHead)}. Computed deterministically on this device.`,
+      { size: 8.2, style: 'mono', color: ctx.palette.slate, spaceAfter: 4 },
+    );
+    if (rawOptions?.includeQr !== false) {
+      await drawQrVerificationStrip(ctx, {
+        audit: {
+          projectLabel: pack.projectName,
+          chainHead: options.auditChainHead,
+          amount: pack.totals.acceptedChangeOrderAmount,
+        },
+      });
+    }
+  } else {
+    drawParagraph(
+      ctx,
+      'No SHA-256 audit-chain head is attached to this export. The visual seal does not constitute standalone cryptographic proof.',
+      { size: 8.6, style: 'sansItalic', color: ctx.palette.slate, spaceAfter: 4 },
     );
   }
 
   drawInternalAuditSection(ctx, options);
 
-  if (options.auditChainHead && rawOptions?.includeQr !== false) {
-    await drawQrVerificationStrip(ctx, {
-      audit: {
-        projectLabel: pack.projectName,
-        chainHead: options.auditChainHead,
-        amount: pack.totals.acceptedChangeOrderAmount,
-      },
-    });
-  }
-
   if (options.includeSignOff) {
     const effectiveLang = resolveEffectiveBilingualLang(options.bilingualLang, [
       pack.projectName,
       pack.clientLabel,
-      ...pack.events.map((ev) => `${ev.summary} ${ev.quote ?? ''}`),
+      ...sortedEvents.map((ev) => `${ev.summary} ${ev.quote ?? ''}`),
       options.freelancerName,
       options.clientOrCompanyName,
     ]);
@@ -2507,6 +2967,7 @@ async function renderChangeOrderPdf(
   const statusHuman = humanizeApprovalStatus(options.approvalStatus ?? order.state);
   const projectLabel = order.projectName?.trim() || order.projectId;
   const chainHead = options.auditChainHead ?? order.auditChainHead;
+  const isVerifiedRecord = Boolean(order.approvedTextHash || chainHead);
 
   const corpus = [
     projectLabel,
@@ -2536,83 +2997,215 @@ async function renderChangeOrderPdf(
     watermarkLabel,
     options.generatedAtIso ?? order.updatedAt,
     fontHooks,
+    {
+      isProjectBrief: false,
+      isVerifiedRecord,
+    },
   );
 
   const coBrandStudio =
     options.coBranding?.enabled && options.coBranding.studioName.trim().length > 0
       ? options.coBranding.studioName.trim()
       : undefined;
-  const preparedFor = options.clientOrCompanyName?.trim() || order.clientLabel || 'Client';
+  const preparedFor = options.clientOrCompanyName?.trim() || order.clientLabel || 'To be confirmed';
   const preparedBy =
-    options.freelancerName?.trim() || coBrandStudio || order.submitter || 'Freelancer';
+    options.freelancerName?.trim() || coBrandStudio || order.submitter || 'To be confirmed';
+  const audienceLabel = isInternalAudit ? 'Internal Audit' : 'Client-Safe';
 
   drawEditorialMasthead(ctx, mergedOptions, {
-    eyebrow: `CHANGE ORDER  ·  ${order.id}`,
-    title: `Change Order: ${order.id}`,
-    subtitle: `Project: ${projectLabel}`,
-    preparedFor,
-    preparedBy,
-    pillText: watermarkLabel,
-    rightMetaLabel: 'Status & Audience',
-    rightMetaValue: `${statusHuman} · ${isInternalAudit ? 'Internal Audit' : 'Client-Safe'}`,
+    eyebrow: `CHANGE ORDER / ${audienceLabel.toUpperCase()} RECORD`,
+    title: 'Change order',
+    subtitle: 'A controlled record of approved or proposed work outside the current agreed scope.',
+    metaRows: [
+      [
+        { label: 'Change Order', value: order.id },
+        { label: 'Project', value: projectLabel },
+      ],
+      [
+        { label: 'Prepared For', value: preparedFor },
+        { label: 'Prepared By', value: preparedBy },
+      ],
+      [
+        { label: 'Generated', value: ctx.generatedLabel },
+        {
+          label: 'Status / Audience',
+          value: `${statusHuman} (${watermarkLabel}) · ${audienceLabel}`,
+        },
+      ],
+    ],
   });
 
-  drawSectionHeading(ctx, { en: 'Change Description', combined: 'Change Description' }, 4);
-  drawParagraph(ctx, order.text, { size: 9.8, spaceAfter: 6 });
-
-  drawSectionHeading(ctx, { en: 'Pricing Summary', combined: 'Pricing Summary' }, 6);
-  const priceItems: Array<{ label: string; value: string; muted?: boolean }> = isInternalAudit
-    ? [
-        {
-          label: `Estimated effort (${String(order.hours)} hr x ${order.currency} ${String(order.hourlyRate)}/hr)`,
-          value: `${order.currency} ${String(order.hours * order.hourlyRate)}`,
-          muted: true,
-        },
-        {
-          label: 'Extra revision round fee',
-          value: `${order.currency} ${String(order.extraRoundFee)}`,
-          muted: true,
-        },
-        {
-          label: 'Approval threshold limit',
-          value: `${order.currency} ${String(order.approvalLimit)}`,
-          muted: true,
-        },
-      ]
-    : [
-        {
-          label: `Change order reference (${order.id})`,
-          value: statusHuman,
-          muted: true,
-        },
-      ];
-  drawPricingSummaryCard(
+  // 01 Change description
+  drawSectionHeading(
     ctx,
-    priceItems,
-    'Total Change Order Amount',
-    `${order.currency} ${String(order.amount)}`,
-    'All totals are computed deterministically from your configured project rates.',
+    { en: 'Change description', combined: 'Change description' },
+    4,
+    true,
+    'REQUESTED CHANGE',
+  );
+  drawParagraph(ctx, order.text || 'To be confirmed', { size: 9.2, spaceAfter: 4 });
+  if (order.clientReplyEvidence) {
+    drawParagraph(ctx, `Client reply evidence: "${order.clientReplyEvidence}"`, {
+      style: 'sansItalic',
+      size: 8.6,
+      color: ctx.palette.slate,
+      spaceAfter: 3,
+    });
+  }
+
+  // 02 Scope impact
+  drawSectionHeading(
+    ctx,
+    { en: 'Scope impact', combined: 'Scope impact' },
+    6,
+    true,
+    'BEFORE / AFTER',
+  );
+  drawEditorialTable(
+    ctx,
+    ['Area', 'Current agreed scope', 'Proposed change'],
+    [ctx.contentWidth * 0.22, ctx.contentWidth * 0.36, ctx.contentWidth * 0.42],
+    [
+      [
+        { text: 'Scope item', style: 'sansBold' as const },
+        {
+          text:
+            mergedOptions.snapshotVersion !== undefined
+              ? `Snapshot v${String(mergedOptions.snapshotVersion)} baseline`
+              : 'Existing confirmed scope',
+        },
+        { text: order.text || 'To be confirmed' },
+      ],
+      [
+        { text: 'Approval state', style: 'sansBold' as const },
+        { text: 'Previously locked baseline' },
+        { text: `${statusHuman} (${watermarkLabel})` },
+      ],
+    ],
   );
 
-  if (order.clientReplyEvidence) {
-    drawSectionHeading(ctx, { en: 'Client Reply Evidence', combined: 'Client Reply Evidence' }, 6);
-    drawParagraph(ctx, order.clientReplyEvidence, {
+  // 03 Pricing summary
+  drawSectionHeading(
+    ctx,
+    { en: 'Pricing summary', combined: 'Pricing summary' },
+    6,
+    true,
+    'DETERMINISTIC CALCULATION',
+  );
+  const pricingRows = isInternalAudit
+    ? [
+        [
+          { text: 'Additional work' },
+          { text: `${String(order.hours)} hr x ${order.currency} ${String(order.hourlyRate)}/hr` },
+          {
+            text: `${order.currency} ${String(order.hours * order.hourlyRate)}`,
+            align: 'right' as const,
+          },
+        ],
+        [
+          { text: 'Extra-round fee' },
+          { text: 'Configured project fee' },
+          {
+            text: `${order.currency} ${String(order.extraRoundFee)}`,
+            align: 'right' as const,
+          },
+        ],
+        [
+          { text: 'Approval limit' },
+          { text: 'Governance threshold' },
+          {
+            text: `${order.currency} ${String(order.approvalLimit)}`,
+            align: 'right' as const,
+          },
+        ],
+        [
+          { text: 'TOTAL CHANGE ORDER', style: 'sansBold' as const },
+          { text: order.currency, style: 'sansBold' as const },
+          {
+            text: `${order.currency} ${String(order.amount)}`,
+            style: 'sansBold' as const,
+            align: 'right' as const,
+          },
+        ],
+      ]
+    : [
+        [
+          { text: 'Additional work' },
+          { text: `Reference ${order.id} (${statusHuman})` },
+          {
+            text: `${order.currency} ${String(order.amount)}`,
+            align: 'right' as const,
+          },
+        ],
+        [
+          { text: 'TOTAL CHANGE ORDER', style: 'sansBold' as const },
+          { text: order.currency, style: 'sansBold' as const },
+          {
+            text: `${order.currency} ${String(order.amount)}`,
+            style: 'sansBold' as const,
+            align: 'right' as const,
+          },
+        ],
+      ];
+  drawEditorialTable(
+    ctx,
+    ['Component', 'Basis', 'Amount'],
+    [ctx.contentWidth * 0.28, ctx.contentWidth * 0.44, ctx.contentWidth * 0.28],
+    pricingRows,
+  );
+
+  // 04 Schedule and dependencies
+  drawSectionHeading(
+    ctx,
+    { en: 'Schedule and dependencies', combined: 'Schedule and dependencies' },
+    6,
+    true,
+    'DELIVERY IMPACT',
+  );
+  drawParagraph(
+    ctx,
+    `Estimated additional effort: ${String(order.hours)} hr(s). Revised delivery milestone dates and client dependencies: To be confirmed unless separately agreed in writing.`,
+    { size: 9, spaceAfter: 4 },
+  );
+
+  // 05 Offline audit-chain verification
+  drawSectionHeading(
+    ctx,
+    { en: 'Offline Audit-Chain Verification', combined: 'Offline Audit-Chain Verification' },
+    6,
+    true,
+    'INTEGRITY RECORD',
+  );
+  if (chainHead) {
+    drawParagraph(
+      ctx,
+      `Fingerprint: ${shortHashFingerprint(chainHead)} · Chain head (SHA-256): ${chainHead}`,
+      { size: 8.2, style: 'mono', color: ctx.palette.slate, spaceAfter: 4 },
+    );
+    if (rawOptions?.includeQr !== false) {
+      await drawQrVerificationStrip(ctx, {
+        audit: {
+          projectLabel,
+          chainHead,
+          state: watermarkLabel,
+          amount: order.amount,
+        },
+      });
+    }
+  } else {
+    drawParagraph(ctx, 'No SHA-256 audit-chain head is attached to this change order record yet.', {
+      size: 8.6,
       style: 'sansItalic',
-      size: 9.1,
+      color: ctx.palette.slate,
       spaceAfter: 4,
     });
   }
 
   if (isInternalAudit) {
-    drawSectionHeading(
-      ctx,
-      { en: 'Governance & Approval Audit', combined: 'Governance & Approval Audit' },
-      6,
-    );
     const govRows: Array<Array<{ text: string; style?: LatinStyle }>> = [
       [
         { text: 'Lifecycle State', style: 'sansBold' },
-        { text: statusHuman, style: 'mono' },
+        { text: `${statusHuman} (${watermarkLabel})`, style: 'mono' },
       ],
       [
         { text: 'Created / Updated', style: 'sansBold' },
@@ -2642,7 +3235,7 @@ async function renderChangeOrderPdf(
       govRows.push([
         { text: 'Frozen Text Hash (SHA-256)', style: 'sansBold' },
         {
-          text: `${shortHashFingerprint(order.approvedTextHash)}  (${order.approvedTextHash})`,
+          text: `${shortHashFingerprint(order.approvedTextHash)} (${order.approvedTextHash})`,
           style: 'mono',
         },
       ]);
@@ -2666,7 +3259,7 @@ async function renderChangeOrderPdf(
     }
     drawEditorialTable(
       ctx,
-      ['Record Field', 'Value'],
+      ['Record field', 'Value'],
       [ctx.contentWidth * 0.34, ctx.contentWidth * 0.66],
       govRows,
     );
@@ -2680,17 +3273,7 @@ async function renderChangeOrderPdf(
 
   drawInternalAuditSection(ctx, mergedOptions);
 
-  if (chainHead && rawOptions?.includeQr !== false) {
-    await drawQrVerificationStrip(ctx, {
-      audit: {
-        projectLabel,
-        chainHead,
-        state: watermarkLabel,
-        amount: order.amount,
-      },
-    });
-  }
-
+  // 06 Client confirmation and sign-off
   if (options.includeSignOff) {
     const effectiveLang = resolveEffectiveBilingualLang(options.bilingualLang, [
       projectLabel,
@@ -2702,10 +3285,57 @@ async function renderChangeOrderPdf(
     drawSignOffAndSignatureCard(
       ctx,
       mergedOptions,
-      order.clientLabel ?? 'Client',
+      order.clientLabel ?? 'To be confirmed',
       getBilingualSectionLabels(effectiveLang),
     );
+  } else {
+    drawSectionHeading(
+      ctx,
+      { en: 'Client confirmation and sign-off', combined: 'Client confirmation and sign-off' },
+      6,
+      true,
+      'APPROVAL RECORD',
+    );
+    drawEditorialTable(
+      ctx,
+      ['Prepared by / freelancer', 'Client / company'],
+      [ctx.contentWidth * 0.5, ctx.contentWidth * 0.5],
+      [
+        [
+          {
+            text: `${preparedBy}\nSignature: _________________________\nDate: ${ctx.generatedLabel}`,
+          },
+          {
+            text: `${preparedFor}\nSignature: _________________________\nDate: _________________________`,
+          },
+        ],
+      ],
+    );
   }
+
+  // 07 Governing notes
+  drawSectionHeading(
+    ctx,
+    { en: 'Governing notes', combined: 'Governing notes' },
+    6,
+    true,
+    'APPROVAL BOUNDARIES',
+  );
+  const versionText =
+    mergedOptions.snapshotVersion !== undefined
+      ? `v${String(mergedOptions.snapshotVersion)}`
+      : 'Draft';
+  const revisionText = mergedOptions.revisionLimit?.trim() || 'To be confirmed';
+  const exclusionsText =
+    mergedOptions.exclusions && mergedOptions.exclusions.length > 0
+      ? mergedOptions.exclusions.join('; ')
+      : 'Missing or unclear items remain excluded unless confirmed in writing.';
+  const exclusionsClean = exclusionsText.endsWith('.') ? exclusionsText : `${exclusionsText}.`;
+  drawParagraph(
+    ctx,
+    `Approved scope version: ${versionText}. Revision limit: ${revisionText}. Exclusions: ${exclusionsClean} All amounts are calculated deterministically by code from project rates; no unconfirmed commitments are implied.`,
+    { size: 8.8, spaceAfter: 4 },
+  );
 
   drawRunningChromeOnAllPages(ctx);
   return ctx.pdfDoc.save();
@@ -2822,9 +3452,17 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
         const labels = getBilingualSectionLabels(effectiveBilingualLang);
         const health = computeScopeHealthCounts(brief.checklist, brief.readiness);
         const risks = extractUnresolvedRisks(brief.checklist);
+        const isProjectBrief = !options.proposalMode;
+        const isVerifiedRecord =
+          brief.checklist.some(
+            (item) => item.status === 'confirmed' && Boolean(item.quote?.trim()),
+          ) || brief.scopeConfirmed.length > 0;
+        const docTypeTag = isProjectBrief ? 'PROJECT BRIEF' : 'PROPOSAL / QUOTATION';
 
-        const logoBytes = await resolveAssetBytes(BRAND_LOGO_URL, fontHooks?.loadBrandLogo);
-        const symbolBytes = await resolveAssetBytes(BRAND_SYMBOL_URL, fontHooks?.loadBrandSymbol);
+        const [logoBytes, sealBytes] = await Promise.all([
+          resolveAssetBytes(BRAND_LOGO_URL, fontHooks?.loadBrandLogo),
+          resolveAssetBytes(BRAND_HOLO_SEAL_URL, fontHooks?.loadHolographicSeal),
+        ]);
         const coBrandStudio =
           options.coBranding?.enabled && options.coBranding.studioName.trim().length > 0
             ? options.coBranding.studioName.trim()
@@ -2836,54 +3474,89 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
         const studioDims = studioLogoBytes ? readPngDimensions(studioLogoBytes) : null;
 
         const noBorders = {
-          top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-          insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+          top: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          bottom: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          left: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          right: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          insideVertical: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
         };
 
         const thinBorders = {
-          top: { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' },
-          bottom: { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' },
-          left: { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' },
-          right: { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' },
-          insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' },
-          insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'BFBFBF' },
+          top: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          left: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          right: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          insideVertical: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
         };
 
-        const makeHeading = (label: BilingualLabelPair) => {
-          if (!label.secondary) {
+        const showSeal =
+          options.includeVerifiedSeal !== false && isVerifiedRecord && Boolean(sealBytes);
+        // Brand Kit v2 exact DOCX header widths (@ 96 dpi):
+        // Project Brief: logo 2.05 in (197 px), seal 0.78 in (75 px)
+        // Other reports: logo 1.65 in (158 px), seal 0.62 in (60 px)
+        const logoPxW = isProjectBrief ? 197 : 158;
+        const sealPxW = isProjectBrief ? 75 : 60;
+
+        let docxSectionIdx = 0;
+        const makeHeading = (label: BilingualLabelPair, kicker?: string, numbered = true) => {
+          const titleText = numbered
+            ? `${String(++docxSectionIdx).padStart(2, '0')} ${label.en}`
+            : label.en;
+          if (!label.secondary && !kicker) {
             return new Paragraph({
-              text: label.en,
-              heading: HeadingLevel.HEADING_2,
-              spacing: { before: 220, after: 80 },
+              keepNext: true,
+              border: {
+                bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+              },
+              spacing: { before: 220, after: 90 },
+              children: [new TextRun({ text: titleText, bold: true, size: 24, color: V2_HEX.ink })],
             });
           }
           return new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: noBorders,
+            borders: {
+              ...noBorders,
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+            },
             rows: [
               new TableRow({
+                cantSplit: true,
                 children: [
                   new TableCell({
-                    width: { size: 50, type: WidthType.PERCENTAGE },
+                    width: { size: 65, type: WidthType.PERCENTAGE },
                     children: [
                       new Paragraph({
-                        spacing: { before: 160, after: 60 },
-                        children: [new TextRun({ text: label.en, bold: true, size: 24 })],
+                        keepNext: true,
+                        spacing: { before: 160, after: 50 },
+                        children: [
+                          new TextRun({
+                            text: label.secondary
+                              ? `${titleText}  —  ${label.secondary}`
+                              : titleText,
+                            bold: true,
+                            size: 24,
+                            color: V2_HEX.ink,
+                          }),
+                        ],
                       }),
                     ],
                   }),
                   new TableCell({
-                    width: { size: 50, type: WidthType.PERCENTAGE },
+                    width: { size: 35, type: WidthType.PERCENTAGE },
                     children: [
                       new Paragraph({
+                        keepNext: true,
                         alignment: AlignmentType.RIGHT,
-                        spacing: { before: 160, after: 60 },
+                        spacing: { before: 180, after: 50 },
                         children: [
-                          new TextRun({ text: label.secondary, color: '444444', size: 21 }),
+                          new TextRun({
+                            text: (kicker ?? '').toUpperCase(),
+                            bold: true,
+                            size: 14,
+                            color: V2_HEX.slate,
+                          }),
                         ],
                       }),
                     ],
@@ -2898,22 +3571,160 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
           label: BilingualLabelPair,
           items: readonly string[],
           fallback: string,
+          kicker?: string,
         ) => [
-          makeHeading(label),
+          makeHeading(label, kicker),
           ...(items.length > 0
-            ? items.map((item) => new Paragraph({ text: item, bullet: { level: 0 } }))
-            : [new Paragraph({ text: fallback })]),
+            ? items.map(
+                (item) =>
+                  new Paragraph({
+                    text: item,
+                    bullet: { level: 0 },
+                    spacing: { after: 40 },
+                  }),
+              )
+            : [
+                new Paragraph({
+                  spacing: { after: 60 },
+                  children: [new TextRun({ text: fallback, color: V2_HEX.muted, italics: true })],
+                }),
+              ]),
         ];
 
-        const headerBrandChildren: Array<
-          InstanceType<typeof Paragraph> | InstanceType<typeof Table>
-        > = [];
+        const makeDataTable = (
+          headers: readonly string[],
+          rows: ReadonlyArray<ReadonlyArray<string>>,
+        ) =>
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: thinBorders,
+            rows: [
+              new TableRow({
+                tableHeader: true,
+                cantSplit: true,
+                children: headers.map(
+                  (col) =>
+                    new TableCell({
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.tableHeader, color: 'auto' },
+                      margins: { top: 80, bottom: 80, left: 100, right: 100 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: col.toUpperCase(),
+                              bold: true,
+                              size: 14,
+                              color: V2_HEX.slate,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                ),
+              }),
+              ...rows.map(
+                (cells) =>
+                  new TableRow({
+                    cantSplit: true,
+                    children: cells.map(
+                      (val) =>
+                        new TableCell({
+                          margins: { top: 75, bottom: 75, left: 100, right: 100 },
+                          children: [
+                            new Paragraph({
+                              children: [new TextRun({ text: val, size: 18, color: V2_HEX.ink })],
+                            }),
+                          ],
+                        }),
+                    ),
+                  }),
+              ),
+            ],
+          });
+
+        const makeMetaTable = (
+          metaRows: ReadonlyArray<
+            readonly [{ label: string; value: string }, { label: string; value: string }]
+          >,
+        ) =>
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: thinBorders,
+            rows: metaRows.map(
+              ([left, right]) =>
+                new TableRow({
+                  cantSplit: true,
+                  children: [
+                    new TableCell({
+                      width: { size: 16, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: left.label.toUpperCase(),
+                              bold: true,
+                              size: 14,
+                              color: V2_HEX.slate,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 34, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({ text: left.value, size: 18, color: V2_HEX.ink }),
+                          ],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 16, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: right.label.toUpperCase(),
+                              bold: true,
+                              size: 14,
+                              color: V2_HEX.slate,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 34, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({ text: right.value, size: 18, color: V2_HEX.ink }),
+                          ],
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+            ),
+          });
+
+        const headerBrandLeft: Array<InstanceType<typeof ImageRun> | InstanceType<typeof TextRun>> =
+          [];
         if (coBrandStudio) {
-          const leftRuns: Array<InstanceType<typeof ImageRun> | InstanceType<typeof TextRun>> = [];
           if (studioLogoBytes && studioDims) {
-            const targetH = 28;
-            const targetW = Math.min(120, Math.round(dimsRatio(studioDims) * targetH));
-            leftRuns.push(
+            const targetH = 26;
+            const targetW = Math.min(115, Math.round(dimsRatio(studioDims) * targetH));
+            headerBrandLeft.push(
               new ImageRun({
                 data: studioLogoBytes,
                 type: 'png',
@@ -2925,111 +3736,193 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
               new TextRun({ text: '  ' }),
             );
           }
-          leftRuns.push(new TextRun({ text: coBrandStudio, bold: true, size: 26 }));
-
-          const rightRuns: Array<InstanceType<typeof ImageRun> | InstanceType<typeof TextRun>> = [
-            new TextRun({ text: 'Verified with Briefora', size: 16, color: '525252' }),
-          ];
+          headerBrandLeft.push(
+            new TextRun({ text: coBrandStudio, bold: true, size: 24, color: V2_HEX.ink }),
+          );
+          if (isVerifiedRecord) {
+            headerBrandLeft.push(
+              new TextRun({
+                text: '  ·  Verified with Briefora',
+                size: 15,
+                color: V2_HEX.slate,
+              }),
+            );
+          }
           if (logoBytes) {
-            rightRuns.push(
-              new TextRun({ text: '  ' }),
+            const smallW = 110;
+            headerBrandLeft.push(
+              new TextRun({ text: '   ' }),
               new ImageRun({
                 data: logoBytes,
                 type: 'png',
                 transformation: {
-                  width: 96,
-                  height: Math.round(96 / BRAND_LOGO_ASPECT_RATIO),
+                  width: smallW,
+                  height: Math.round(smallW / BRAND_LOGO_ASPECT_RATIO),
                 },
               }),
             );
           }
+        } else if (logoBytes) {
+          headerBrandLeft.push(
+            new ImageRun({
+              data: logoBytes,
+              type: 'png',
+              transformation: {
+                width: logoPxW,
+                height: Math.round(logoPxW / BRAND_LOGO_ASPECT_RATIO),
+              },
+            }),
+          );
+        }
 
-          headerBrandChildren.push(
-            new Table({
-              width: { size: 100, type: WidthType.PERCENTAGE },
-              borders: noBorders,
-              rows: [
-                new TableRow({
+        const headerBrandRight: InstanceType<typeof ImageRun>[] = [];
+        if (showSeal && sealBytes) {
+          headerBrandRight.push(
+            new ImageRun({
+              data: sealBytes,
+              type: 'png',
+              transformation: {
+                width: sealPxW,
+                height: Math.round(sealPxW / BRAND_HOLO_SEAL_ASPECT_RATIO),
+              },
+            }),
+          );
+        }
+
+        const headerBand = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  width: { size: 70, type: WidthType.PERCENTAGE },
+                  children: [new Paragraph({ children: headerBrandLeft })],
+                }),
+                new TableCell({
+                  width: { size: 30, type: WidthType.PERCENTAGE },
                   children: [
-                    new TableCell({
-                      width: { size: 55, type: WidthType.PERCENTAGE },
-                      children: [new Paragraph({ children: leftRuns })],
-                    }),
-                    new TableCell({
-                      width: { size: 45, type: WidthType.PERCENTAGE },
-                      children: [
-                        new Paragraph({ alignment: AlignmentType.RIGHT, children: rightRuns }),
-                      ],
+                    new Paragraph({
+                      alignment: AlignmentType.RIGHT,
+                      children: headerBrandRight,
                     }),
                   ],
                 }),
               ],
             }),
-          );
-        } else if (logoBytes) {
-          headerBrandChildren.push(
-            new Paragraph({
-              spacing: { after: 140 },
-              children: [
-                new ImageRun({
-                  data: logoBytes,
-                  type: 'png',
-                  transformation: {
-                    width: 152,
-                    height: Math.round(152 / BRAND_LOGO_ASPECT_RATIO),
-                  },
-                }),
-              ],
-            }),
-          );
-        }
+          ],
+        });
 
         const titleLabel = options.proposalMode ? labels.proposalTitle : labels.briefTitle;
-        const preparedFor = options.clientOrCompanyName?.trim() || brief.clientLabel;
-        const preparedBy = options.freelancerName?.trim() || coBrandStudio || 'Freelancer';
+        const preparedFor =
+          options.clientOrCompanyName?.trim() || brief.clientLabel || 'To be confirmed';
+        const preparedBy = options.freelancerName?.trim() || coBrandStudio || 'To be confirmed';
+        const audienceLabel =
+          options.audienceMode === 'internal_audit' ? 'Internal Audit' : 'Client-Safe';
+        const generatedStr = formatReportDateTime(options.generatedAtIso);
+        const snapshotText =
+          options.snapshotVersion !== undefined
+            ? `Snapshot v${String(options.snapshotVersion)} · ${audienceLabel}`
+            : `Draft · ${audienceLabel}`;
 
         const children: Array<InstanceType<typeof Paragraph> | InstanceType<typeof Table>> = [
-          ...headerBrandChildren,
+          headerBand,
           new Paragraph({
-            text: `${titleLabel.combined}: ${brief.projectTitle}`,
-            heading: HeadingLevel.HEADING_1,
-            spacing: { after: 100 },
-          }),
-          new Paragraph({
+            spacing: { before: 140, after: 40 },
             children: [
-              new TextRun({ text: 'Prepared For: ', bold: true }),
-              new TextRun({ text: preparedFor }),
-              new TextRun({ text: '  ·  Prepared By: ', bold: true }),
-              new TextRun({ text: preparedBy }),
-              new TextRun({ text: '  ·  Generated: ', bold: true }),
-              new TextRun({ text: formatReportDateTime(options.generatedAtIso) }),
-              ...(options.snapshotVersion !== undefined
-                ? [
-                    new TextRun({
-                      text: `  ·  Snapshot v${String(options.snapshotVersion)}`,
-                      color: '525252',
-                    }),
-                  ]
-                : []),
+              new TextRun({
+                text: `${docTypeTag} / ${audienceLabel.toUpperCase()} RECORD`,
+                bold: true,
+                size: 14,
+                color: V2_HEX.slate,
+              }),
             ],
-            spacing: { after: 100 },
           }),
+          new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            spacing: { after: 60 },
+            children: [
+              new TextRun({
+                text: `${titleLabel.combined}: ${brief.projectTitle}`,
+                bold: true,
+                size: 46,
+                color: V2_HEX.ink,
+              }),
+            ],
+          }),
+          new Paragraph({
+            border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: V2_HEX.ink } },
+            spacing: { after: 140 },
+            children: [
+              new TextRun({
+                text: isProjectBrief
+                  ? 'A concise record of confirmed work, commercial terms and decisions still required.'
+                  : 'A client-facing offer with a clear scope, price, schedule and acceptance record.',
+                size: 18,
+                color: V2_HEX.muted,
+              }),
+            ],
+          }),
+          makeMetaTable(
+            isProjectBrief
+              ? [
+                  [
+                    { label: 'Project', value: brief.projectTitle || 'To be confirmed' },
+                    { label: 'Prepared For', value: preparedFor },
+                  ],
+                  [
+                    { label: 'Prepared By', value: preparedBy },
+                    { label: 'Generated', value: generatedStr },
+                  ],
+                  [
+                    { label: 'Document Version', value: snapshotText },
+                    { label: 'Quote Readiness', value: humanizeReadiness(health.readiness) },
+                  ],
+                ]
+              : [
+                  [
+                    { label: 'Project', value: brief.projectTitle || 'To be confirmed' },
+                    { label: 'Prepared For', value: preparedFor },
+                  ],
+                  [
+                    {
+                      label: 'Proposal Reference',
+                      value:
+                        options.snapshotVersion !== undefined
+                          ? `PROP-v${String(options.snapshotVersion)} (Snapshot v${String(options.snapshotVersion)})`
+                          : 'Draft (unversioned)',
+                    },
+                    { label: 'Prepared By', value: preparedBy },
+                  ],
+                  [
+                    { label: 'Issue Date', value: generatedStr },
+                    {
+                      label: 'Valid Until',
+                      value: options.validityNote?.trim() || 'To be confirmed',
+                    },
+                  ],
+                ],
+          ),
+          new Paragraph({ spacing: { before: 100, after: 40 }, text: '' }),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
             borders: thinBorders,
             rows: [
               new TableRow({
+                cantSplit: true,
                 children: [
                   new TableCell({
-                    shading: { type: ShadingType.CLEAR, fill: 'F2F2F2', color: 'auto' },
+                    shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                    margins: { top: 75, bottom: 75, left: 120, right: 120 },
                     children: [
                       new Paragraph({
-                        spacing: { before: 80, after: 80 },
                         children: [
                           new TextRun({
-                            text: `Confirmed: ${String(health.confirmed)}  |  Unclear: ${String(health.unclear)}  |  Missing: ${String(health.missing)}  |  ${humanizeReadiness(health.readiness)}`,
+                            text: `Confirmed: ${String(health.confirmed)}  ·  Unclear: ${String(health.unclear)}  ·  Missing: ${String(health.missing)}  ·  ${humanizeReadiness(health.readiness)}`,
                             bold: true,
                             size: 18,
+                            color: V2_HEX.ink,
                           }),
                         ],
                       }),
@@ -3053,44 +3946,102 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
             ...(options.validityNote !== undefined ? { validityNote: options.validityNote } : {}),
           });
           children.push(
-            ...makeSection(
-              labels.confirmedScope,
-              proposal.fixedScope,
-              labels.toBeConfirmed.combined,
+            makeHeading(
+              { en: 'Executive summary', combined: 'Executive summary' },
+              'WHAT IS BEING PROPOSED',
             ),
-            ...makeSection(
-              { en: 'Optional Add-Ons (Unconfirmed)', combined: 'Optional Add-Ons (Unconfirmed)' },
-              proposal.optionalAddOns,
-              'None',
+            new Paragraph({
+              spacing: { after: 60 },
+              text:
+                proposal.fixedScope.length > 0
+                  ? `Proposal prepared for ${preparedFor} covering ${String(proposal.fixedScope.length)} confirmed scope item(s) for ${brief.projectTitle}.`
+                  : 'Scope summary pending client confirmation. To be confirmed.',
+            }),
+            makeHeading({ en: 'Scope of work', combined: 'Scope of work' }, 'INCLUDED SERVICES'),
+            makeDataTable(
+              ['Phase', 'Work included', 'Acceptance / output'],
+              proposal.fixedScope.length > 0
+                ? proposal.fixedScope.map((item, idx) => [
+                    `Item ${String(idx + 1).padStart(2, '0')}`,
+                    item,
+                    'Confirmed deliverable',
+                  ])
+                : [['Scope', 'To be confirmed', 'Pending verified quote']],
             ),
-            ...makeSection(
-              labels.payment,
+            makeHeading(
+              { en: 'Deliverables', combined: 'Deliverables' },
+              'WHAT THE CLIENT RECEIVES',
+            ),
+            makeDataTable(
+              ['Deliverable', 'Format / evidence', 'Status'],
+              brief.checklist.length > 0
+                ? brief.checklist.map((item) => [
+                    item.label,
+                    item.quote ? `"${item.quote}"` : 'To be confirmed',
+                    item.status,
+                  ])
+                : [['Deliverables', 'To be confirmed', 'missing']],
+            ),
+            makeHeading(
+              { en: 'Commercial summary', combined: 'Commercial summary' },
+              'CONFIRMED PRICING ONLY',
+            ),
+            makeDataTable(
+              ['Item', 'Amount'],
+              [
+                [
+                  'Professional fees',
+                  options.quoteAmount !== undefined
+                    ? `${options.currency ? `${options.currency} ` : ''}${String(options.quoteAmount)}`
+                    : 'To be confirmed',
+                ],
+                [
+                  'Additional costs',
+                  proposal.optionalAddOns.length > 0
+                    ? `${String(proposal.optionalAddOns.length)} unconfirmed optional item(s) — excluded`
+                    : 'None confirmed',
+                ],
+                ['Taxes', 'To be confirmed'],
+                ['TOTAL QUOTED', proposal.totalLabel],
+              ],
+            ),
+            makeHeading(labels.payment, 'MILESTONES AND TRIGGERS'),
+            makeDataTable(
+              ['Milestone', 'Due / trigger', 'Amount'],
               options.paymentMilestones && options.paymentMilestones.length > 0
-                ? options.paymentMilestones.map((m) => {
-                    const parts: string[] = [m.label];
-                    if (m.trigger) parts.push(`Trigger: ${m.trigger}`);
-                    if (m.amount !== undefined) {
-                      const cur = m.currency ?? options.currency ?? '';
-                      parts.push(cur ? `${cur} ${String(m.amount)}` : String(m.amount));
-                    }
-                    return parts.join(' | ');
-                  })
-                : proposal.paymentTerms,
-              labels.toBeConfirmed.combined,
+                ? options.paymentMilestones.map((m) => [
+                    m.label,
+                    m.trigger ?? 'To be confirmed',
+                    m.amount !== undefined
+                      ? `${m.currency ?? options.currency ?? ''} ${String(m.amount)}`.trim()
+                      : 'To be confirmed',
+                  ])
+                : proposal.paymentTerms.length > 0
+                  ? proposal.paymentTerms.map((term, idx) => [
+                      `Term ${String(idx + 1)}`,
+                      term,
+                      'Confirmed',
+                    ])
+                  : [['Payment schedule', 'To be confirmed', 'To be confirmed']],
             ),
-            new Paragraph({
-              spacing: { before: 120, after: 40 },
-              children: [
-                new TextRun({ text: 'Quoted Total: ', bold: true }),
-                new TextRun({ text: proposal.totalLabel }),
+            ...makeSection(
+              { en: 'Timeline and dependencies', combined: 'Timeline and dependencies' },
+              [brief.timeline || labels.toBeConfirmed.combined, ...brief.clientResponsibilities],
+              labels.toBeConfirmed.combined,
+              'DATES AND CLIENT INPUTS',
+            ),
+            ...makeSection(
+              { en: 'Exclusions and change control', combined: 'Exclusions and change control' },
+              [
+                ...(options.exclusions ?? []),
+                ...(proposal.optionalAddOns.length > 0
+                  ? [`Optional unconfirmed items excluded: ${proposal.optionalAddOns.join(', ')}`]
+                  : []),
+                'Work outside confirmed scope requires a written change order.',
               ],
-            }),
-            new Paragraph({
-              children: [
-                new TextRun({ text: 'Validity: ', bold: true, color: '525252' }),
-                new TextRun({ text: proposal.validityNote, color: '525252' }),
-              ],
-            }),
+              labels.toBeConfirmed.combined,
+              'BOUNDARIES',
+            ),
           );
         } else {
           children.push(
@@ -3098,103 +4049,87 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
               labels.confirmedScope,
               brief.scopeConfirmed,
               labels.toBeConfirmed.combined,
+              'VERIFIED POINTS ONLY',
             ),
-            ...makeSection(labels.payment, brief.paymentConfirmed, labels.toBeConfirmed.combined),
+            ...makeSection(
+              labels.payment,
+              brief.paymentConfirmed,
+              labels.toBeConfirmed.combined,
+              'CURRENCY AND SPLIT',
+            ),
             ...makeSection(
               labels.timeline,
               brief.timeline ? [brief.timeline] : [],
               labels.toBeConfirmed.combined,
+              'EXPLICIT DATES ONLY',
             ),
             ...makeSection(
               labels.clientResponsibilities,
               brief.clientResponsibilities,
               labels.toBeConfirmed.combined,
+              'INPUTS OWED BY CLIENT',
             ),
             ...makeSection(
               labels.styleNotes,
               brief.styleNotes ? [brief.styleNotes] : [],
               labels.toBeConfirmed.combined,
+              'CONFIRMED PREFERENCES',
             ),
-            ...makeSection(labels.otherTerms, brief.otherNotes, labels.toBeConfirmed.combined),
+            ...makeSection(
+              labels.otherTerms,
+              brief.otherNotes,
+              labels.toBeConfirmed.combined,
+              'BOUNDARIES AND SIGN-OFF',
+            ),
+            makeHeading(
+              { en: 'Deliverables checklist', combined: 'Deliverables checklist' },
+              'STATUS BY DELIVERABLE',
+            ),
+            makeDataTable(
+              ['Deliverable', 'Status', 'Evidence / note'],
+              brief.checklist.length > 0
+                ? brief.checklist.map((item) => [
+                    item.label,
+                    item.status,
+                    item.quote ? `"${item.quote}"` : 'To be confirmed',
+                  ])
+                : [['No checklist items recorded', 'missing', 'To be confirmed']],
+            ),
           );
         }
 
-        children.push(
-          ...makeSection(
-            labels.questions,
-            brief.questions.map(
-              (q, idx) =>
-                `${String(idx + 1)}. ${q.question}${q.impactsPriceOrDate ? ' (affects price/date)' : ''}`,
+        children.push(makeHeading(labels.questions, 'RANKED BY IMPACT'));
+        if (brief.questions.length === 0) {
+          children.push(new Paragraph({ text: 'No open questions remaining.' }));
+        } else {
+          children.push(
+            makeDataTable(
+              ['Priority', 'Question', 'Impact'],
+              brief.questions.map((q, idx) => [
+                `${String(idx + 1).padStart(2, '0')} · ${q.impactsPriceOrDate ? 'High' : 'Medium'}`,
+                q.question,
+                q.impactsPriceOrDate ? 'Price / timeline / scope' : 'Scope detail',
+              ]),
             ),
-            'None',
-          ),
-        );
+          );
+        }
 
         if (options.includeRisksBox) {
-          children.push(makeHeading(labels.unresolvedRisks));
+          children.push(makeHeading(labels.unresolvedRisks, 'BOUNDARIES'));
           if (risks.length === 0) {
             children.push(new Paragraph({ text: 'No unresolved Missing or Unclear items.' }));
           } else {
             children.push(
-              new Table({
-                width: { size: 100, type: WidthType.PERCENTAGE },
-                borders: thinBorders,
-                rows: [
-                  new TableRow({
-                    children: ['Item', 'Status', 'Disposition'].map(
-                      (col) =>
-                        new TableCell({
-                          shading: { type: ShadingType.CLEAR, fill: 'EAEAEA', color: 'auto' },
-                          children: [
-                            new Paragraph({ children: [new TextRun({ text: col, bold: true })] }),
-                          ],
-                        }),
-                    ),
-                  }),
-                  ...risks.map(
-                    (risk) =>
-                      new TableRow({
-                        children: [
-                          new TableCell({
-                            children: [
-                              new Paragraph({
-                                children: [new TextRun({ text: risk.label, bold: true })],
-                              }),
-                              ...(risk.quote
-                                ? [
-                                    new Paragraph({
-                                      children: [
-                                        new TextRun({
-                                          text: `"${risk.quote}"`,
-                                          color: '525252',
-                                          size: 18,
-                                        }),
-                                      ],
-                                    }),
-                                  ]
-                                : []),
-                            ],
-                          }),
-                          new TableCell({
-                            children: [
-                              new Paragraph({
-                                text:
-                                  risk.status === 'unclear'
-                                    ? labels.statusUnclear.combined
-                                    : labels.statusMissing.combined,
-                              }),
-                            ],
-                          }),
-                          new TableCell({
-                            children: [
-                              new Paragraph({ text: labels.outOfScopeDisposition.combined }),
-                            ],
-                          }),
-                        ],
-                      }),
-                  ),
-                ],
-              }),
+              makeDataTable(
+                ['Item', 'Status', 'Disposition'],
+                risks.map((risk) => [
+                  risk.quote ? `${risk.label} ("${risk.quote}")` : risk.label,
+                  risk.status === 'unclear'
+                    ? labels.statusUnclear.combined
+                    : labels.statusMissing.combined,
+                  labels.outOfScopeDisposition.combined,
+                ]),
+              ),
             );
           }
         }
@@ -3204,11 +4139,7 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
           const conf = options.confidenceEntries ?? [];
           if (dropped.length > 0 || conf.length > 0) {
             children.push(
-              new Paragraph({
-                text: 'Internal Audit Details',
-                heading: HeadingLevel.HEADING_2,
-                spacing: { before: 220, after: 80 },
-              }),
+              makeHeading({ en: 'Internal Audit Details', combined: 'Internal Audit Details' }),
             );
             for (const d of dropped) {
               children.push(
@@ -3230,7 +4161,7 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
         }
 
         if (options.includeSignOff) {
-          children.push(makeHeading(labels.signOff));
+          children.push(makeHeading(labels.signOff, 'APPROVAL RECORD'));
           const clientLinkQr = options.clientLinkUrl
             ? await generateQrPngBytes(options.clientLinkUrl, 160)
             : null;
@@ -3249,7 +4180,7 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
             new Paragraph({
               children: [
                 new TextRun({ text: 'Revision Limit: ', bold: true }),
-                new TextRun({ text: options.revisionLimit ?? 'As confirmed above' }),
+                new TextRun({ text: options.revisionLimit ?? 'To be confirmed' }),
               ],
             }),
             new Paragraph({
@@ -3278,8 +4209,42 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
                 new TextRun({ text: '__________________________' }),
               ],
             }),
-            new Paragraph({ text: `Date: ${formatReportDateTime(options.generatedAtIso)}` }),
+            new Paragraph({ text: `Date: ${generatedStr}` }),
           ];
+
+          const signOffSealCell =
+            showSeal && sealBytes
+              ? new TableCell({
+                  width: { size: 22, type: WidthType.PERCENTAGE },
+                  margins: { top: 80, bottom: 80, left: 60, right: 60 },
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      children: [
+                        new ImageRun({
+                          data: sealBytes,
+                          type: 'png',
+                          transformation: {
+                            width: 72,
+                            height: Math.round(72 / BRAND_HOLO_SEAL_ASPECT_RATIO),
+                            rotation: -8,
+                          },
+                        }),
+                      ],
+                    }),
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      children: [
+                        new TextRun({
+                          text: 'VERIFIED · Quote-backed local record; not a legal notarization.',
+                          size: 11,
+                          color: V2_HEX.muted,
+                        }),
+                      ],
+                    }),
+                  ],
+                })
+              : null;
 
           if (clientLinkQr) {
             children.push(
@@ -3288,13 +4253,17 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
                 borders: thinBorders,
                 rows: [
                   new TableRow({
+                    cantSplit: true,
                     children: [
                       new TableCell({
-                        width: { size: 75, type: WidthType.PERCENTAGE },
+                        width: { size: signOffSealCell ? 53 : 75, type: WidthType.PERCENTAGE },
+                        margins: { top: 80, bottom: 80, left: 100, right: 100 },
                         children: sigParagraphs,
                       }),
+                      ...(signOffSealCell ? [signOffSealCell] : []),
                       new TableCell({
                         width: { size: 25, type: WidthType.PERCENTAGE },
+                        margins: { top: 80, bottom: 80, left: 80, right: 80 },
                         children: [
                           new Paragraph({
                             alignment: AlignmentType.CENTER,
@@ -3312,7 +4281,7 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
                               new TextRun({
                                 text: 'Client Answer Form (#q=)',
                                 size: 14,
-                                color: '525252',
+                                color: V2_HEX.slate,
                               }),
                             ],
                           }),
@@ -3328,53 +4297,17 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
               new Table({
                 width: { size: 100, type: WidthType.PERCENTAGE },
                 borders: thinBorders,
-                rows: [new TableRow({ children: [new TableCell({ children: sigParagraphs })] })],
-              }),
-            );
-          }
-        }
-
-        if (options.includeProvenance) {
-          children.push(new Paragraph({ children: [new PageBreak()] }));
-          children.push(makeHeading(labels.provenance));
-          if (provenance.length === 0) {
-            children.push(
-              new Paragraph({ text: 'No confirmed quote-provenance entries recorded.' }),
-            );
-          } else {
-            children.push(
-              new Table({
-                width: { size: 100, type: WidthType.PERCENTAGE },
-                borders: thinBorders,
                 rows: [
                   new TableRow({
-                    children: ['Claim', 'Verbatim Quote', 'Metadata'].map(
-                      (col) =>
-                        new TableCell({
-                          shading: { type: ShadingType.CLEAR, fill: 'EAEAEA', color: 'auto' },
-                          children: [
-                            new Paragraph({ children: [new TextRun({ text: col, bold: true })] }),
-                          ],
-                        }),
-                    ),
-                  }),
-                  ...provenance.map((entry) => {
-                    const meta: string[] = [];
-                    if (entry.spanStart != null && entry.spanEnd != null) {
-                      meta.push(`Chars ${String(entry.spanStart)}-${String(entry.spanEnd)}`);
-                    }
-                    if (entry.channel) meta.push(`Channel: ${entry.channel}`);
-                    if (entry.sender) meta.push(`Sender: ${entry.sender}`);
-                    if (entry.timestamp) meta.push(`At: ${formatReportDateTime(entry.timestamp)}`);
-                    return new TableRow({
-                      children: [
-                        new TableCell({ children: [new Paragraph({ text: entry.point })] }),
-                        new TableCell({ children: [new Paragraph({ text: `"${entry.quote}"` })] }),
-                        new TableCell({
-                          children: [new Paragraph({ text: meta.join(' | ') || 'Verified' })],
-                        }),
-                      ],
-                    });
+                    cantSplit: true,
+                    children: [
+                      new TableCell({
+                        width: { size: signOffSealCell ? 78 : 100, type: WidthType.PERCENTAGE },
+                        margins: { top: 80, bottom: 80, left: 100, right: 100 },
+                        children: sigParagraphs,
+                      }),
+                      ...(signOffSealCell ? [signOffSealCell] : []),
+                    ],
                   }),
                 ],
               }),
@@ -3382,81 +4315,670 @@ export function createDefaultExporterHooks(fontHooks?: PdfFontLoaderHooks): Docu
           }
         }
 
-        const runningHeaderRuns: Array<
-          InstanceType<typeof ImageRun> | InstanceType<typeof TextRun>
-        > = [];
-        if (symbolBytes) {
-          runningHeaderRuns.push(
-            new ImageRun({
-              data: symbolBytes,
-              type: 'png',
-              transformation: {
-                width: 14,
-                height: Math.round(14 / BRAND_SYMBOL_ASPECT_RATIO),
-              },
-            }),
-            new TextRun({ text: '  ' }),
-          );
+        if (options.includeProvenance) {
+          children.push(new Paragraph({ children: [new PageBreak()] }));
+          children.push(makeHeading(labels.provenance, 'VERBATIM QUOTES', false));
+          if (provenance.length === 0) {
+            children.push(
+              new Paragraph({ text: 'No confirmed quote-provenance entries recorded.' }),
+            );
+          } else {
+            children.push(
+              makeDataTable(
+                ['Claim', 'Verbatim Quote', 'Metadata'],
+                provenance.map((entry) => {
+                  const meta: string[] = [];
+                  if (entry.spanStart != null && entry.spanEnd != null) {
+                    meta.push(`Chars ${String(entry.spanStart)}-${String(entry.spanEnd)}`);
+                  }
+                  if (entry.channel) meta.push(`Channel: ${entry.channel}`);
+                  if (entry.sender) meta.push(`Sender: ${entry.sender}`);
+                  if (entry.timestamp) meta.push(`At: ${formatReportDateTime(entry.timestamp)}`);
+                  return [entry.point, `"${entry.quote}"`, meta.join(' | ') || 'Verified'];
+                }),
+              ),
+            );
+          }
         }
-        runningHeaderRuns.push(
-          new TextRun({
-            text: `${brief.projectTitle}${options.snapshotVersion !== undefined ? ` · Snapshot v${String(options.snapshotVersion)}` : ''} · ${formatReportDateTime(options.generatedAtIso)}`,
-            size: 16,
-            color: '525252',
-          }),
-        );
+
+        const footerPrefix = coBrandStudio
+          ? `${coBrandStudio} · ${isVerifiedRecord ? 'Verified with Briefora' : 'Briefora'}`
+          : isVerifiedRecord
+            ? 'Verified with Briefora · Local-first'
+            : 'Briefora · Local-first';
+
+        const makeDocxFooter = () =>
+          new Footer({
+            children: [
+              new Paragraph({
+                border: { top: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line } },
+                spacing: { before: 80 },
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({ text: `${footerPrefix}  ·  Page `, size: 14, color: V2_HEX.muted }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 14, color: V2_HEX.muted }),
+                  new TextRun({ text: ' of ', size: 14, color: V2_HEX.muted }),
+                  new TextRun({
+                    children: [PageNumber.TOTAL_PAGES],
+                    size: 14,
+                    color: V2_HEX.muted,
+                  }),
+                  new TextRun({ text: `  ·  ${docTypeTag}`, size: 14, color: V2_HEX.muted }),
+                ],
+              }),
+            ],
+          });
 
         const doc = new Document({
           sections: [
             {
-              properties: { titlePage: true },
+              properties: {
+                titlePage: true,
+                page: {
+                  size: { width: 11906, height: 16838 }, // A4 portrait in twips
+                  margin: { top: 1020, bottom: 1077, left: 964, right: 964 }, // 18/19/17/17 mm
+                },
+              },
               headers: {
                 first: new Header({ children: [new Paragraph({ text: '' })] }),
-                default: new Header({ children: [new Paragraph({ children: runningHeaderRuns })] }),
+                default: new Header({
+                  children: [
+                    new Table({
+                      width: { size: 100, type: WidthType.PERCENTAGE },
+                      borders: {
+                        ...noBorders,
+                        bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+                      },
+                      rows: [
+                        new TableRow({
+                          children: [
+                            new TableCell({
+                              children: [
+                                new Paragraph({
+                                  children: [
+                                    new TextRun({
+                                      text: 'BRIEFORA',
+                                      bold: true,
+                                      size: 14,
+                                      color: V2_HEX.slate,
+                                    }),
+                                  ],
+                                }),
+                              ],
+                            }),
+                            new TableCell({
+                              children: [
+                                new Paragraph({
+                                  alignment: AlignmentType.RIGHT,
+                                  children: [
+                                    new TextRun({
+                                      text: docTypeTag,
+                                      bold: true,
+                                      size: 14,
+                                      color: V2_HEX.slate,
+                                    }),
+                                  ],
+                                }),
+                              ],
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
               },
               footers: {
-                first: new Footer({
-                  children: [
-                    new Paragraph({
-                      alignment: AlignmentType.CENTER,
+                first: makeDocxFooter(),
+                default: makeDocxFooter(),
+              },
+              children,
+            },
+          ],
+        });
+
+        const blob = await Packer.toBlob(doc);
+        const bytes = await blob.arrayBuffer();
+        return new Uint8Array(bytes);
+      };
+    },
+
+    async loadDocxEvidenceExporter() {
+      const {
+        AlignmentType,
+        BorderStyle,
+        Document,
+        Footer,
+        Header,
+        HeadingLevel,
+        ImageRun,
+        Packer,
+        PageNumber,
+        Paragraph,
+        ShadingType,
+        Table,
+        TableCell,
+        TableRow,
+        TextRun,
+        WidthType,
+      } = await import('docx');
+
+      return async (
+        rawPack: EvidencePackDocument,
+        rawOptions?: Partial<ExportDocumentOptions>,
+      ): Promise<Uint8Array> => {
+        const normalized = normalizeExportOptions(rawOptions);
+        const pack = applyPreFlightMaskToEvidencePack(
+          rawPack,
+          Boolean(normalized.preFlightMaskPii),
+        );
+        const options = applyPreFlightMaskToOptions(
+          normalized,
+          Boolean(normalized.preFlightMaskPii),
+        );
+        const isInternalAudit =
+          rawOptions === undefined || options.audienceMode === 'internal_audit';
+        const sortedEvents = sortEvidenceEventsChronological(pack.events);
+        const isVerifiedRecord = sortedEvents.length > 0 || Boolean(options.auditChainHead);
+        const docTypeTag = 'EVIDENCE PACK';
+        const audienceLabel = isInternalAudit ? 'Internal Audit' : 'Client-Safe';
+
+        const [logoBytes, sealBytes] = await Promise.all([
+          resolveAssetBytes(BRAND_LOGO_URL, fontHooks?.loadBrandLogo),
+          resolveAssetBytes(BRAND_HOLO_SEAL_URL, fontHooks?.loadHolographicSeal),
+        ]);
+
+        const noBorders = {
+          top: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          bottom: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          left: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          right: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          insideHorizontal: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+          insideVertical: { style: BorderStyle.NONE, size: 0, color: V2_HEX.white },
+        };
+        const thinBorders = {
+          top: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          left: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          right: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          insideHorizontal: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+          insideVertical: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+        };
+
+        const showSeal =
+          options.includeVerifiedSeal !== false && isVerifiedRecord && Boolean(sealBytes);
+        // Brand Kit v2 quieter DOCX header for non-brief reports: logo 1.65 in (158 px), seal 0.62 in (60 px)
+        const logoPxW = 158;
+        const sealPxW = 60;
+
+        const makeHeading = (num: string, title: string, kicker: string) =>
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: {
+              ...noBorders,
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+            },
+            rows: [
+              new TableRow({
+                cantSplit: true,
+                children: [
+                  new TableCell({
+                    width: { size: 65, type: WidthType.PERCENTAGE },
+                    children: [
+                      new Paragraph({
+                        keepNext: true,
+                        spacing: { before: 160, after: 50 },
+                        children: [
+                          new TextRun({
+                            text: `${num} ${title}`,
+                            bold: true,
+                            size: 24,
+                            color: V2_HEX.ink,
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                  new TableCell({
+                    width: { size: 35, type: WidthType.PERCENTAGE },
+                    children: [
+                      new Paragraph({
+                        keepNext: true,
+                        alignment: AlignmentType.RIGHT,
+                        spacing: { before: 180, after: 50 },
+                        children: [
+                          new TextRun({
+                            text: kicker.toUpperCase(),
+                            bold: true,
+                            size: 14,
+                            color: V2_HEX.slate,
+                          }),
+                        ],
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          });
+
+        const makeTable = (
+          headers: readonly string[],
+          rows: ReadonlyArray<ReadonlyArray<string>>,
+        ) =>
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: thinBorders,
+            rows: [
+              new TableRow({
+                tableHeader: true,
+                cantSplit: true,
+                children: headers.map(
+                  (col) =>
+                    new TableCell({
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.tableHeader, color: 'auto' },
+                      margins: { top: 80, bottom: 80, left: 100, right: 100 },
                       children: [
-                        new TextRun({
-                          text: `${coBrandStudio ? `${coBrandStudio} · ` : ''}Verified with Briefora  ·  Page `,
-                          size: 16,
-                          color: '666666',
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: col.toUpperCase(),
+                              bold: true,
+                              size: 14,
+                              color: V2_HEX.slate,
+                            }),
+                          ],
                         }),
-                        new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '666666' }),
-                        new TextRun({ text: ' of ', size: 16, color: '666666' }),
-                        new TextRun({
-                          children: [PageNumber.TOTAL_PAGES],
-                          size: 16,
-                          color: '666666',
+                      ],
+                    }),
+                ),
+              }),
+              ...rows.map(
+                (cells) =>
+                  new TableRow({
+                    cantSplit: true,
+                    children: cells.map(
+                      (val) =>
+                        new TableCell({
+                          margins: { top: 75, bottom: 75, left: 100, right: 100 },
+                          children: [
+                            new Paragraph({
+                              children: [new TextRun({ text: val, size: 18, color: V2_HEX.ink })],
+                            }),
+                          ],
+                        }),
+                    ),
+                  }),
+              ),
+            ],
+          });
+
+        const dateRangeText =
+          pack.dateRange.fromIso || pack.dateRange.toIso
+            ? `${pack.dateRange.fromIso ? formatReportDateTime(pack.dateRange.fromIso) : 'Project start'} - ${pack.dateRange.toIso ? formatReportDateTime(pack.dateRange.toIso) : 'Now'}`
+            : 'All records';
+        const acceptedCount = sortedEvents.filter((ev) => ev.type === 'change_accepted').length;
+        const rejectedCount = sortedEvents.filter((ev) => ev.type === 'change_rejected').length;
+        const missingQuoteCount = sortedEvents.filter((ev) => !ev.quote?.trim()).length;
+        const generatedStr = formatReportDateTime(options.generatedAtIso ?? pack.generatedAtIso);
+        const currencyRateLabel = isInternalAudit
+          ? `${pack.currency} · ${String(pack.hourlyRate)}/hr`
+          : `${pack.currency} (Client-Safe)`;
+
+        const children: Array<InstanceType<typeof Paragraph> | InstanceType<typeof Table>> = [
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: noBorders,
+            rows: [
+              new TableRow({
+                cantSplit: true,
+                children: [
+                  new TableCell({
+                    width: { size: 70, type: WidthType.PERCENTAGE },
+                    children: [
+                      new Paragraph({
+                        children: logoBytes
+                          ? [
+                              new ImageRun({
+                                data: logoBytes,
+                                type: 'png',
+                                transformation: {
+                                  width: logoPxW,
+                                  height: Math.round(logoPxW / BRAND_LOGO_ASPECT_RATIO),
+                                },
+                              }),
+                            ]
+                          : [
+                              new TextRun({
+                                text: 'Briefora',
+                                bold: true,
+                                size: 28,
+                                color: V2_HEX.ink,
+                              }),
+                            ],
+                      }),
+                    ],
+                  }),
+                  new TableCell({
+                    width: { size: 30, type: WidthType.PERCENTAGE },
+                    children: [
+                      new Paragraph({
+                        alignment: AlignmentType.RIGHT,
+                        children:
+                          showSeal && sealBytes
+                            ? [
+                                new ImageRun({
+                                  data: sealBytes,
+                                  type: 'png',
+                                  transformation: {
+                                    width: sealPxW,
+                                    height: Math.round(sealPxW / BRAND_HOLO_SEAL_ASPECT_RATIO),
+                                  },
+                                }),
+                              ]
+                            : [],
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new Paragraph({
+            spacing: { before: 140, after: 40 },
+            children: [
+              new TextRun({
+                text: `EVIDENCE PACK / ${audienceLabel.toUpperCase()} RECORD`,
+                bold: true,
+                size: 14,
+                color: V2_HEX.slate,
+              }),
+            ],
+          }),
+          new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            spacing: { after: 60 },
+            children: [
+              new TextRun({
+                text: 'Project evidence pack',
+                bold: true,
+                size: 46,
+                color: V2_HEX.ink,
+              }),
+            ],
+          }),
+          new Paragraph({
+            border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: V2_HEX.ink } },
+            spacing: { after: 140 },
+            children: [
+              new TextRun({
+                text: 'A chronological, auditable summary of scope changes, recorded work and financial impact.',
+                size: 18,
+                color: V2_HEX.muted,
+              }),
+            ],
+          }),
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: thinBorders,
+            rows: (
+              [
+                [
+                  ['PROJECT', pack.projectName || 'To be confirmed'],
+                  [
+                    'CLIENT',
+                    options.clientOrCompanyName?.trim() || pack.clientLabel || 'To be confirmed',
+                  ],
+                ],
+                [
+                  ['CURRENCY / RATE', currencyRateLabel],
+                  ['GENERATED', generatedStr],
+                ],
+                [
+                  ['DATE RANGE', dateRangeText],
+                  ['RECORD SET', `${String(sortedEvents.length)} event(s)`],
+                ],
+              ] as const
+            ).map(
+              ([left, right]) =>
+                new TableRow({
+                  cantSplit: true,
+                  children: [
+                    new TableCell({
+                      width: { size: 16, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: left[0],
+                              bold: true,
+                              size: 14,
+                              color: V2_HEX.slate,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 34, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [new TextRun({ text: left[1], size: 18, color: V2_HEX.ink })],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 16, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({
+                              text: right[0],
+                              bold: true,
+                              size: 14,
+                              color: V2_HEX.slate,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 34, type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill: V2_HEX.surface, color: 'auto' },
+                      margins: { top: 65, bottom: 65, left: 90, right: 90 },
+                      children: [
+                        new Paragraph({
+                          children: [new TextRun({ text: right[1], size: 18, color: V2_HEX.ink })],
                         }),
                       ],
                     }),
                   ],
                 }),
-                default: new Footer({
+            ),
+          }),
+          makeHeading('01', 'Financial totals', 'COMPUTED FROM RECORDED EVENTS'),
+          makeTable(
+            ['Measure', 'Value', 'Calculation basis'],
+            [
+              [
+                'Accepted change order amount',
+                `${pack.currency} ${String(pack.totals.acceptedChangeOrderAmount)}`,
+                `${String(acceptedCount)} accepted · ${String(rejectedCount)} rejected (deterministic)`,
+              ],
+              [
+                'Unpaid unplanned hours',
+                `${String(pack.totals.unpaidUnplannedHours)} hr(s)`,
+                'Recorded unpaid hours',
+              ],
+              [
+                'Paid unplanned hours',
+                `${String(pack.totals.paidUnplannedHours)} hr(s)`,
+                'Recorded paid hours',
+              ],
+              [
+                'Total unplanned hours',
+                `${String(pack.totals.totalUnplannedHours)} hr(s)`,
+                'Paid + unpaid hours',
+              ],
+            ],
+          ),
+          makeHeading('02', 'Scope and change event log', 'CHRONOLOGICAL - OLDEST FIRST'),
+          sortedEvents.length === 0
+            ? new Paragraph({
+                spacing: { after: 60 },
+                children: [
+                  new TextRun({
+                    text: 'No events recorded in this date range.',
+                    italics: true,
+                    color: V2_HEX.muted,
+                  }),
+                ],
+              })
+            : makeTable(
+                ['Timestamp', 'Event', 'Summary / source quote'],
+                sortedEvents.map((ev) => [
+                  formatReportDateTime(ev.timestampIso),
+                  humanizeEventType(ev.type),
+                  ev.quote ? `${ev.summary} — Quote: "${ev.quote}"` : ev.summary,
+                ]),
+              ),
+          makeHeading('03', 'Commercial trace', 'RATE AND AMOUNT BY EVENT'),
+          (() => {
+            const pricedEvents = sortedEvents.filter(
+              (ev) => ev.amount !== undefined || (isInternalAudit && ev.rateUsed !== undefined),
+            );
+            if (pricedEvents.length === 0) {
+              return new Paragraph({
+                spacing: { after: 60 },
+                children: [
+                  new TextRun({
+                    text: 'No commercially priced change events recorded in this date range.',
+                    italics: true,
+                    color: V2_HEX.muted,
+                  }),
+                ],
+              });
+            }
+            return makeTable(
+              ['Event reference', 'Rate used', 'Amount'],
+              pricedEvents.map((ev) => [
+                `${ev.id} · ${humanizeEventType(ev.type)}`,
+                isInternalAudit && ev.rateUsed !== undefined
+                  ? `${pack.currency} ${String(ev.rateUsed)}/hr`
+                  : 'Client-safe (hidden)',
+                ev.amount !== undefined
+                  ? `${pack.currency} ${String(ev.amount)}`
+                  : 'To be confirmed',
+              ]),
+            );
+          })(),
+          makeHeading('04', 'Evidence notes', 'PROVENANCE AND LIMITATIONS'),
+          new Paragraph({
+            spacing: { after: 60 },
+            text: `Date filter: ${dateRangeText}. ${String(sortedEvents.length)} recorded event(s) ordered oldest-first (${String(acceptedCount)} accepted, ${String(rejectedCount)} rejected, ${String(missingQuoteCount)} without attached quote). Missing quotes are not inferred or fabricated.`,
+          }),
+          makeHeading('05', 'Verification', 'RECORD INTEGRITY'),
+          new Paragraph({
+            spacing: { after: 60 },
+            text: options.auditChainHead
+              ? `Audit-chain head (SHA-256): ${options.auditChainHead} · Fingerprint: ${shortHashFingerprint(options.auditChainHead)}. Computed deterministically on this device.`
+              : 'No SHA-256 audit-chain head is attached to this export. The visual seal does not constitute standalone cryptographic proof.',
+          }),
+        ];
+
+        const footerLabel = isVerifiedRecord
+          ? 'Verified with Briefora · Local-first'
+          : 'Briefora · Local-first';
+        const makeFooter = () =>
+          new Footer({
+            children: [
+              new Paragraph({
+                border: { top: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line } },
+                spacing: { before: 80 },
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({ text: `${footerLabel}  ·  Page `, size: 14, color: V2_HEX.muted }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 14, color: V2_HEX.muted }),
+                  new TextRun({ text: ' of ', size: 14, color: V2_HEX.muted }),
+                  new TextRun({
+                    children: [PageNumber.TOTAL_PAGES],
+                    size: 14,
+                    color: V2_HEX.muted,
+                  }),
+                  new TextRun({ text: `  ·  ${docTypeTag}`, size: 14, color: V2_HEX.muted }),
+                ],
+              }),
+            ],
+          });
+
+        const doc = new Document({
+          sections: [
+            {
+              properties: {
+                titlePage: true,
+                page: {
+                  size: { width: 11906, height: 16838 },
+                  margin: { top: 1020, bottom: 1077, left: 964, right: 964 },
+                },
+              },
+              headers: {
+                first: new Header({ children: [new Paragraph({ text: '' })] }),
+                default: new Header({
                   children: [
-                    new Paragraph({
-                      alignment: AlignmentType.CENTER,
-                      children: [
-                        new TextRun({
-                          text: `${coBrandStudio ? `${coBrandStudio} · ` : ''}Verified with Briefora  ·  Page `,
-                          size: 16,
-                          color: '666666',
-                        }),
-                        new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '666666' }),
-                        new TextRun({ text: ' of ', size: 16, color: '666666' }),
-                        new TextRun({
-                          children: [PageNumber.TOTAL_PAGES],
-                          size: 16,
-                          color: '666666',
+                    new Table({
+                      width: { size: 100, type: WidthType.PERCENTAGE },
+                      borders: {
+                        ...noBorders,
+                        bottom: { style: BorderStyle.SINGLE, size: 4, color: V2_HEX.line },
+                      },
+                      rows: [
+                        new TableRow({
+                          children: [
+                            new TableCell({
+                              children: [
+                                new Paragraph({
+                                  children: [
+                                    new TextRun({
+                                      text: 'BRIEFORA',
+                                      bold: true,
+                                      size: 14,
+                                      color: V2_HEX.slate,
+                                    }),
+                                  ],
+                                }),
+                              ],
+                            }),
+                            new TableCell({
+                              children: [
+                                new Paragraph({
+                                  alignment: AlignmentType.RIGHT,
+                                  children: [
+                                    new TextRun({
+                                      text: docTypeTag,
+                                      bold: true,
+                                      size: 14,
+                                      color: V2_HEX.slate,
+                                    }),
+                                  ],
+                                }),
+                              ],
+                            }),
+                          ],
                         }),
                       ],
                     }),
                   ],
                 }),
+              },
+              footers: {
+                first: makeFooter(),
+                default: makeFooter(),
               },
               children,
             },
