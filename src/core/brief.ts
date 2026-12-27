@@ -72,8 +72,38 @@ function toSourceRef(claim: VerifiedClaim): BriefSourceRef {
   };
 }
 
+function normalizeClaimKey(text: string): string {
+  return text
+    .replace(/^[\s•\-*–—·▪]+/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?;:,]+$/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function dedupeClaimsByText(claims: readonly VerifiedClaim[]): VerifiedClaim[] {
+  const seenPoints = new Set<string>();
+  const seenQuotes = new Set<string>();
+  const out: VerifiedClaim[] = [];
+  for (const c of claims) {
+    const pointKey = normalizeClaimKey(c.point);
+    const quoteKey = normalizeClaimKey(c.quote);
+    if (seenPoints.has(pointKey) || (quoteKey.length >= 12 && seenQuotes.has(quoteKey))) {
+      continue;
+    }
+    seenPoints.add(pointKey);
+    if (quoteKey.length >= 12) {
+      seenQuotes.add(quoteKey);
+    }
+    out.push(c);
+  }
+  return out;
+}
+
 function joinPoints(claims: readonly VerifiedClaim[]): string {
-  return claims.map((c) => c.point).join('. ');
+  return dedupeClaimsByText(claims)
+    .map((c) => c.point)
+    .join('. ');
 }
 
 function dedupeSources(claims: readonly VerifiedClaim[]): BriefSourceRef[] {
@@ -122,8 +152,10 @@ export function composeBrief(input: ComposeBriefInput): BriefDocument {
     input.projectName?.trim() ||
     (generalConfirmed.length > 0 ? joinPoints(generalConfirmed) : TO_BE_CONFIRMED);
 
-  // Scope (pages + features)
-  const scopeClaims = confirmedClaims.filter((c) => c.slot === 'pages' || c.slot === 'features');
+  // Scope (pages + features, deduplicated across slots)
+  const scopeClaims = dedupeClaimsByText(
+    confirmedClaims.filter((c) => c.slot === 'pages' || c.slot === 'features'),
+  );
   const scopeContent = scopeClaims.length > 0 ? joinPoints(scopeClaims) : TO_BE_CONFIRMED;
 
   // Payment (payment_trigger + currency)

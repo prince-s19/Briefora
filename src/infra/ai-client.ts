@@ -32,10 +32,11 @@ export interface AiClientOptions {
   fetchFn?: typeof fetch;
   isOnline?: () => boolean;
   timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 const DEFAULT_AI_ENDPOINT = '/api/ai';
-const DEFAULT_TIMEOUT_MS = 20_000;
+export const DEFAULT_AI_TIMEOUT_MS = 15_000;
 
 function checkOnline(isOnline?: () => boolean): boolean {
   if (isOnline) {
@@ -45,6 +46,10 @@ function checkOnline(isOnline?: () => boolean): boolean {
     return navigator.onLine;
   }
   return true;
+}
+
+function isSignalAborted(signal?: AbortSignal): boolean {
+  return Boolean(signal?.aborted);
 }
 
 async function postAiTask<TOutput>(
@@ -79,11 +84,33 @@ async function postAiTask<TOutput>(
     };
   }
 
+  if (options?.signal?.aborted) {
+    return {
+      ok: false,
+      status: 'unavailable',
+      message: 'AI request cancelled; running in rule-only mode.',
+    };
+  }
+
   const controller = new AbortController();
-  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const timer = setTimeout(() => {
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS;
+  let timedOut = false;
+  const didTimeout = () => timedOut;
+
+  const onExternalAbort = () => {
     controller.abort();
-  }, timeoutMs);
+  };
+  if (options?.signal) {
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const timer = setTimeout(
+    () => {
+      timedOut = true;
+      controller.abort();
+    },
+    Math.max(0, timeoutMs),
+  );
 
   try {
     const response = await fetchImpl(options?.endpoint ?? DEFAULT_AI_ENDPOINT, {
@@ -158,6 +185,21 @@ async function postAiTask<TOutput>(
 
     return { ok: true, output: parsedOutput.data };
   } catch {
+    if (isSignalAborted(options?.signal)) {
+      return {
+        ok: false,
+        status: 'unavailable',
+        message: 'AI request cancelled; running in rule-only mode.',
+      };
+    }
+    if (didTimeout()) {
+      return {
+        ok: false,
+        status: 'unavailable',
+        code: 'upstream_failed',
+        message: 'AI request timed out; falling back to rule-only mode.',
+      };
+    }
     return {
       ok: false,
       status: 'unavailable',
@@ -165,6 +207,9 @@ async function postAiTask<TOutput>(
     };
   } finally {
     clearTimeout(timer);
+    if (options?.signal) {
+      options.signal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 

@@ -28,7 +28,7 @@ import {
   type GatedClaim,
   type VerifierDropLogEntry,
 } from '@/services/analysis';
-import type { switchProject } from '@/services/project';
+import { isSystemProject, type switchProject } from '@/services/project';
 import type { ClaimLabel } from '@/shared/schemas';
 import { AnalysisInsightsCard } from '@/ui/components/AnalysisInsightsCard';
 import {
@@ -36,6 +36,7 @@ import {
   BentoSectionCard,
   BentoStatTile,
   ScopeHealthBar,
+  pluralize,
   type BentoTone,
 } from '@/ui/components/BentoKit';
 import { LabelBadge } from '@/ui/components/LabelBadge';
@@ -240,11 +241,14 @@ export function computeSentenceNumber(text: string, spanStart: number): number |
 }
 
 const CONFIDENCE_BUCKET_LABEL: Record<ConfidenceGateDecision, string> = {
-  auto_apply: 'Confidence >= 0.80: Applied (verified)',
-  quick_check: 'Confidence 0.50–0.79: Quick check (accept or change)',
-  manual_decision: 'Confidence < 0.50: Manual decision required before brief',
-  unscored: 'Confidence unscored (local verification only)',
+  auto_apply: 'High score (0.80+): Verified and applied',
+  quick_check: 'Medium score (0.50–0.79): Quick check (accept or change)',
+  manual_decision: 'Low score (<0.50): Manual decision required before brief',
+  unscored: 'Not scored offline (local quote check only)',
 };
+
+const QUOTE_CHECK_INFOTIP =
+  'Quote Check keeps a Confirmed label only when the quote matches the client’s original message exactly or at 95%+ similarity. Anything weaker is downgraded or dropped.';
 
 const LABEL_TONE: Record<ClaimLabel, BentoTone> = {
   Confirmed: 'green',
@@ -314,6 +318,7 @@ export function ReviewScreen({
   const [jumpAnnouncement, setJumpAnnouncement] = useState<string | null>(null);
 
   const effectiveResolvedClaimIds = resolvedClaimIds ?? localResolvedClaimIds;
+  const isStandalone = isSystemProject(project.id);
 
   useEffect(() => {
     setLabelFilter('all');
@@ -328,7 +333,8 @@ export function ReviewScreen({
     return (
       <section className="bento-page" aria-label={`Review Extracted Points — ${project.name}`}>
         <BentoPageHeader
-          eyebrow="Quote-or-Drop Verification"
+          eyebrow="Quote Check"
+          infoTip={QUOTE_CHECK_INFOTIP}
           title={`Review Extracted Points — ${project.name}`}
           subtitle="Every Confirmed point is backed by an exact quote from the client's original message."
           actions={
@@ -429,18 +435,19 @@ export function ReviewScreen({
   return (
     <section className="bento-page" aria-label={`Review Extracted Points — ${project.name}`}>
       <BentoPageHeader
-        eyebrow="Quote-or-Drop Verification"
+        eyebrow="Quote Check"
+        infoTip={QUOTE_CHECK_INFOTIP}
         title={`Review Extracted Points — ${project.name}`}
         subtitle={
           analysis.aiUsed
-            ? 'Reviewed with AI on masked text and verified on device with Quote-or-Drop.'
-            : (analysis.aiNotice ?? 'Reviewed locally in rule-only mode with Quote-or-Drop.')
+            ? 'Reviewed with AI on masked text and verified against the original message on your device.'
+            : (analysis.aiNotice ?? 'Checked offline against the original message (no AI used).')
         }
         badge={
           <Token
             size="sm"
             color={analysis.aiUsed ? 'blue' : 'yellow'}
-            label={analysis.aiUsed ? 'AI Masked + Verified' : 'Rule-Only Local'}
+            label={analysis.aiUsed ? 'AI (masked) + Quote Check' : 'Checked offline (no AI)'}
           />
         }
         actions={
@@ -461,15 +468,17 @@ export function ReviewScreen({
                 setShowOriginalPanel((prev) => !prev);
               }}
             />
-            <Button
-              type="button"
-              variant="primary"
-              isDisabled={!canProceed}
-              aria-describedby={!canProceed ? manualNoticeId : undefined}
-              icon={<ArrowRight size={16} aria-hidden="true" />}
-              label="Proceed to brief"
-              onClick={onProceedToBrief}
-            />
+            {isStandalone ? (
+              <Button
+                type="button"
+                variant="primary"
+                isDisabled={!canProceed}
+                aria-describedby={!canProceed ? manualNoticeId : undefined}
+                icon={<ArrowRight size={16} aria-hidden="true" />}
+                label="Proceed to brief"
+                onClick={onProceedToBrief}
+              />
+            ) : null}
           </HStack>
         }
       />
@@ -545,44 +554,27 @@ export function ReviewScreen({
 
       <AnalysisInsightsCard
         compact
-        title="Confidence & Verification Score"
-        subtitle="Live rates based on Confirmed, Unclear, and Missing claims."
+        title="Quote Check Breakdown"
+        subtitle={
+          labelCounts.all > 0
+            ? `${String(labelCounts.Confirmed)} of ${pluralize(labelCounts.all, 'point')} backed by an exact quote.`
+            : 'No extracted points yet.'
+        }
         confirmed={labelCounts.Confirmed}
         unclear={labelCounts.Unclear}
         missing={labelCounts.Missing}
       />
 
-      <BentoSectionCard tone="neutral" ariaLabel="Scope health and confidence gates">
-        <ScopeHealthBar
-          confirmed={labelCounts.Confirmed}
-          unclear={labelCounts.Unclear}
-          missing={labelCounts.Missing}
-          label="Claim verification ratio"
-        />
+      <BentoSectionCard tone="neutral" ariaLabel="Quote check summary and technical details">
         <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
-          <HStack gap={2} wrap="wrap" vAlign="center" aria-label="Confidence gating summary">
-            <Token
-              size="sm"
-              color="green"
-              label={`Applied >=0.80: ${String(bucketGroups.auto_apply.length)}`}
+          <div className="min-w-0 flex-1">
+            <ScopeHealthBar
+              confirmed={labelCounts.Confirmed}
+              unclear={labelCounts.Unclear}
+              missing={labelCounts.Missing}
+              label="Quote check ratio"
             />
-            <Token
-              size="sm"
-              color="yellow"
-              label={`Quick check 0.50–0.79: ${String(bucketGroups.quick_check.length)}`}
-            />
-            <Token
-              size="sm"
-              color={unresolvedManualCount > 0 ? 'red' : 'gray'}
-              label={`Manual <0.50: ${String(bucketGroups.manual_decision.length)} (${String(unresolvedManualCount)} left)`}
-            />
-            <Token
-              size="sm"
-              color="gray"
-              label={`Local unscored: ${String(bucketGroups.unscored.length)}`}
-            />
-          </HStack>
-
+          </div>
           {labelFilter !== 'all' ? (
             <Button
               type="button"
@@ -595,6 +587,54 @@ export function ReviewScreen({
             />
           ) : null}
         </HStack>
+
+        <Collapsible defaultIsOpen={false} trigger="Technical verification & score details">
+          <VStack gap={3}>
+            <HStack gap={2} wrap="wrap" vAlign="center" aria-label="Confidence gating summary">
+              <Token
+                size="sm"
+                color="green"
+                label={`Applied >=0.80: ${String(bucketGroups.auto_apply.length)}`}
+              />
+              <Token
+                size="sm"
+                color="yellow"
+                label={`Quick check 0.50–0.79: ${String(bucketGroups.quick_check.length)}`}
+              />
+              <Token
+                size="sm"
+                color={unresolvedManualCount > 0 ? 'red' : 'gray'}
+                label={`Manual <0.50: ${String(bucketGroups.manual_decision.length)} (${String(unresolvedManualCount)} left)`}
+              />
+              <Token
+                size="sm"
+                color="gray"
+                label={`Not scored offline: ${String(bucketGroups.unscored.length)}`}
+              />
+            </HStack>
+
+            {analysis.dropLog.length > 0 ? (
+              <VStack gap={1}>
+                <Text type="supporting" color="secondary">
+                  {`Quote Check downgraded or dropped ${pluralize(analysis.dropLog.length, 'entry', 'entries')}:`}
+                </Text>
+                <List hasDividers edge="flush">
+                  {analysis.dropLog.map((entry, idx) => (
+                    <ListItem
+                      key={`drop-${String(idx)}`}
+                      label={entry.point}
+                      description={`${entry.originalLabel} -> ${entry.resultingLabel} (${entry.reason})`}
+                    />
+                  ))}
+                </List>
+              </VStack>
+            ) : (
+              <Text type="supporting" color="secondary">
+                No quotes were downgraded or dropped during Quote Check.
+              </Text>
+            )}
+          </VStack>
+        </Collapsible>
       </BentoSectionCard>
 
       {!canProceed ? (
@@ -602,7 +642,7 @@ export function ReviewScreen({
           status="error"
           role="alert"
           id={manualNoticeId}
-          title={`${String(unresolvedManualCount)} low-confidence (< 0.50) claim(s) require a manual decision before proceeding to the brief.`}
+          title={`${pluralize(unresolvedManualCount, 'low-confidence (< 0.50) point')} ${unresolvedManualCount === 1 ? 'requires' : 'require'} a manual decision before proceeding to the brief.`}
         />
       ) : null}
 
@@ -625,7 +665,7 @@ export function ReviewScreen({
                 <Banner status="info" role="status" aria-live="polite" title={jumpAnnouncement} />
               ) : null}
 
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
+              <div className="rounded-lg bg-zinc-50 p-3 sm:rounded-xl sm:border sm:border-zinc-200 sm:p-4 dark:bg-zinc-900/70 sm:dark:border-zinc-800">
                 <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-zinc-900 dark:text-zinc-100">
                   {highlightSegments.map((segment, index) =>
                     segment.highlighted ? (
@@ -648,9 +688,9 @@ export function ReviewScreen({
               {hasMaskedDiff ? (
                 <Collapsible
                   defaultIsOpen={false}
-                  trigger="Masked request text (PII removed before any AI call)"
+                  trigger="Masked request text (personal details removed before AI)"
                 >
-                  <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
+                  <div className="mt-2 rounded-lg bg-zinc-50 p-2.5 sm:rounded-xl sm:border sm:border-zinc-200 sm:p-3 dark:bg-zinc-900/70 sm:dark:border-zinc-800">
                     <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
                       {analysis.maskedText}
                     </pre>
@@ -727,7 +767,7 @@ export function ReviewScreen({
                           <h3 className="m-0 text-base font-bold leading-snug">{claim.point}</h3>
                         </HStack>
                         {claim.slot !== undefined ? (
-                          <Token size="sm" color="gray" label={`Slot: ${claim.slot}`} />
+                          <Token size="sm" color="gray" label={`Category: ${claim.slot}`} />
                         ) : null}
                       </HStack>
 
@@ -830,30 +870,11 @@ export function ReviewScreen({
         </section>
       </div>
 
-      {analysis.dropLog.length > 0 ? (
-        <BentoSectionCard tone="neutral" ariaLabel="Quote-or-Drop verifier log">
-          <Collapsible
-            defaultIsOpen={false}
-            trigger={`Quote-or-Drop verifier log (${String(analysis.dropLog.length)} entries)`}
-          >
-            <List hasDividers edge="flush">
-              {analysis.dropLog.map((entry, idx) => (
-                <ListItem
-                  key={`drop-${String(idx)}`}
-                  label={entry.point}
-                  description={`${entry.originalLabel} -> ${entry.resultingLabel} (${entry.reason})`}
-                />
-              ))}
-            </List>
-          </Collapsible>
-        </BentoSectionCard>
-      ) : null}
-
       <footer className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <Text type="supporting" color="secondary">
           {canProceed
             ? `${String(labelCounts.Confirmed)} confirmed · ${String(labelCounts.Unclear)} unclear · ${String(labelCounts.Missing)} missing`
-            : `${String(unresolvedManualCount)} manual decision(s) remaining before brief.`}
+            : `${pluralize(unresolvedManualCount, 'manual decision')} remaining before brief.`}
         </Text>
         <Button
           type="button"

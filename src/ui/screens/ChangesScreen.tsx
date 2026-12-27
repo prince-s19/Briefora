@@ -34,6 +34,7 @@ import { CodeBlock } from '@astryxdesign/core/CodeBlock';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
@@ -96,6 +97,7 @@ import {
   BentoSectionCard,
   BentoStatTile,
   BentoTabs,
+  pluralize,
   type BentoTabItem,
   type BentoTone,
 } from '@/ui/components/BentoKit';
@@ -456,6 +458,17 @@ function TonePill({ tone, icon, label }: { tone: BentoTone; icon?: ReactNode; la
   );
 }
 
+function formatHours(hours: number): string {
+  return pluralize(hours, 'hr');
+}
+
+function formatScopeConfidenceDisplay(raw: string | undefined): string {
+  if (!raw || raw.trim().length === 0 || /WP-6/i.test(raw)) {
+    return 'Confidence: Not scored offline (local run; scores appear once calibrated)';
+  }
+  return raw;
+}
+
 function formatShortDate(timestamp: number): string {
   try {
     return new Date(timestamp).toLocaleDateString(undefined, {
@@ -693,16 +706,28 @@ export function ChangesScreen({
     [hoursInput, project.hourly_rate, project.extra_round_fee, includeExtraRound, project.currency],
   );
 
-  const policyPreview = useMemo(
+  const policyPreview = useMemo(() => {
+    const rounds = Math.max(0, Math.floor(project.revision_rounds));
+    if (project.extra_round_fee <= 0) {
+      if (rounds > 0) {
+        return `Includes ${pluralize(rounds, 'revision round')} · No extra-round fee set`;
+      }
+      return 'No extra-round fee set';
+    }
+    if (project.language === 'en') {
+      return `Includes ${pluralize(rounds, 'revision round')}. Extra rounds billed at ${project.currency} ${String(project.extra_round_fee)} per round.`;
+    }
+    return revisionPolicy(rounds, project.extra_round_fee, project.currency, project.language);
+  }, [project.revision_rounds, project.extra_round_fee, project.currency, project.language]);
+
+  const snapshotConfirmedCount = useMemo(
     () =>
-      revisionPolicy(
-        project.revision_rounds,
-        project.extra_round_fee,
-        project.currency,
-        project.language,
-      ),
-    [project.revision_rounds, project.extra_round_fee, project.currency, project.language],
+      latestSnapshot
+        ? latestSnapshot.claims.filter((claim) => claim.label === 'Confirmed').length
+        : 0,
+    [latestSnapshot],
   );
+  const snapshotTotalCount = latestSnapshot?.claims.length ?? 0;
 
   const latestAuditChainHead = useMemo(
     () =>
@@ -952,7 +977,7 @@ export function ChangesScreen({
       await refreshProjectChanges();
       onProjectUpdated?.();
       setStatusMessage(
-        `Logged ${String(hours)} unplanned hrs (${unplannedPaid ? 'paid' : 'unpaid'}). Running unpaid total: ${String(summary.unpaidHours)} hrs.`,
+        `Logged ${formatHours(hours)} unplanned (${unplannedPaid ? 'paid' : 'unpaid'}). Running unpaid total: ${formatHours(summary.unpaidHours)}.`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to log unplanned work.');
@@ -979,12 +1004,12 @@ export function ChangesScreen({
         const pdfFile = await exportEvidencePackDocument(result.pack, options);
         downloadFileInBrowser(pdfFile.filename, pdfFile.content, pdfFile.mimeType);
         setStatusMessage(
-          `Evidence pack PDF exported with ${String(result.pack.events.length)} audit event(s).`,
+          `Evidence pack PDF exported with ${pluralize(result.pack.events.length, 'audit event')}.`,
         );
       } catch {
         triggerMarkdownDownload(`${project.name || 'project'}-evidence.md`, markdown);
         setStatusMessage(
-          `Evidence pack Markdown downloaded (${String(result.pack.events.length)} audit event(s)).`,
+          `Evidence pack Markdown downloaded (${pluralize(result.pack.events.length, 'audit event')}).`,
         );
       }
     } catch (err) {
@@ -1004,7 +1029,7 @@ export function ChangesScreen({
       setEvidencePreview(markdown);
       triggerMarkdownDownload(`${project.name || 'project'}-evidence.md`, markdown);
       setStatusMessage(
-        `Evidence pack Markdown downloaded (${String(result.pack.events.length)} audit event(s)).`,
+        `Evidence pack Markdown downloaded (${pluralize(result.pack.events.length, 'audit event')}).`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to export Markdown evidence.');
@@ -1209,12 +1234,18 @@ export function ChangesScreen({
       const result = await governedService.verifyAuditChain(project.id);
       setAuditVerification(result);
       if (result.ok) {
-        setStatusMessage(
-          `Audit chain intact: ${String(result.length)} entry(s), head ${result.headHash.slice(0, 12)}…`,
-        );
+        if (result.length === 0) {
+          setStatusMessage(
+            'No governed approvals recorded yet — history starts when you create your first governed change order.',
+          );
+        } else {
+          setStatusMessage(
+            `Verified approval history intact: ${pluralize(result.length, 'entry', 'entries')}.`,
+          );
+        }
       } else {
         setErrorMessage(
-          `Audit chain broken at sequence #${String(result.brokenSequence)}: ${result.reason}`,
+          `Approval history verification failed at sequence #${String(result.brokenSequence)}: ${result.reason}`,
         );
       }
     } catch (err) {
@@ -1480,9 +1511,12 @@ export function ChangesScreen({
           value={latestSnapshot ? `v${String(latestSnapshot.version)}` : 'None'}
           hint={
             latestSnapshot
-              ? `${String(latestSnapshot.claims.length)} confirmed claim(s)`
+              ? snapshotTotalCount === snapshotConfirmedCount
+                ? `${String(snapshotConfirmedCount)} confirmed`
+                : `${String(snapshotConfirmedCount)} confirmed · ${String(snapshotTotalCount)} total`
               : 'Checks still run'
           }
+          infoTip="Confirmed counts only verified claims saved in this snapshot. Total includes unclear and missing points."
           tone="blue"
           icon={<Layers size={17} aria-hidden="true" />}
           onClick={() => {
@@ -1501,8 +1535,8 @@ export function ChangesScreen({
         />
         <BentoStatTile
           label="Unplanned Work"
-          value={`${String(unplannedSummary.totalHours)} hrs`}
-          hint={`${String(unplannedSummary.unpaidHours)} unpaid · ${String(unplannedSummary.paidHours)} paid`}
+          value={formatHours(unplannedSummary.totalHours)}
+          hint={`${String(unplannedSummary.unpaidHours)} unpaid ${unplannedSummary.unpaidHours === 1 ? 'hr' : 'hrs'} · ${String(unplannedSummary.paidHours)} paid`}
           tone="amber"
           icon={<Clock size={17} aria-hidden="true" />}
           onClick={() => {
@@ -1512,7 +1546,11 @@ export function ChangesScreen({
         <BentoStatTile
           label="Audit Trail Events"
           value={totalAuditCount}
-          hint={`${String(governedAuditEntries.length)} chain-hashed`}
+          hint={
+            governedAuditEntries.length === 0
+              ? 'No verified entries yet'
+              : pluralize(governedAuditEntries.length, 'verified entry', 'verified entries')
+          }
           tone="green"
           icon={<ShieldCheck size={17} aria-hidden="true" />}
           onClick={() => {
@@ -1575,16 +1613,6 @@ export function ChangesScreen({
                     label="Check Against Scope"
                     isDisabled={busyAction !== null || newMessage.trim().length === 0}
                     isLoading={busyAction === 'scope_check'}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    label="Run traced scope agent"
-                    isDisabled={busyAction !== null || newMessage.trim().length === 0}
-                    isLoading={busyAction === 'run_scope_agent'}
-                    onClick={() => {
-                      void handleRunScopeAgent();
-                    }}
                   />
                 </HStack>
               </VStack>
@@ -1675,122 +1703,151 @@ export function ChangesScreen({
             </BentoSectionCard>
           ) : null}
 
-          <BentoSectionCard
-            tone="violet"
-            icon={<Activity size={18} aria-hidden="true" />}
-            title="Traced Scope Agent (I-2)"
-            description="Optional local run: intake → extraction → verifier → risk → deterministic code pricing, stored encrypted with a 6-call tool budget."
-            headerRight={
-              scopeAgentRun ? (
-                <Button
-                  label="Replay stored run"
-                  variant="secondary"
-                  size="sm"
-                  isDisabled={busyAction !== null}
-                  isLoading={busyAction === 'replay_scope_agent'}
-                  onClick={() => {
-                    void handleReplayScopeRun();
-                  }}
-                />
-              ) : null
-            }
-            ariaLabel="Traced scope agent"
-          >
-            {scopeAgentRun ? (
-              <VStack gap={3}>
-                <div className="bento-grid-3">
-                  <Card variant="muted" padding={3}>
-                    <VStack gap={1}>
-                      <Text type="label" color="secondary">
-                        Policy decision
-                      </Text>
-                      <Text weight="bold">
-                        {scopeAgentRun.policyDecision.decision} (rule{' '}
-                        {String(scopeAgentRun.policyDecision.rule)})
-                      </Text>
-                    </VStack>
-                  </Card>
-                  <Card variant="muted" padding={3}>
-                    <VStack gap={1}>
-                      <Text type="label" color="secondary">
-                        Tool calls used
-                      </Text>
-                      <Text weight="bold" hasTabularNumbers>
-                        {String(scopeAgentRun.toolCallsUsed)} / 6
-                      </Text>
-                    </VStack>
-                  </Card>
-                  <Card variant="muted" padding={3}>
-                    <VStack gap={1}>
-                      <Text type="label" color="secondary">
-                        Computed amount
-                      </Text>
-                      <Text weight="bold" hasTabularNumbers>
-                        {project.currency} {String(scopeAgentRun.amount)}
-                      </Text>
-                    </VStack>
-                  </Card>
-                </div>
-
-                <Text type="supporting" color="secondary">
-                  {scopeAgentRun.policyDecision.reason}
-                </Text>
-
-                <Text type="supporting" color="secondary">
-                  {scopeAgentRun.confidenceDisplay ??
-                    'Confidence: Unscored (local traced run; thresholds uncalibrated until WP-6)'}
-                </Text>
-
-                {scopeReplayResult ? (
-                  <Banner
-                    status={scopeReplayResult.identical ? 'success' : 'error'}
-                    role={scopeReplayResult.identical ? 'status' : 'alert'}
-                    title={
-                      scopeReplayResult.identical
-                        ? `Replay identical: ${scopeReplayResult.verdict}, ${project.currency} ${String(scopeReplayResult.amount)}, ${scopeReplayResult.policyDecision.decision}`
-                        : 'Replay diverged from stored run output.'
-                    }
-                    collapsible={false}
+          <Card variant="muted" padding={3}>
+            <Collapsible
+              defaultIsOpen={false}
+              trigger={
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Activity size={15} aria-hidden="true" />
+                  <Text type="label" weight="semibold">
+                    Advanced: Automated Policy &amp; Scope Trace
+                  </Text>
+                  <InfoTip
+                    size="xsm"
+                    label="About Automated Policy & Scope Trace"
+                    content="Runs an optional local step-by-step scope check (intake, extraction, quote check, risk policy, and code pricing) with a 6-call tool budget, saved encrypted on this device for replay."
                   />
-                ) : null}
+                </HStack>
+              }
+            >
+              <VStack gap={3}>
+                <Text type="supporting" color="secondary">
+                  Optional local trace: intake → extraction → quote check → risk → deterministic
+                  code pricing, stored encrypted with a 6-call tool budget.
+                </Text>
 
-                <Collapsible
-                  defaultIsOpen={false}
-                  trigger={
-                    <Text type="label" weight="semibold">
-                      Execution trace ({String(scopeAgentRun.trace.length)} step(s))
-                    </Text>
-                  }
-                >
-                  <List hasDividers edge="flush" density="compact">
-                    {scopeAgentRun.trace.map((rec, index) => (
-                      <ListItem
-                        key={`${rec.step}-${rec.toolName}-${String(index)}`}
-                        label={
-                          <HStack gap={2} vAlign="center" wrap="wrap">
-                            <Code>{rec.step}</Code>
-                            <Text type="supporting">{rec.toolName}</Text>
-                            <Badge label={rec.status} variant="neutral" />
-                          </HStack>
-                        }
-                        description={
-                          <Text type="supporting" color="secondary" hasTabularNumbers>
-                            inputHash: {rec.inputHash.slice(0, 12)}… · calls:{' '}
-                            {String(rec.toolCallsUsed)} / 6 · {String(rec.durationMs)} ms
+                <HStack gap={2} wrap="wrap">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    label="Run traced scope agent"
+                    isDisabled={busyAction !== null || newMessage.trim().length === 0}
+                    isLoading={busyAction === 'run_scope_agent'}
+                    onClick={() => {
+                      void handleRunScopeAgent();
+                    }}
+                  />
+                  {scopeAgentRun ? (
+                    <Button
+                      label="Replay stored run"
+                      variant="secondary"
+                      size="sm"
+                      isDisabled={busyAction !== null}
+                      isLoading={busyAction === 'replay_scope_agent'}
+                      onClick={() => {
+                        void handleReplayScopeRun();
+                      }}
+                    />
+                  ) : null}
+                </HStack>
+
+                {scopeAgentRun ? (
+                  <VStack gap={3}>
+                    <div className="bento-grid-3">
+                      <Card variant="muted" padding={3}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Policy decision
                           </Text>
+                          <Text weight="bold">
+                            {scopeAgentRun.policyDecision.decision} (rule{' '}
+                            {String(scopeAgentRun.policyDecision.rule)})
+                          </Text>
+                        </VStack>
+                      </Card>
+                      <Card variant="muted" padding={3}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Tool calls used
+                          </Text>
+                          <Text weight="bold" hasTabularNumbers>
+                            {String(scopeAgentRun.toolCallsUsed)} / 6
+                          </Text>
+                        </VStack>
+                      </Card>
+                      <Card variant="muted" padding={3}>
+                        <VStack gap={1}>
+                          <Text type="label" color="secondary">
+                            Computed amount
+                          </Text>
+                          <Text weight="bold" hasTabularNumbers>
+                            {project.currency} {String(scopeAgentRun.amount)}
+                          </Text>
+                        </VStack>
+                      </Card>
+                    </div>
+
+                    <Text type="supporting" color="secondary">
+                      {scopeAgentRun.policyDecision.reason}
+                    </Text>
+
+                    <Text type="supporting" color="secondary">
+                      {formatScopeConfidenceDisplay(scopeAgentRun.confidenceDisplay)}
+                    </Text>
+
+                    {scopeReplayResult ? (
+                      <Banner
+                        status={scopeReplayResult.identical ? 'success' : 'error'}
+                        role={scopeReplayResult.identical ? 'status' : 'alert'}
+                        title={
+                          scopeReplayResult.identical
+                            ? `Replay identical: ${scopeReplayResult.verdict}, ${project.currency} ${String(scopeReplayResult.amount)}, ${scopeReplayResult.policyDecision.decision}`
+                            : 'Replay diverged from stored run output.'
                         }
+                        collapsible={false}
                       />
-                    ))}
-                  </List>
-                </Collapsible>
+                    ) : null}
+
+                    <Collapsible
+                      defaultIsOpen={false}
+                      trigger={
+                        <Text type="label" weight="semibold">
+                          Execution trace ({pluralize(scopeAgentRun.trace.length, 'step')})
+                        </Text>
+                      }
+                    >
+                      <List hasDividers edge="flush" density="compact">
+                        {scopeAgentRun.trace.map((rec, index) => (
+                          <ListItem
+                            key={`${rec.step}-${rec.toolName}-${String(index)}`}
+                            label={
+                              <HStack gap={2} vAlign="center" wrap="wrap">
+                                <Code>{rec.step}</Code>
+                                <Text type="supporting">{rec.toolName}</Text>
+                                <Badge label={rec.status} variant="neutral" />
+                              </HStack>
+                            }
+                            description={
+                              <Text type="supporting" color="secondary" hasTabularNumbers>
+                                inputHash: {rec.inputHash.slice(0, 12)}… · calls:{' '}
+                                {String(rec.toolCallsUsed)} / 6 · {String(rec.durationMs)} ms
+                              </Text>
+                            }
+                          />
+                        ))}
+                      </List>
+                    </Collapsible>
+                  </VStack>
+                ) : (
+                  <Text type="supporting" color="secondary">
+                    No traced run stored yet. Paste a follow-up message above and choose Run traced
+                    scope agent to record an encrypted, replayable trace.
+                  </Text>
+                )}
               </VStack>
-            ) : (
-              <Text type="supporting" color="secondary">
-                No traced run stored yet. Paste a follow-up message above and choose Run traced
-                scope agent to record an encrypted, replayable trace.
-              </Text>
-            )}
-          </BentoSectionCard>
+            </Collapsible>
+          </Card>
         </motion.div>
       ) : null}
 
@@ -1999,12 +2056,18 @@ export function ChangesScreen({
                     onChange={setHoursInput}
                   />
                   <div className="flex items-end pb-1">
-                    <CheckboxInput
-                      id={extraRoundId}
-                      label={`Include extra revision round fee (${project.currency} ${String(project.extra_round_fee)})`}
-                      value={includeExtraRound}
-                      onChange={setIncludeExtraRound}
-                    />
+                    {project.extra_round_fee > 0 ? (
+                      <CheckboxInput
+                        id={extraRoundId}
+                        label={`Include extra revision round fee (${project.currency} ${String(project.extra_round_fee)})`}
+                        value={includeExtraRound}
+                        onChange={setIncludeExtraRound}
+                      />
+                    ) : (
+                      <Text type="supporting" color="secondary">
+                        No extra-round fee set for this project.
+                      </Text>
+                    )}
                   </div>
                 </div>
 
@@ -2046,32 +2109,114 @@ export function ChangesScreen({
                   <Button
                     type="submit"
                     variant="secondary"
-                    label="Save draft change order"
+                    label="Create Draft"
                     isDisabled={busyAction !== null || !changePreview.valid}
                     isLoading={busyAction === 'draft_order'}
                   />
                   <Button
                     type="button"
                     variant="primary"
-                    label="Approve & propose change order"
+                    label="Approve & Propose"
                     isDisabled={busyAction !== null || !changePreview.valid}
                     onClick={() => {
                       void handleDraftChangeOrder('proposed');
                     }}
                   />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    label="Create governed draft"
-                    isDisabled={
-                      busyAction !== null || !changePreview.valid || governedService === null
-                    }
-                    isLoading={busyAction === 'gov_create'}
-                    onClick={() => {
-                      void handleCreateGovernedDraft();
-                    }}
-                  />
                 </HStack>
+
+                <Divider />
+
+                <Collapsible
+                  defaultIsOpen={false}
+                  trigger={
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Scale size={14} aria-hidden="true" />
+                      <Text type="label" weight="semibold">
+                        Advanced: Governed Approval Controls
+                      </Text>
+                      <InfoTip
+                        size="xsm"
+                        label="About Governed Approval Controls"
+                        content="Optional multi-step approval workflow with frozen text integrity hashes, two-approver threshold checks, and verified approval history stored on this device."
+                      />
+                    </HStack>
+                  }
+                >
+                  <Card variant="muted" padding={3}>
+                    <VStack gap={3}>
+                      <Banner
+                        status="info"
+                        role="status"
+                        title={SINGLE_DEVICE_LIMITATION_NOTE}
+                        collapsible={false}
+                      />
+                      <div className="bento-grid-2">
+                        <TextInput
+                          label="Submitter / actor name"
+                          width="100%"
+                          value={govActorName}
+                          onChange={setGovActorName}
+                        />
+                        <TextInput
+                          label={`Approval limit (${project.currency}) — 2 approvers above this`}
+                          inputMode="decimal"
+                          width="100%"
+                          value={govApprovalLimitInput}
+                          onChange={setGovApprovalLimitInput}
+                        />
+                      </div>
+                      <div className="bento-grid-2">
+                        <TextInput
+                          label="Approver 1 name"
+                          width="100%"
+                          value={govApproverOne}
+                          placeholder="Required for approval (different from submitter)"
+                          onChange={setGovApproverOne}
+                        />
+                        <TextInput
+                          label="Approver 2 name (required above approval limit)"
+                          width="100%"
+                          value={govApproverTwo}
+                          placeholder="Distinct second approver"
+                          onChange={setGovApproverTwo}
+                        />
+                      </div>
+                      <TextInput
+                        label="Return note (for returning pending order to draft)"
+                        width="100%"
+                        value={govReturnNote}
+                        onChange={setGovReturnNote}
+                      />
+                      <TextInput
+                        label="Client reply evidence (required for accept or reject)"
+                        width="100%"
+                        value={govClientEvidence}
+                        placeholder="Paste reference to client email or message"
+                        onChange={setGovClientEvidence}
+                      />
+                      <TextInput
+                        label="Withdraw reason (optional)"
+                        width="100%"
+                        value={govWithdrawReason}
+                        onChange={setGovWithdrawReason}
+                      />
+                      <HStack gap={2} wrap="wrap">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          label="Create governed draft"
+                          isDisabled={
+                            busyAction !== null || !changePreview.valid || governedService === null
+                          }
+                          isLoading={busyAction === 'gov_create'}
+                          onClick={() => {
+                            void handleCreateGovernedDraft();
+                          }}
+                        />
+                      </HStack>
+                    </VStack>
+                  </Card>
+                </Collapsible>
               </VStack>
             </form>
           </BentoSectionCard>
@@ -2079,93 +2224,28 @@ export function ChangesScreen({
           <BentoSectionCard
             tone="violet"
             icon={<Scale size={18} aria-hidden="true" />}
-            title="Governed Change Orders & Audit Chain"
-            description="Multi-step approvals, frozen SHA-256 text hashes, evidence-backed client responses, and Ticket Pack / Jira CSV exports."
+            title="Governed Change Orders & Verified History"
+            description="Multi-step approvals, frozen text integrity checks, evidence-backed client responses, and Ticket Pack / Jira CSV exports."
             headerRight={
               <TonePill
                 tone="violet"
                 icon={<Scale size={13} aria-hidden="true" />}
-                label={`${String(governedOrders.length)} order(s)`}
+                label={pluralize(governedOrders.length, 'order')}
               />
             }
-            ariaLabel="Governed change orders and tamper-evident audit chain"
+            ariaLabel="Governed change orders and verified approval history"
           >
-            <Banner
-              status="info"
-              role="status"
-              title={SINGLE_DEVICE_LIMITATION_NOTE}
-              collapsible={false}
-            />
-
-            <Collapsible
-              defaultIsOpen={false}
-              trigger={
-                <Text type="label" weight="semibold">
-                  Approval &amp; evidence settings (actor: {govActorName || 'Freelancer'} · limit:{' '}
-                  {project.currency} {govApprovalLimitInput || '0'})
-                </Text>
-              }
-            >
-              <Card variant="muted" padding={3}>
-                <VStack gap={3}>
-                  <div className="bento-grid-2">
-                    <TextInput
-                      label="Submitter / actor name"
-                      width="100%"
-                      value={govActorName}
-                      onChange={setGovActorName}
-                    />
-                    <TextInput
-                      label={`Approval limit (${project.currency}) — 2 approvers above this`}
-                      inputMode="decimal"
-                      width="100%"
-                      value={govApprovalLimitInput}
-                      onChange={setGovApprovalLimitInput}
-                    />
-                  </div>
-                  <div className="bento-grid-2">
-                    <TextInput
-                      label="Approver 1 name"
-                      width="100%"
-                      value={govApproverOne}
-                      placeholder="Required for approval (different from submitter)"
-                      onChange={setGovApproverOne}
-                    />
-                    <TextInput
-                      label="Approver 2 name (required above approval limit)"
-                      width="100%"
-                      value={govApproverTwo}
-                      placeholder="Distinct second approver"
-                      onChange={setGovApproverTwo}
-                    />
-                  </div>
-                  <TextInput
-                    label="Return note (for returning pending order to draft)"
-                    width="100%"
-                    value={govReturnNote}
-                    onChange={setGovReturnNote}
-                  />
-                  <TextInput
-                    label="Client reply evidence (required for accept or reject)"
-                    width="100%"
-                    value={govClientEvidence}
-                    placeholder="Paste reference to client email or message"
-                    onChange={setGovClientEvidence}
-                  />
-                  <TextInput
-                    label="Withdraw reason (optional)"
-                    width="100%"
-                    value={govWithdrawReason}
-                    onChange={setGovWithdrawReason}
-                  />
-                </VStack>
-              </Card>
-            </Collapsible>
+            <Text type="supporting" color="secondary">
+              Active controls — actor: {govActorName || 'Freelancer'} · limit: {project.currency}{' '}
+              {govApprovalLimitInput || '0'}. Edit approver names, return notes, or client reply
+              evidence under &ldquo;Advanced: Governed Approval Controls&rdquo; in New Change Order
+              above.
+            </Text>
 
             {governedOrders.length === 0 ? (
               <Text color="secondary">
-                No governed change orders yet. Fill in New Change Order above and click Create
-                governed draft.
+                No governed change orders yet. Expand &ldquo;Advanced: Governed Approval
+                Controls&rdquo; inside New Change Order above to create one.
               </Text>
             ) : (
               <VStack gap={3}>
@@ -2206,10 +2286,22 @@ export function ChangesScreen({
                         {order.approvers.length > 0
                           ? order.approvers.map((a) => a.name).join(', ')
                           : 'None yet'}
-                        {order.approvedTextHash
-                          ? ` · Frozen SHA-256: ${order.approvedTextHash.slice(0, 12)}…`
-                          : ''}
                       </Text>
+
+                      {order.approvedTextHash ? (
+                        <Collapsible
+                          defaultIsOpen={false}
+                          trigger={
+                            <Text type="label" weight="medium">
+                              Technical integrity hash
+                            </Text>
+                          }
+                        >
+                          <Text type="supporting" color="secondary" hasTabularNumbers>
+                            Frozen SHA-256: <Code>{order.approvedTextHash}</Code>
+                          </Text>
+                        </Collapsible>
+                      ) : null}
 
                       {integrity ? (
                         <Banner
@@ -2362,21 +2454,21 @@ export function ChangesScreen({
           <div className="bento-grid-3" aria-label="Unplanned work hours summary">
             <BentoStatTile
               label="Total Unplanned Hours"
-              value={`${String(unplannedSummary.totalHours)} hrs`}
-              hint={`${String(unplannedSummary.entries.length)} logged item(s)`}
+              value={formatHours(unplannedSummary.totalHours)}
+              hint={pluralize(unplannedSummary.entries.length, 'logged item')}
               tone="amber"
               icon={<Clock size={18} aria-hidden="true" />}
             />
             <BentoStatTile
               label="Unpaid Hours"
-              value={`${String(unplannedSummary.unpaidHours)} hrs`}
+              value={formatHours(unplannedSummary.unpaidHours)}
               hint="Extra effort not yet billed"
               tone="red"
               icon={<AlertCircle size={18} aria-hidden="true" />}
             />
             <BentoStatTile
               label="Paid Hours"
-              value={`${String(unplannedSummary.paidHours)} hrs`}
+              value={formatHours(unplannedSummary.paidHours)}
               hint="Covered by client agreement"
               tone="green"
               icon={<CheckCircle2 size={18} aria-hidden="true" />}
@@ -2446,7 +2538,7 @@ export function ChangesScreen({
               <TonePill
                 tone={unplannedSummary.entries.length > 0 ? 'amber' : 'neutral'}
                 icon={<Clock size={13} aria-hidden="true" />}
-                label={`${String(unplannedSummary.entries.length)} item(s)`}
+                label={pluralize(unplannedSummary.entries.length, 'item')}
               />
             }
           >
@@ -2478,7 +2570,7 @@ export function ChangesScreen({
                   >
                     <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
                       <Text size="lg" weight="bold" hasTabularNumbers>
-                        {String(entry.hours_est)} hrs
+                        {formatHours(entry.hours_est)}
                       </Text>
                       <Text type="supporting" color="secondary">
                         {formatShortDate(entry.created_at)}
@@ -2513,7 +2605,7 @@ export function ChangesScreen({
             <Banner
               status="warning"
               role="status"
-              title={`Pre-flight PII check: detected ${String(exportPiiCheck.totalMatches)} item(s) in project change records.`}
+              title={`Private info check: detected ${pluralize(exportPiiCheck.totalMatches, 'item')} in project change records.`}
               collapsible={false}
             >
               <CheckboxInput
@@ -2524,13 +2616,13 @@ export function ChangesScreen({
             </Banner>
           ) : null}
 
-          <div className="bento-grid-2" aria-label="One-click report downloads">
+          <div className="bento-grid-3" aria-label="One-click report downloads">
             <BentoActionTile
               title="Evidence Pack PDF"
               description="Full chronological record of scope checks, change orders, and audit events formatted for sharing."
               icon={<FileCheck2 size={22} aria-hidden="true" />}
               tone="green"
-              badgeText={`${String(auditEvents.length)} event(s)`}
+              badgeText={pluralize(auditEvents.length, 'event')}
               ctaLabel="Download Evidence PDF"
               disabled={busyAction !== null}
               loading={busyAction === 'export_evidence'}
@@ -2579,21 +2671,71 @@ export function ChangesScreen({
                 void handleExportEvidenceMarkdown();
               }}
             />
-            {governedService !== null ? (
-              <BentoActionTile
-                title="Audit Chain JSON"
-                description="Offline-verifiable SHA-256 hash chain bundle proving the local order of governed approvals."
-                icon={<FileJson size={22} aria-hidden="true" />}
-                tone="blue"
-                badgeText={`${String(governedAuditEntries.length)} hashed`}
-                ctaLabel="Download Audit JSON"
-                disabled={busyAction !== null}
-                loading={busyAction === 'export_chain'}
-                onClick={() => {
-                  void handleExportAuditChainJson();
-                }}
-              />
-            ) : null}
+            <BentoActionTile
+              title="Audit Chain JSON"
+              description="Offline-verifiable approval history bundle proving the local order of governed approvals."
+              icon={<FileJson size={22} aria-hidden="true" />}
+              tone="blue"
+              badgeText={
+                governedAuditEntries.length === 0
+                  ? '0 entries'
+                  : pluralize(governedAuditEntries.length, 'entry', 'entries')
+              }
+              ctaLabel="Download Audit JSON"
+              disabled={busyAction !== null || governedService === null}
+              loading={busyAction === 'export_chain'}
+              onClick={() => {
+                void handleExportAuditChainJson();
+              }}
+            />
+            <BentoActionTile
+              title="Ticket Pack (JSON)"
+              description={
+                latestGovernedOrder
+                  ? `Structured Ticket Pack JSON v1 for ${latestGovernedOrder.id} with approvers and source references.`
+                  : 'Create a governed change order in the Change Orders tab to export a structured Ticket Pack JSON.'
+              }
+              icon={<FileJson size={22} aria-hidden="true" />}
+              tone="violet"
+              badgeText={latestGovernedOrder ? 'JSON v1' : 'No order yet'}
+              ctaLabel={latestGovernedOrder ? 'Download Ticket Pack' : 'Go to Change Orders'}
+              disabled={busyAction !== null}
+              loading={
+                latestGovernedOrder !== null &&
+                busyAction === `ticket_json_${latestGovernedOrder.id}`
+              }
+              onClick={() => {
+                if (latestGovernedOrder) {
+                  handleExportTicketPack(latestGovernedOrder, 'json');
+                } else {
+                  setActiveTab('orders');
+                }
+              }}
+            />
+            <BentoActionTile
+              title="Jira CSV"
+              description={
+                latestGovernedOrder
+                  ? `Ready-to-import Jira CSV for ${latestGovernedOrder.id} with amount, hours, state, and source links.`
+                  : 'Create a governed change order in the Change Orders tab to export a Jira CSV.'
+              }
+              icon={<FileSpreadsheet size={22} aria-hidden="true" />}
+              tone="amber"
+              badgeText={latestGovernedOrder ? '.csv' : 'No order yet'}
+              ctaLabel={latestGovernedOrder ? 'Download Jira CSV' : 'Go to Change Orders'}
+              disabled={busyAction !== null}
+              loading={
+                latestGovernedOrder !== null &&
+                busyAction === `ticket_csv_${latestGovernedOrder.id}`
+              }
+              onClick={() => {
+                if (latestGovernedOrder) {
+                  handleExportTicketPack(latestGovernedOrder, 'csv');
+                } else {
+                  setActiveTab('orders');
+                }
+              }}
+            />
           </div>
 
           {governedOrders.length > 0 ? (
@@ -2662,7 +2804,7 @@ export function ChangesScreen({
             tone="neutral"
             icon={<SlidersHorizontal size={18} aria-hidden="true" />}
             title="PDF Export Options & E-Signature"
-            description="Control audience mode, sign-off block, PII masking, and local verification stamp before downloading."
+            description="Control audience mode, sign-off block, private info masking, and local verification stamp before downloading."
           >
             <Collapsible
               defaultIsOpen={false}
@@ -2671,7 +2813,7 @@ export function ChangesScreen({
                   PDF Export Options (
                   {exportAudienceMode === 'client_safe' ? 'Client-Safe' : 'Internal Audit'}
                   {exportIncludeSignOff ? ' · Sign-Off' : ''}
-                  {exportMaskPii ? ' · PII Masked' : ''}
+                  {exportMaskPii ? ' · Private info masked' : ''}
                   {eSignature.includeVerifiedSeal ? ' · Stamp Seal' : ''})
                 </Text>
               }
@@ -2726,11 +2868,12 @@ export function ChangesScreen({
           <BentoSectionCard
             tone="green"
             icon={<ShieldCheck size={18} aria-hidden="true" />}
-            title="Audit Log & Tamper-Evident Chain"
+            title="Audit Log & Verified History"
+            description="Chronological record of scope checks, change orders, and local verified approvals."
             headerRight={
               <HStack gap={2} wrap="wrap">
                 <Button
-                  label="Verify audit chain"
+                  label="Verify approval history"
                   variant="secondary"
                   size="sm"
                   isDisabled={busyAction !== null || governedService === null}
@@ -2751,19 +2894,49 @@ export function ChangesScreen({
                 />
               </HStack>
             }
-            ariaLabel="Audit log and evidence pack"
+            ariaLabel="Audit log and verified approval history"
           >
             {auditVerification ? (
-              <Banner
-                status={auditVerification.ok ? 'success' : 'error'}
-                role={auditVerification.ok ? 'status' : 'alert'}
-                title={
-                  auditVerification.ok
-                    ? `Intact: ${String(auditVerification.length)} entries · head ${auditVerification.headHash.slice(0, 16)}…`
-                    : `Broken at sequence #${String(auditVerification.brokenSequence)}: ${auditVerification.reason}`
-                }
-                collapsible={false}
-              />
+              <VStack gap={2}>
+                <Banner
+                  status={
+                    auditVerification.ok
+                      ? auditVerification.length === 0
+                        ? 'info'
+                        : 'success'
+                      : 'error'
+                  }
+                  role={auditVerification.ok ? 'status' : 'alert'}
+                  title={
+                    auditVerification.ok
+                      ? auditVerification.length === 0
+                        ? 'No governed approvals recorded yet — history starts when you create your first governed change order.'
+                        : `Verified approval history intact: ${pluralize(auditVerification.length, 'entry', 'entries')}.`
+                      : `Verification failed at sequence #${String(auditVerification.brokenSequence)}: ${auditVerification.reason}`
+                  }
+                  collapsible={false}
+                />
+                {auditVerification.ok ? (
+                  <Collapsible
+                    defaultIsOpen={false}
+                    trigger={
+                      <Text type="label" weight="medium">
+                        Technical hash details
+                      </Text>
+                    }
+                  >
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      Verified SHA-256 chain head: <Code>{auditVerification.headHash}</Code> (
+                      {pluralize(auditVerification.length, 'entry', 'entries')})
+                    </Text>
+                  </Collapsible>
+                ) : null}
+              </VStack>
+            ) : governedAuditEntries.length === 0 ? (
+              <Text type="supporting" color="secondary">
+                No governed approvals recorded yet — history starts when you create your first
+                governed change order.
+              </Text>
             ) : null}
 
             <Divider />

@@ -16,6 +16,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { Item } from '@astryxdesign/core/Item';
 import { List } from '@astryxdesign/core/List';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
@@ -28,6 +29,7 @@ import {
   BentoSectionCard,
   BentoStatTile,
   ScopeHealthBar,
+  pluralize,
   type BentoTone,
 } from '@/ui/components/BentoKit';
 import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
@@ -116,6 +118,13 @@ export function ProjectHomeScreen({
     };
   }, [activeAnalysis]);
 
+  const readyChecklistCount = useMemo(() => {
+    if (!activeAnalysis) {
+      return 0;
+    }
+    return activeAnalysis.brief.checklist.filter((item) => item.status === 'confirmed').length;
+  }, [activeAnalysis]);
+
   const readinessPercent = useMemo(() => {
     if (!activeAnalysis) {
       return 0;
@@ -124,9 +133,8 @@ export function ProjectHomeScreen({
     if (items.length === 0) {
       return 0;
     }
-    const confirmedCount = items.filter((item) => item.status === 'confirmed').length;
-    return Math.round((confirmedCount / items.length) * 100);
-  }, [activeAnalysis]);
+    return Math.round((readyChecklistCount / items.length) * 100);
+  }, [activeAnalysis, readyChecklistCount]);
 
   const unpaidHours = useMemo(() => {
     if (!history) {
@@ -196,7 +204,7 @@ export function ProjectHomeScreen({
       <BentoPageHeader
         eyebrow="Project Dashboard · Encrypted on device"
         title={project.name}
-        subtitle={`Client: ${project.client_label} · ${String(project.revision_rounds)} revision round(s) · Snapshot v${String(latestSnapshotVersion)}`}
+        subtitle={`Client: ${project.client_label} · ${pluralize(project.revision_rounds, 'revision round')} · Snapshot v${String(latestSnapshotVersion)}`}
         badge={
           <HStack gap={2} wrap="wrap" vAlign="center">
             <Token
@@ -240,7 +248,16 @@ export function ProjectHomeScreen({
           tone="green"
           label="Confirmed"
           value={latestCounts.confirmed}
-          hint="Backed by verified quotes"
+          hint={
+            latestCounts.total > 0
+              ? `${String(latestCounts.confirmed)} of ${pluralize(latestCounts.total, 'point')} confirmed`
+              : 'Backed by verified quotes'
+          }
+          infoTip={
+            latestCounts.total > 0
+              ? `Quote confirmation counts extracted points (${String(latestCounts.confirmed)} of ${String(latestCounts.total)}). Checklist readiness below tracks brief deliverable items (${String(readyChecklistCount)} of ${String(checklistCount)}).`
+              : 'Counts extracted points backed by a quote found in the client request.'
+          }
           icon={<CheckCircle2 size={18} aria-hidden="true" />}
           onClick={() => {
             onOpenReview();
@@ -270,7 +287,7 @@ export function ProjectHomeScreen({
           tone="violet"
           label="Change Orders"
           value={changeCount}
-          hint={`${String(requestCount)} saved chat(s) · ${String(unpaidHours)} unpaid hr(s)`}
+          hint={`${pluralize(requestCount, 'saved chat')} · ${pluralize(unpaidHours, 'unpaid hr')}`}
           icon={<GitPullRequest size={18} aria-hidden="true" />}
           onClick={onOpenChanges}
         />
@@ -283,12 +300,12 @@ export function ProjectHomeScreen({
             ? 'Ready for your first client message'
             : isReadyToQuote
               ? 'Scope health: Ready to quote'
-              : `${String(latestCounts.unclear)} unclear & ${String(latestCounts.missing)} missing point(s) to confirm`
+              : `${String(latestCounts.unclear)} unclear & ${String(latestCounts.missing)} missing ${latestCounts.unclear + latestCounts.missing === 1 ? 'point' : 'points'} to confirm`
         }
         description={
           requestCount === 0
             ? 'Open AI Chat and paste, dictate, or upload a client request. Every Confirmed label is backed by a verified quote.'
-            : `${String(readinessPercent)}% of checklist items confirmed · ${String(snapshotCount)} scope snapshot(s) · ${String(questionCount)} ranked question(s).`
+            : `${String(readyChecklistCount)} of ${pluralize(checklistCount, 'checklist item')} ready · ${pluralize(snapshotCount, 'scope snapshot')} · ${pluralize(questionCount, 'ranked question')}.`
         }
         icon={<ShieldCheck size={18} aria-hidden="true" />}
         headerRight={
@@ -301,7 +318,14 @@ export function ProjectHomeScreen({
               onClick={onOpenChat}
             />
           ) : (
-            <span className="bento-pill tabular-nums">{String(readinessPercent)}% Ready</span>
+            <HStack gap={1.5} vAlign="center">
+              <span className="bento-pill tabular-nums">{String(readinessPercent)}% Ready</span>
+              <InfoTip
+                size="xsm"
+                label="How Ready percentage differs from Confirmed percentage"
+                content={`Checklist ready (${String(readyChecklistCount)} of ${String(checklistCount)} checklist items) tracks deliverables in your brief. Confirmed (${String(latestCounts.confirmed)} of ${String(latestCounts.total)} points) tracks extracted request points backed by a quote.`}
+              />
+            </HStack>
           )
         }
       >
@@ -309,13 +333,17 @@ export function ProjectHomeScreen({
           confirmed={latestCounts.confirmed}
           unclear={latestCounts.unclear}
           missing={latestCounts.missing}
-          label="Scope health ratio"
+          label="Extracted points breakdown"
         />
       </BentoSectionCard>
 
       <AnalysisInsightsCard
-        title="Confidence & Scope Breakdown"
-        subtitle="Real percentages from your extracted points — hover the donut chart to inspect counts."
+        title="Quote Check Breakdown"
+        subtitle={
+          latestCounts.total > 0
+            ? `${String(latestCounts.confirmed)} of ${pluralize(latestCounts.total, 'point')} backed by an exact quote — separate from ${String(readyChecklistCount)} of ${pluralize(checklistCount, 'checklist item')} ready above.`
+            : 'Add a client request to see how many points are backed by an exact quote.'
+        }
         confirmed={latestCounts.confirmed}
         unclear={latestCounts.unclear}
         missing={latestCounts.missing}
@@ -327,7 +355,7 @@ export function ProjectHomeScreen({
           title="Open AI Chat"
           description="Paste text, dictate by voice, or upload PDF, DOCX, or WhatsApp exports."
           icon={<MessageSquare size={22} aria-hidden="true" />}
-          badgeText={requestCount === 1 ? '1 chat' : `${String(requestCount)} chats`}
+          badgeText={pluralize(requestCount, 'chat')}
           ctaLabel="Start or continue chat"
           onClick={onOpenChat}
         />
@@ -343,9 +371,9 @@ export function ProjectHomeScreen({
         <BentoActionTile
           tone="green"
           title="Review Claims"
-          description="Inspect verified quotes, vague wording warnings, and confidence gates."
+          description="Inspect verified quotes, vague wording warnings, and confidence scores."
           icon={<ShieldCheck size={22} aria-hidden="true" />}
-          badgeText={`${String(latestCounts.total)} points`}
+          badgeText={pluralize(latestCounts.total, 'point')}
           ctaLabel="Review quotes"
           onClick={() => {
             onOpenReview();
@@ -356,7 +384,7 @@ export function ProjectHomeScreen({
           title="Brief & Downloads"
           description="Edit scope details and export PDF, DOCX, Markdown, or WhatsApp text."
           icon={<FileText size={22} aria-hidden="true" />}
-          badgeText={`${String(checklistCount)} items`}
+          badgeText={pluralize(checklistCount, 'item')}
           ctaLabel="Open brief"
           onClick={() => {
             onOpenBrief();
@@ -365,9 +393,9 @@ export function ProjectHomeScreen({
         <BentoActionTile
           tone="blue"
           title="Client Link & QR"
-          description="Share ranked questions using a zero-server #q= link and QR poster."
+          description="Share ranked questions as a simple client question form link or QR poster — nothing is stored on a server."
           icon={<Link2 size={22} aria-hidden="true" />}
-          badgeText={`${String(questionCount)} Qs`}
+          badgeText={pluralize(questionCount, 'question')}
           ctaLabel="Create client link"
           onClick={onOpenClientLink}
         />
@@ -376,7 +404,7 @@ export function ProjectHomeScreen({
           title="Changes & Evidence"
           description={
             unpaidHours > 0
-              ? `${String(unpaidHours)} unpaid unplanned hr(s) tracked. Check new scope changes.`
+              ? `${pluralize(unpaidHours, 'unpaid unplanned hr')} tracked. Check new scope changes.`
               : 'Compare later messages against your snapshot and export evidence PDFs.'
           }
           icon={<GitPullRequest size={22} aria-hidden="true" />}

@@ -67,6 +67,37 @@ describe('F11 composeBrief, F12/F24 questions & readiness, F17/F18/F25 scope & c
     expect(brief.markdown).toContain(TO_BE_CONFIRMED);
   });
 
+  it('composeBrief deduplicates duplicate scope lines across pages and features slots (F11)', () => {
+    const duplicateScopeClaims: VerifiedClaim[] = [
+      {
+        point: '5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact)',
+        label: 'Confirmed',
+        quote: '5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact).',
+        slot: 'pages',
+        reason: 'Explicit pages',
+        match_type: 'exact',
+        span_start: 0,
+        span_end: 69,
+      },
+      {
+        point: '5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact)',
+        label: 'Confirmed',
+        quote: '5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact).',
+        slot: 'features',
+        reason: 'Explicit feature',
+        match_type: 'exact',
+        span_start: 0,
+        span_end: 69,
+      },
+    ];
+    const brief = composeBrief({ claims: duplicateScopeClaims });
+    const scopeSection = brief.sections.find((s) => s.field === 'Scope (confirmed)');
+    expect(scopeSection?.content).toBe(
+      '5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact)',
+    );
+    expect(scopeSection?.sources).toHaveLength(1);
+  });
+
   it('rankQuestions puts price/date questions before non-price/date questions and caps at 20 (F12)', () => {
     const questions = rankQuestions(sampleClaims, 'en');
     expect(questions.length).toBeGreaterThan(0);
@@ -198,6 +229,56 @@ describe('F11 composeBrief, F12/F24 questions & readiness, F17/F18/F25 scope & c
 
     const ambiguous = checkScopeChange('Make the whole thing pop nicely asap.', snapshot);
     expect(ambiguous.verdict).toBe('ambiguous');
+  });
+
+  it('detects all numbered out-of-scope additions and never quotes bare greetings (F17)', () => {
+    const snapshot: VerifiedClaim[] = [
+      {
+        point: '5 responsive pages (Home, Menu, Gallery, About, Contact)',
+        label: 'Confirmed',
+        quote: '5 responsive pages (Home, Menu, Gallery, About, Contact)',
+        slot: 'pages',
+        reason: 'Confirmed',
+        match_type: 'exact',
+        span_start: 0,
+        span_end: 56,
+      },
+    ];
+
+    const followUp = [
+      'Hey! After chatting with my co-founder, we actually want a few extra features added into this same INR 45,000 budget before festival launch:',
+      '1. Razorpay payment gateway',
+      '2. WhatsApp cart',
+      '3. Multi-language menu',
+      '4. Pincode delivery checker',
+      'Also share mockups by Friday.',
+    ].join('\n');
+
+    const result = checkScopeChange(followUp, snapshot);
+    expect(result.verdict).toBe('out_of_scope');
+    expect(result.quote.trim().toLowerCase()).not.toBe('hey!');
+    expect(result.quote.trim().toLowerCase()).not.toBe('hi');
+    expect(followUp).toContain(result.quote);
+    expect(result.reason).toContain('Razorpay payment gateway');
+    expect(result.reason).toContain('WhatsApp cart');
+    expect(result.reason).toContain('Multi-language menu');
+    expect(result.reason).toContain('Pincode delivery checker');
+
+    // Bare greeting skipped for in_scope messages too
+    const greetingInScope = checkScopeChange('Hi! Please update the Menu page wording.', snapshot);
+    expect(greetingInScope.verdict).toBe('in_scope');
+    expect(greetingInScope.quote).toBe('Please update the Menu page wording.');
+
+    // Inline numbered additions without explicit "extra" keyword
+    const inlineList =
+      'Hello! 1. Razorpay payment gateway 2. WhatsApp cart 3. Multi-language menu 4. Pincode delivery checker';
+    const inlineResult = checkScopeChange(inlineList, snapshot);
+    expect(inlineResult.verdict).toBe('out_of_scope');
+    expect(inlineResult.quote).not.toBe('Hello!');
+    expect(inlineResult.reason).toContain('Razorpay payment gateway');
+    expect(inlineResult.reason).toContain('WhatsApp cart');
+    expect(inlineResult.reason).toContain('Multi-language menu');
+    expect(inlineResult.reason).toContain('Pincode delivery checker');
   });
 
   it('runs end-to-end rule pipeline on Appendix A bakery sample', () => {

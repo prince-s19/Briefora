@@ -442,11 +442,10 @@ export function runExportPreFlightPiiCheck(texts: readonly string[]): ExportPreF
   for (const text of texts) {
     const result = maskPersonalData(text);
     maskedTexts.push(result.maskedText);
-    totalMatches += result.entries.length;
-    counts.email = (counts.email ?? 0) + result.counts.email;
-    counts.phone = (counts.phone ?? 0) + result.counts.phone;
-    counts.bank_account = (counts.bank_account ?? 0) + result.counts.bank_account;
-    counts.id = (counts.id ?? 0) + result.counts.id;
+    for (const entry of result.entries) {
+      counts[entry.category] = (counts[entry.category] ?? 0) + 1;
+      totalMatches += 1;
+    }
   }
 
   return {

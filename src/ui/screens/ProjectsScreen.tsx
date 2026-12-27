@@ -24,6 +24,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { ClickableCard } from '@astryxdesign/core/ClickableCard';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
@@ -39,7 +40,12 @@ import { Token } from '@astryxdesign/core/Token';
 import { createProject, deleteProject, listUserProjects } from '@/services/project';
 import type { BrieforaStore, DecryptedProject } from '@/services/runtime';
 import { SupportedLanguageSchema, type SupportedLanguage } from '@/shared/schemas';
-import { BentoPageHeader, BentoSectionCard, type BentoTone } from '@/ui/components/BentoKit';
+import {
+  BentoPageHeader,
+  BentoSectionCard,
+  pluralize,
+  type BentoTone,
+} from '@/ui/components/BentoKit';
 import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 
 /**
@@ -65,11 +71,11 @@ export interface ProjectsScreenProps {
 }
 
 const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
-  en: 'English (en)',
-  ta: 'Tamil (ta)',
-  tanglish: 'Tanglish (tanglish)',
-  hi: 'Hindi (hi)',
-  hinglish: 'Hinglish (hinglish)',
+  en: 'English',
+  ta: 'Tamil',
+  tanglish: 'Tanglish',
+  hi: 'Hindi',
+  hinglish: 'Hinglish',
 };
 
 const LANGUAGE_TONE: Record<SupportedLanguage, BentoTone> = {
@@ -122,6 +128,8 @@ export function ProjectsScreen({
   const [language, setLanguage] = useState<SupportedLanguage>('en');
   const [hourlyRate, setHourlyRate] = useState<number>(1000);
   const [currency, setCurrency] = useState('INR');
+  const [revisionRounds, setRevisionRounds] = useState<number>(2);
+  const [extraRoundFee, setExtraRoundFee] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<DecryptedProject | null>(null);
@@ -173,6 +181,16 @@ export function ProjectsScreen({
       return;
     }
 
+    if (!Number.isFinite(revisionRounds) || revisionRounds < 0) {
+      setErrorMessage('Included revision rounds must be a non-negative number.');
+      return;
+    }
+
+    if (!Number.isFinite(extraRoundFee) || extraRoundFee < 0) {
+      setErrorMessage('Extra revision round fee must be a non-negative number.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const created = await createProject(store, {
@@ -181,6 +199,8 @@ export function ProjectsScreen({
         language,
         hourlyRate,
         currency: currency.trim() || 'INR',
+        revisionRounds: Math.round(revisionRounds),
+        extraRoundFee,
       });
 
       setName('');
@@ -188,6 +208,8 @@ export function ProjectsScreen({
       setLanguage('en');
       setHourlyRate(1000);
       setCurrency('INR');
+      setRevisionRounds(2);
+      setExtraRoundFee(0);
       setStatusMessage(`Created project "${created.name}".`);
       await loadProjects();
       onProjectsChanged();
@@ -226,7 +248,9 @@ export function ProjectsScreen({
       const targetName = deleteTarget.name;
       await deleteProject(store, deleteTarget.id);
       setDeleteTarget(null);
-      setStatusMessage(`Permanently deleted project "${targetName}" and destroyed its key.`);
+      setStatusMessage(
+        `Permanently deleted "${targetName}" from this device. It cannot be recovered.`,
+      );
       await loadProjects();
       onProjectsChanged();
     } catch (err) {
@@ -313,43 +337,74 @@ export function ProjectsScreen({
 
               <Divider />
 
-              <VStack gap={2}>
-                <Text weight="semibold" size="sm">
-                  Language &amp; billing defaults
-                </Text>
-                <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
-                  <Selector
-                    id={`${formId}-lang`}
-                    htmlName="projectLanguage"
-                    label="Language"
-                    options={LANGUAGE_OPTIONS}
-                    value={language}
-                    onChange={(value) => {
-                      const parsed = SupportedLanguageSchema.safeParse(value);
-                      if (parsed.success) {
-                        setLanguage(parsed.data);
-                      }
-                    }}
-                  />
-                  <NumberInput
-                    id={`${formId}-rate`}
-                    htmlName="hourlyRate"
-                    label="Hourly Rate"
-                    min={0}
-                    step={1}
-                    isRequired
-                    value={hourlyRate}
-                    onChange={setHourlyRate}
-                  />
-                  <TextInput
-                    id={`${formId}-currency`}
-                    htmlName="currency"
-                    label="Currency"
-                    value={currency}
-                    onChange={setCurrency}
-                  />
-                </Grid>
-              </VStack>
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={
+                  <VStack gap={0.5} hAlign="start">
+                    <Text weight="semibold" size="sm">
+                      Optional: revision &amp; billing defaults
+                    </Text>
+                    <Text type="supporting" color="secondary">
+                      {LANGUAGE_LABELS[language]} · {currency.trim() || 'INR'} {String(hourlyRate)}
+                      /hr · {pluralize(Math.round(revisionRounds), 'revision')}
+                    </Text>
+                  </VStack>
+                }
+              >
+                <VStack gap={3} paddingBlockStart={3}>
+                  <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
+                    <Selector
+                      id={`${formId}-lang`}
+                      htmlName="projectLanguage"
+                      label="Language"
+                      options={LANGUAGE_OPTIONS}
+                      value={language}
+                      onChange={(value) => {
+                        const parsed = SupportedLanguageSchema.safeParse(value);
+                        if (parsed.success) {
+                          setLanguage(parsed.data);
+                        }
+                      }}
+                    />
+                    <NumberInput
+                      id={`${formId}-rate`}
+                      htmlName="hourlyRate"
+                      label="Hourly Rate"
+                      min={0}
+                      step={1}
+                      value={hourlyRate}
+                      onChange={setHourlyRate}
+                    />
+                    <TextInput
+                      id={`${formId}-currency`}
+                      htmlName="currency"
+                      label="Currency"
+                      value={currency}
+                      onChange={setCurrency}
+                    />
+                  </Grid>
+                  <Grid columns={{ minWidth: 180, max: 2 }} gap={3}>
+                    <NumberInput
+                      id={`${formId}-revisions`}
+                      htmlName="revisionRounds"
+                      label="Included revision rounds"
+                      min={0}
+                      step={1}
+                      value={revisionRounds}
+                      onChange={setRevisionRounds}
+                    />
+                    <NumberInput
+                      id={`${formId}-extra-fee`}
+                      htmlName="extraRoundFee"
+                      label={`Extra round fee (${currency.trim() || 'INR'})`}
+                      min={0}
+                      step={50}
+                      value={extraRoundFee}
+                      onChange={setExtraRoundFee}
+                    />
+                  </Grid>
+                </VStack>
+              </Collapsible>
 
               <Divider />
 
@@ -378,20 +433,36 @@ export function ProjectsScreen({
         </BentoSectionCard>
 
         <div className="bento-card bento-tone-green" style={{ padding: '16px 20px' }}>
-          <HStack gap={3} vAlign="center" wrap="nowrap">
-            <span className="bento-icon-chip" aria-hidden="true">
-              <Lock size={16} />
-            </span>
-            <VStack gap={0.5}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--b-title)' }}>
-                Saved privately on this device
+          <VStack gap={2} width="100%">
+            <HStack gap={3} vAlign="center" wrap="nowrap">
+              <span className="bento-icon-chip" aria-hidden="true">
+                <Lock size={16} />
               </span>
-              <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--b-body)' }}>
-                No account needed. Each project gets its own encryption key in your browser. Export
-                briefs or a Share &amp; Import backup link anytime.
-              </span>
-            </VStack>
-          </HStack>
+              <VStack gap={0.5}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--b-title)' }}>
+                  Saved privately on this device
+                </span>
+                <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--b-body)' }}>
+                  No account needed. Each project is locked separately inside your browser. Export
+                  briefs or a Share &amp; Import backup link anytime.
+                </span>
+              </VStack>
+            </HStack>
+            <Collapsible
+              defaultIsOpen={false}
+              trigger={
+                <Text type="supporting" color="secondary">
+                  Technical security details
+                </Text>
+              }
+            >
+              <Text type="supporting" color="secondary">
+                Each project receives its own non-extractable AES-256-GCM encryption key stored
+                separately from ciphertext rows in IndexedDB. Deleting a project destroys its key
+                first (crypto-shredding) before removing stored records.
+              </Text>
+            </Collapsible>
+          </VStack>
         </div>
       </section>
     );
@@ -402,8 +473,8 @@ export function ProjectsScreen({
       <BentoPageHeader
         eyebrow="Workspaces"
         title="All Projects"
-        badge={<Badge label={projects.length} variant="neutral" />}
-        subtitle="Open a project to manage its Home, Chat History, Brief, and Change Orders. Every project is encrypted separately on this device."
+        badge={<Badge label={pluralize(projects.length, 'project')} variant="neutral" />}
+        subtitle="Open a project to manage its Home, Chat History, Brief, and Change Orders. Every project stays private and separated on this device."
         actions={
           <Button
             type="button"
@@ -660,7 +731,7 @@ export function ProjectsScreen({
           }
         }}
         title={deleteTarget ? `Delete "${deleteTarget.name}" permanently?` : 'Delete project?'}
-        description="Permanent delete destroys this project's encryption key first and then removes all stored chats, briefs, snapshots, and change orders. Without the key, this data cannot be recovered."
+        description="Permanent delete removes all stored chats, briefs, snapshots, and change orders for this project from your device. This action cannot be undone."
         cancelLabel="Cancel"
         actionLabel={deleting ? 'Deleting permanently...' : 'Delete permanently'}
         actionVariant="destructive"
@@ -692,11 +763,24 @@ export function ProjectsScreen({
               >
                 <Lock size={16} />
               </span>
-              <Heading level={4}>Per-project encryption</Heading>
+              <Heading level={4}>Separate &amp; private</Heading>
               <Text type="supporting" color="secondary">
-                Each client workspace gets its own non-extractable key in this browser. Deleting a
-                project destroys its key first.
+                Each client workspace is locked separately in this browser. Deleting a project
+                removes it permanently so it cannot be recovered.
               </Text>
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={
+                  <Text type="supporting" color="secondary">
+                    Technical security details
+                  </Text>
+                }
+              >
+                <Text type="supporting" color="secondary">
+                  Protected with per-project non-extractable AES-256-GCM keys stored apart from
+                  encrypted rows. Permanent delete crypto-shreds the key before deleting records.
+                </Text>
+              </Collapsible>
             </VStack>
           </Card>
 

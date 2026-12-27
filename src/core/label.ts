@@ -133,6 +133,9 @@ const EXPLICIT_CURRENCY_RE =
 const UNDEFINED_REFERENCE_RE =
   /\b(?:my\s+(?:cousin|friend|brother|sister|uncle|partner)|someone\s+else|somebody|same\s+as\s+(?:before|last\s+time)|like\s+(?:that|their|his|her)\s+(?:site|website|app))\b/i;
 
+const HEDGED_CUE_RE =
+  /\b(?:might|maybe|possibly|perhaps|probably|could\s+also|thinking\s+(?:of|about)|if\s+possible|not\s+(?:100%\s+)?sure|still\s+deciding|let\s+us\s+see|we(?:'ll|\s+will)\s+see)\b/i;
+
 const MISSING_SLOT_INFO: Record<TemplateSlot, { point: string; reason: string }> = {
   pages: {
     point: 'No pages listed',
@@ -319,6 +322,14 @@ export function hasUndefinedReference(text: string): boolean {
 }
 
 /**
+ * Return true if the text contains hedged or tentative phrasing
+ * (e.g. "might", "maybe", "possibly", "could also", "thinking of", "if possible").
+ */
+export function hasHedgedCue(text: string): boolean {
+  return HEDGED_CUE_RE.test(text);
+}
+
+/**
  * F07: Label candidate points as Confirmed, Unclear, or Missing using BP §9 rules.
  * Never upgrades an Unclear or Missing claim. Adds Missing entries for uncovered template slots.
  */
@@ -376,6 +387,18 @@ export function labelPoints(
         ...cand,
         label: 'Unclear',
         reason: `${cand.reason}; undefined reference in quote`,
+        vagueFlags,
+      });
+      continue;
+    }
+
+    if (hasHedgedCue(cand.quote)) {
+      const hedgeMatch = cand.quote.match(HEDGED_CUE_RE);
+      const hedgeTerm = hedgeMatch?.[0] ?? 'tentative wording';
+      labeled.push({
+        ...cand,
+        label: 'Unclear',
+        reason: `${cand.reason}; hedged wording (${hedgeTerm}) requires confirmation`,
         vagueFlags,
       });
       continue;

@@ -22,7 +22,8 @@ export const DEFAULT_RATE_LIMIT_PER_MINUTE = 20;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview';
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
-export const DEFAULT_UPSTREAM_TIMEOUT_MS = 20_000;
+export const DEFAULT_UPSTREAM_TIMEOUT_MS = 9_000;
+export const DEFAULT_TOTAL_UPSTREAM_BUDGET_MS = 14_000;
 export const ANALYSIS_TEMPERATURE = 0.1;
 export const REPLY_TEMPERATURE = 0.5;
 
@@ -123,6 +124,7 @@ export interface AiHandlerDeps {
   env?: ProxyEnv;
   rateLimiter?: RateLimiter;
   timeoutMs?: number;
+  totalTimeoutMs?: number;
 }
 
 export interface BuiltPrompts {
@@ -459,13 +461,66 @@ interface ProviderCallParams {
   task: AiTask;
   prompts: BuiltPrompts;
   timeoutMs: number;
+  signal?: AbortSignal;
 }
 
-async function callGeminiOnce(params: ProviderCallParams): Promise<AiTaskOutput | null> {
+type ProviderCallResult =
+  { ok: true; output: AiTaskOutput } | { ok: false; reason: 'aborted' | 'timeout' | 'failed' };
+
+interface LinkedAbortHandle {
+  signal: AbortSignal;
+  didTimeout: () => boolean;
+  wasParentAborted: () => boolean;
+  cleanup: () => void;
+}
+
+function isSignalAborted(signal: AbortSignal): boolean {
+  return signal.aborted;
+}
+
+function createLinkedAbortHandle(timeoutMs: number, parentSignal?: AbortSignal): LinkedAbortHandle {
   const controller = new AbortController();
-  const timer = setTimeout(() => {
+  let timedOut = false;
+
+  const onParentAbort = () => {
     controller.abort();
-  }, params.timeoutMs);
+  };
+
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      controller.abort();
+    } else {
+      parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(
+    () => {
+      timedOut = true;
+      controller.abort();
+    },
+    Math.max(0, timeoutMs),
+  );
+
+  return {
+    signal: controller.signal,
+    didTimeout: () => timedOut,
+    wasParentAborted: () => Boolean(parentSignal?.aborted),
+    cleanup: () => {
+      clearTimeout(timer);
+      if (parentSignal) {
+        parentSignal.removeEventListener('abort', onParentAbort);
+      }
+    },
+  };
+}
+
+async function callGeminiOnce(params: ProviderCallParams): Promise<ProviderCallResult> {
+  if (params.signal?.aborted) {
+    return { ok: false, reason: 'aborted' };
+  }
+
+  const abortHandle = createLinkedAbortHandle(params.timeoutMs, params.signal);
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -493,11 +548,11 @@ async function callGeminiOnce(params: ProviderCallParams): Promise<AiTaskOutput 
           responseMimeType: 'application/json',
         },
       }),
-      signal: controller.signal,
+      signal: abortHandle.signal,
     });
 
     if (!response.ok) {
-      return null;
+      return { ok: false, reason: abortHandle.wasParentAborted() ? 'aborted' : 'failed' };
     }
 
     const payload = (await response.json()) as {
@@ -510,7 +565,7 @@ async function callGeminiOnce(params: ProviderCallParams): Promise<AiTaskOutput 
 
     const parts = payload.candidates?.[0]?.content?.parts;
     if (!parts || parts.length === 0) {
-      return null;
+      return { ok: false, reason: 'failed' };
     }
 
     const text = parts
@@ -519,22 +574,30 @@ async function callGeminiOnce(params: ProviderCallParams): Promise<AiTaskOutput 
       .trim();
 
     if (!text) {
-      return null;
+      return { ok: false, reason: 'failed' };
     }
 
-    return parseAndValidateAiOutput(params.task, text);
+    const validated = parseAndValidateAiOutput(params.task, text);
+    return validated !== null ? { ok: true, output: validated } : { ok: false, reason: 'failed' };
   } catch {
-    return null;
+    if (abortHandle.wasParentAborted()) {
+      return { ok: false, reason: 'aborted' };
+    }
+    if (abortHandle.didTimeout()) {
+      return { ok: false, reason: 'timeout' };
+    }
+    return { ok: false, reason: 'failed' };
   } finally {
-    clearTimeout(timer);
+    abortHandle.cleanup();
   }
 }
 
-async function callGroqOnce(params: ProviderCallParams): Promise<AiTaskOutput | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, params.timeoutMs);
+async function callGroqOnce(params: ProviderCallParams): Promise<ProviderCallResult> {
+  if (params.signal?.aborted) {
+    return { ok: false, reason: 'aborted' };
+  }
+
+  const abortHandle = createLinkedAbortHandle(params.timeoutMs, params.signal);
 
   try {
     const response = await params.fetchFn('https://api.groq.com/openai/v1/chat/completions', {
@@ -552,11 +615,11 @@ async function callGroqOnce(params: ProviderCallParams): Promise<AiTaskOutput | 
           { role: 'user', content: params.prompts.userPrompt },
         ],
       }),
-      signal: controller.signal,
+      signal: abortHandle.signal,
     });
 
     if (!response.ok) {
-      return null;
+      return { ok: false, reason: abortHandle.wasParentAborted() ? 'aborted' : 'failed' };
     }
 
     const payload = (await response.json()) as {
@@ -569,14 +632,21 @@ async function callGroqOnce(params: ProviderCallParams): Promise<AiTaskOutput | 
 
     const content = payload.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
-      return null;
+      return { ok: false, reason: 'failed' };
     }
 
-    return parseAndValidateAiOutput(params.task, content);
+    const validated = parseAndValidateAiOutput(params.task, content);
+    return validated !== null ? { ok: true, output: validated } : { ok: false, reason: 'failed' };
   } catch {
-    return null;
+    if (abortHandle.wasParentAborted()) {
+      return { ok: false, reason: 'aborted' };
+    }
+    if (abortHandle.didTimeout()) {
+      return { ok: false, reason: 'timeout' };
+    }
+    return { ok: false, reason: 'failed' };
   } finally {
-    clearTimeout(timer);
+    abortHandle.cleanup();
   }
 }
 
@@ -595,6 +665,9 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
       getEnv: () => deps.env ?? readProcessEnv(),
     });
   const timeoutMs = deps.timeoutMs ?? DEFAULT_UPSTREAM_TIMEOUT_MS;
+  const totalTimeoutMs =
+    deps.totalTimeoutMs ??
+    (deps.timeoutMs !== undefined ? deps.timeoutMs * 2 : DEFAULT_TOTAL_UPSTREAM_BUDGET_MS);
 
   return async (request: Request): Promise<Response> => {
     const startMs = now();
@@ -703,20 +776,32 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
     const rateLimitStoreHeader = isSharedRateLimiterConfigured(env) ? 'shared' : 'memory-fallback';
     const prompts = buildAiPrompts(aiRequest);
 
+    if (request.signal.aborted) {
+      return finish(
+        499,
+        { error: 'Request cancelled by client', code: 'upstream_failed' } satisfies ApiError,
+        { task: validatedTask, code: 'upstream_failed', provider: 'none' },
+      );
+    }
+
+    let anyTimeout = false;
+
     if (geminiKey) {
-      const geminiOutput = await callGeminiOnce({
+      const geminiTimeoutMs = Math.min(timeoutMs, totalTimeoutMs);
+      const geminiResult = await callGeminiOnce({
         fetchFn,
         apiKey: geminiKey,
         model: modelCheck.geminiModel,
         task: validatedTask,
         prompts,
-        timeoutMs,
+        timeoutMs: geminiTimeoutMs,
+        signal: request.signal,
       });
 
-      if (geminiOutput !== null) {
+      if (geminiResult.ok) {
         return finish(
           200,
-          { task: validatedTask, output: geminiOutput },
+          { task: validatedTask, output: geminiResult.output },
           {
             task: validatedTask,
             provider: 'gemini',
@@ -727,38 +812,79 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
           },
         );
       }
+
+      if (geminiResult.reason === 'aborted' || isSignalAborted(request.signal)) {
+        return finish(
+          499,
+          { error: 'Request cancelled by client', code: 'upstream_failed' } satisfies ApiError,
+          { task: validatedTask, code: 'upstream_failed', provider: 'none' },
+        );
+      }
+
+      if (geminiResult.reason === 'timeout') {
+        anyTimeout = true;
+      }
     }
 
     if (groqKey) {
-      const groqOutput = await callGroqOnce({
-        fetchFn,
-        apiKey: groqKey,
-        model: modelCheck.groqModel,
-        task: validatedTask,
-        prompts,
-        timeoutMs,
-      });
-
-      if (groqOutput !== null) {
+      if (isSignalAborted(request.signal)) {
         return finish(
-          200,
-          { task: validatedTask, output: groqOutput },
-          {
-            task: validatedTask,
-            provider: 'groq',
-            headers: {
-              'X-Briefora-Provider': 'groq',
-              'X-Briefora-Rate-Limit-Store': rateLimitStoreHeader,
-            },
-          },
+          499,
+          { error: 'Request cancelled by client', code: 'upstream_failed' } satisfies ApiError,
+          { task: validatedTask, code: 'upstream_failed', provider: 'none' },
         );
+      }
+
+      const elapsedMs = Math.max(0, now() - startMs);
+      const remainingBudgetMs = totalTimeoutMs - elapsedMs;
+      if (remainingBudgetMs <= 0) {
+        anyTimeout = true;
+      } else {
+        const groqResult = await callGroqOnce({
+          fetchFn,
+          apiKey: groqKey,
+          model: modelCheck.groqModel,
+          task: validatedTask,
+          prompts,
+          timeoutMs: Math.min(timeoutMs, remainingBudgetMs),
+          signal: request.signal,
+        });
+
+        if (groqResult.ok) {
+          return finish(
+            200,
+            { task: validatedTask, output: groqResult.output },
+            {
+              task: validatedTask,
+              provider: 'groq',
+              headers: {
+                'X-Briefora-Provider': 'groq',
+                'X-Briefora-Rate-Limit-Store': rateLimitStoreHeader,
+              },
+            },
+          );
+        }
+
+        if (groqResult.reason === 'aborted' || isSignalAborted(request.signal)) {
+          return finish(
+            499,
+            { error: 'Request cancelled by client', code: 'upstream_failed' } satisfies ApiError,
+            { task: validatedTask, code: 'upstream_failed', provider: 'none' },
+          );
+        }
+
+        if (groqResult.reason === 'timeout') {
+          anyTimeout = true;
+        }
       }
     }
 
     return finish(
       502,
       {
-        error: 'AI providers failed or returned invalid output',
+        error: anyTimeout
+          ? 'AI providers timed out before responding'
+          : 'AI providers failed or returned invalid output',
         code: 'upstream_failed',
       } satisfies ApiError,
       { task: validatedTask, code: 'upstream_failed', provider: 'none' },

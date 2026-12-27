@@ -33,6 +33,7 @@ import { CodeBlock } from '@astryxdesign/core/CodeBlock';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
@@ -69,6 +70,7 @@ import {
   BentoSectionCard,
   BentoStatTile,
   BentoTabs,
+  pluralize,
   ScopeHealthBar,
   type BentoTabItem,
   type BentoTone,
@@ -535,6 +537,7 @@ export function BriefScreen({
   );
   const [includeQr, setIncludeQr] = useState<boolean>(DEFAULT_EXPORT_DOCUMENT_OPTIONS.includeQr);
   const [preFlightMaskPii, setPreFlightMaskPii] = useState<boolean>(false);
+  const [hasUserToggledMask, setHasUserToggledMask] = useState<boolean>(false);
   const [whatsAppLang, setWhatsAppLang] = useState<'en' | 'ta' | 'hi'>('en');
   const [eSignature, setESignature] = useState<ESignatureValue>(() => ({
     freelancerName: '',
@@ -582,6 +585,8 @@ export function BriefScreen({
     setStyleProposal(null);
     setStatusMessage(null);
     setErrorMessage(null);
+    setHasUserToggledMask(false);
+    setPreFlightMaskPii(false);
     setActiveTab('overview');
   }, [project.id, analysis]);
 
@@ -685,11 +690,21 @@ export function BriefScreen({
     return runExportPreFlightPiiCheck(textsToScan);
   }, [brief, rankedQuestions]);
 
+  useEffect(() => {
+    if (!hasUserToggledMask && audienceMode === 'client_safe' && piiCheck.hasPii) {
+      setPreFlightMaskPii(true);
+    }
+  }, [hasUserToggledMask, audienceMode, piiCheck.hasPii]);
+
   const piiSummaryText = useMemo(() => {
     const parts: string[] = [];
     for (const [kind, count] of Object.entries(piiCheck.counts)) {
       if (count > 0) {
-        parts.push(`${String(count)} ${kind.replace('_', ' ')}`);
+        if (kind === 'email') parts.push(pluralize(count, 'email'));
+        else if (kind === 'phone') parts.push(pluralize(count, 'phone'));
+        else if (kind === 'bank_account') parts.push(pluralize(count, 'bank account'));
+        else if (kind === 'id') parts.push(pluralize(count, 'ID', 'IDs'));
+        else parts.push(pluralize(count, kind.replace('_', ' ')));
       }
     }
     return parts.join(', ');
@@ -722,7 +737,7 @@ export function BriefScreen({
           .map((claim) => ({
             point: claim.point,
             score: claim.confidence as number,
-            note: 'uncalibrated until WP-6',
+            note: 'Review before relying on automated score',
           }))
       : [];
 
@@ -754,7 +769,7 @@ export function BriefScreen({
       includeQr,
       preFlightMaskPii,
       currency: project.currency,
-      revisionLimit: `${String(project.revision_rounds)} included round(s)`,
+      revisionLimit: pluralize(project.revision_rounds, 'included round'),
       coBranding: readCoBrandingConfig(),
       signatureMode: eSignature.signatureMode,
       includeVerifiedSeal: eSignature.includeVerifiedSeal,
@@ -822,7 +837,7 @@ export function BriefScreen({
       );
       await writeTextToClipboard(waText);
       setStatusMessage(
-        `Copied WhatsApp brief (${whatsAppLang.toUpperCase()})${preFlightMaskPii ? ' with PII masked' : ''}.`,
+        `Copied WhatsApp brief (${whatsAppLang.toUpperCase()})${preFlightMaskPii ? ' with private info masked' : ''}.`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to copy WhatsApp brief.');
@@ -957,7 +972,7 @@ export function BriefScreen({
         trimmedTimeline.length > 0 &&
         trimmedTimeline.toLowerCase() !== TO_BE_CONFIRMED_LABEL.toLowerCase();
       const paymentNotes = brief.paymentConfirmed.join(' · ').trim();
-      const summary = `${getReadinessText(brief.readiness)} — ${String(brief.scopeConfirmed.length)} confirmed scope item(s), ${String(questionsForLink.length)} question(s) to confirm.`;
+      const summary = `${getReadinessText(brief.readiness)} — ${pluralize(brief.scopeConfirmed.length, 'confirmed scope item')}, ${pluralize(questionsForLink.length, 'question')} to confirm.`;
 
       const created = await createClientLink(store, {
         projectId: project.id,
@@ -980,7 +995,7 @@ export function BriefScreen({
       });
       setActiveTab('exports');
       setStatusMessage(
-        `Client link created for ${String(created.questionCount)} question(s). No server storage used.`,
+        `Client link created for ${pluralize(created.questionCount, 'question')}. No server storage used.`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to create client link.');
@@ -1273,7 +1288,7 @@ export function BriefScreen({
               <BentoSectionCard
                 tone="blue"
                 title="Payment & Timeline"
-                description={`Currency: ${project.currency} · ${String(project.revision_rounds)} included revision round(s).`}
+                description={`Currency: ${project.currency} · ${pluralize(project.revision_rounds, 'included revision round')}.`}
                 icon={<CalendarClock size={18} aria-hidden="true" />}
                 headerRight={
                   <Button
@@ -1322,7 +1337,7 @@ export function BriefScreen({
               <BentoSectionCard
                 tone="neutral"
                 title="Deliverables Checklist"
-                description={`${String(checklistCounts.confirmed)} of ${String(brief.checklist.length)} item(s) confirmed with quotes.`}
+                description={`${String(checklistCounts.confirmed)} of ${pluralize(brief.checklist.length, 'item')} confirmed with quotes.`}
                 icon={<ClipboardList size={18} aria-hidden="true" />}
                 headerRight={
                   <Badge
@@ -1526,15 +1541,17 @@ export function BriefScreen({
                   }}
                 />
                 <BentoActionTile
-                  title="Create client link"
+                  title={busyAction === 'client_link' ? 'Building link…' : 'Create client link'}
                   description={
-                    clientLink
-                      ? `Link ready (Rev ${String(clientLink.revision ?? 1)} · ${String(clientLink.questionCount)} Qs). Regenerate anytime.`
-                      : `Share ${String(selectedQuestionIndices.length)} question(s) after # with zero server storage.`
+                    busyAction === 'client_link'
+                      ? 'Preparing your private client question link…'
+                      : clientLink
+                        ? `Link ready (Rev ${String(clientLink.revision ?? 1)} · ${pluralize(clientLink.questionCount, 'question')}). Regenerate anytime.`
+                        : `Share ${pluralize(selectedQuestionIndices.length, 'question')} in a private link.`
                   }
                   icon={<Link2 size={20} aria-hidden="true" />}
                   tone="blue"
-                  badgeText={clientLink ? 'Active' : '#q= Link'}
+                  badgeText={clientLink ? 'Active' : 'Private Link'}
                   ctaLabel={clientLink ? 'Open share link' : 'Generate link'}
                   disabled={busyAction !== null || rankedQuestions.length === 0}
                   loading={busyAction === 'client_link'}
@@ -1810,7 +1827,7 @@ export function BriefScreen({
                     type="button"
                     size="sm"
                     variant="primary"
-                    label="Create client link"
+                    label={busyAction === 'client_link' ? 'Building link…' : 'Create client link'}
                     icon={<Link2 size={15} aria-hidden="true" />}
                     isDisabled={busyAction !== null || rankedQuestions.length === 0}
                     isLoading={busyAction === 'client_link'}
@@ -1937,13 +1954,16 @@ export function BriefScreen({
               <Banner
                 status="warning"
                 role="status"
-                title={`Pre-flight PII check: detected ${String(piiCheck.totalMatches)} item(s)${piiSummaryText ? ` (${piiSummaryText})` : ''} in this brief.`}
+                title={`Found ${pluralize(piiCheck.totalMatches, 'private item')}${piiSummaryText ? ` (${piiSummaryText})` : ''} in this brief.`}
                 collapsible={false}
               >
                 <CheckboxInput
                   label="Mask before exporting"
                   value={preFlightMaskPii}
-                  onChange={setPreFlightMaskPii}
+                  onChange={(checked) => {
+                    setHasUserToggledMask(true);
+                    setPreFlightMaskPii(checked);
+                  }}
                 />
               </Banner>
             ) : null}
@@ -1955,8 +1975,18 @@ export function BriefScreen({
               icon={<Download size={18} aria-hidden="true" />}
               headerRight={
                 <Badge
-                  label={audienceMode === 'client_safe' ? 'Client-Safe' : 'Internal Audit'}
-                  variant="neutral"
+                  label={
+                    audienceMode === 'internal_audit'
+                      ? 'Internal Audit'
+                      : piiCheck.hasPii && !preFlightMaskPii
+                        ? 'Contains private info'
+                        : 'Client-Safe'
+                  }
+                  variant={
+                    audienceMode === 'client_safe' && piiCheck.hasPii && !preFlightMaskPii
+                      ? 'warning'
+                      : 'neutral'
+                  }
                 />
               }
             >
@@ -2002,7 +2032,7 @@ export function BriefScreen({
                 />
                 <BentoActionTile
                   title="WhatsApp Template"
-                  description={`Ready-to-paste summary in ${whatsAppLang.toUpperCase()}${preFlightMaskPii ? ' (PII masked)' : ''}.`}
+                  description={`Ready-to-paste summary in ${whatsAppLang.toUpperCase()}${preFlightMaskPii ? ' (private info masked)' : ''}.`}
                   icon={<MessageSquare size={22} aria-hidden="true" />}
                   tone="green"
                   badgeText={whatsAppLang.toUpperCase()}
@@ -2045,83 +2075,97 @@ export function BriefScreen({
             <BentoSectionCard
               tone="neutral"
               title="Export Options"
-              description={`Current mode: ${audienceMode === 'client_safe' ? 'Client-Safe' : 'Internal Audit'}${proposalMode ? ' · Proposal' : ''}${bilingualLang !== 'none' ? ` · EN+${bilingualLang.toUpperCase()}` : ''}${preFlightMaskPii ? ' · PII Masked' : ''}`}
+              description={`Current mode: ${audienceMode === 'client_safe' ? (piiCheck.hasPii && !preFlightMaskPii ? 'Client-Safe (unmasked)' : 'Client-Safe') : 'Internal Audit'}${proposalMode ? ' · Proposal' : ''}${bilingualLang !== 'none' ? ` · EN+${bilingualLang.toUpperCase()}` : ''}${preFlightMaskPii ? ' · Private Info Masked' : ''}`}
               icon={<ShieldAlert size={18} aria-hidden="true" />}
             >
-              <VStack gap={4}>
-                <div className="bento-grid-3">
-                  <Selector
-                    label="Audience mode"
-                    options={AUDIENCE_MODE_OPTIONS}
-                    value={audienceMode}
-                    onChange={(val) => {
-                      if (val === 'client_safe' || val === 'internal_audit') {
-                        setAudienceMode(val);
-                      }
-                    }}
-                  />
-                  <Selector
-                    label="Bilingual second language"
-                    options={availableBilingualOptions}
-                    value={bilingualLang}
-                    onChange={(val) => {
-                      if (val === 'none' || val === 'ta' || val === 'hi') {
-                        setBilingualLang(val);
-                      }
-                    }}
-                  />
-                  <Selector
-                    label="WhatsApp language"
-                    options={availableWhatsAppOptions}
-                    value={whatsAppLang}
-                    onChange={(val) => {
-                      if (val === 'en' || val === 'ta' || val === 'hi') {
-                        setWhatsAppLang(val);
-                      }
-                    }}
-                  />
-                </div>
-
-                {!briefScripts.hasTamil && !briefScripts.hasHindi ? (
-                  <Text type="supporting" color="secondary">
-                    English only — Tamil or Hindi headings appear only when your project uses Tamil
-                    or Hindi.
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={
+                  <Text type="label" weight="semibold">
+                    Customize audience mode, bilingual layout, and document sections
                   </Text>
-                ) : null}
+                }
+              >
+                <div className="pt-4">
+                  <VStack gap={4}>
+                    <div className="bento-grid-3">
+                      <Selector
+                        label="Audience mode"
+                        options={AUDIENCE_MODE_OPTIONS}
+                        value={audienceMode}
+                        onChange={(val) => {
+                          if (val === 'client_safe' || val === 'internal_audit') {
+                            setAudienceMode(val);
+                          }
+                        }}
+                      />
+                      <Selector
+                        label="Bilingual second language"
+                        options={availableBilingualOptions}
+                        value={bilingualLang}
+                        onChange={(val) => {
+                          if (val === 'none' || val === 'ta' || val === 'hi') {
+                            setBilingualLang(val);
+                          }
+                        }}
+                      />
+                      <Selector
+                        label="WhatsApp language"
+                        options={availableWhatsAppOptions}
+                        value={whatsAppLang}
+                        onChange={(val) => {
+                          if (val === 'en' || val === 'ta' || val === 'hi') {
+                            setWhatsAppLang(val);
+                          }
+                        }}
+                      />
+                    </div>
 
-                <div className="bento-grid-2">
-                  <CheckboxInput
-                    label="Proposal / Quotation Summary mode"
-                    value={proposalMode}
-                    onChange={setProposalMode}
-                  />
-                  <CheckboxInput
-                    label="Quote-Provenance Appendix (last page)"
-                    value={includeProvenance}
-                    onChange={setIncludeProvenance}
-                  />
-                  <CheckboxInput
-                    label="Sign-Off Block & #q= Client Answer QR"
-                    value={includeSignOff}
-                    onChange={setIncludeSignOff}
-                  />
-                  <CheckboxInput
-                    label="Unresolved Risks / Not Included Box"
-                    value={includeRisksBox}
-                    onChange={setIncludeRisksBox}
-                  />
-                  <CheckboxInput
-                    label="Include Audit / Verification QR"
-                    value={includeQr}
-                    onChange={setIncludeQr}
-                  />
-                  <CheckboxInput
-                    label="Mask PII before exporting"
-                    value={preFlightMaskPii}
-                    onChange={setPreFlightMaskPii}
-                  />
+                    {!briefScripts.hasTamil && !briefScripts.hasHindi ? (
+                      <Text type="supporting" color="secondary">
+                        English only — Tamil or Hindi headings appear only when your project uses
+                        Tamil or Hindi.
+                      </Text>
+                    ) : null}
+
+                    <div className="bento-grid-2">
+                      <CheckboxInput
+                        label="Proposal / Quotation Summary mode"
+                        value={proposalMode}
+                        onChange={setProposalMode}
+                      />
+                      <CheckboxInput
+                        label="Quote-Provenance Appendix (last page)"
+                        value={includeProvenance}
+                        onChange={setIncludeProvenance}
+                      />
+                      <CheckboxInput
+                        label="Sign-Off Block & Client Answer QR"
+                        value={includeSignOff}
+                        onChange={setIncludeSignOff}
+                      />
+                      <CheckboxInput
+                        label="Unresolved Risks / Not Included Box"
+                        value={includeRisksBox}
+                        onChange={setIncludeRisksBox}
+                      />
+                      <CheckboxInput
+                        label="Include Audit / Verification QR"
+                        value={includeQr}
+                        onChange={setIncludeQr}
+                      />
+                      <CheckboxInput
+                        label="Mask private info before exporting"
+                        value={preFlightMaskPii}
+                        onChange={(checked) => {
+                          setHasUserToggledMask(true);
+                          setPreFlightMaskPii(checked);
+                        }}
+                      />
+                    </div>
+                  </VStack>
                 </div>
-              </VStack>
+              </Collapsible>
             </BentoSectionCard>
 
             <ESignatureControls
@@ -2133,22 +2177,32 @@ export function BriefScreen({
             <BentoSectionCard
               tone="blue"
               title="Client Answer Link & QR Poster"
-              description="Questions are encoded directly after #. Nothing is uploaded or stored on a server."
+              description="Share a simple question form with your client. Nothing is uploaded or stored on a server."
               icon={<Link2 size={18} aria-hidden="true" />}
               headerRight={
-                <Button
-                  type="button"
-                  label="Create client link"
-                  variant="primary"
-                  icon={<Link2 size={15} aria-hidden="true" />}
-                  isDisabled={busyAction !== null || rankedQuestions.length === 0}
-                  isLoading={busyAction === 'client_link'}
-                  onClick={() => {
-                    void handleCreateClientLink();
-                  }}
-                />
+                <HStack gap={2} vAlign="center">
+                  <InfoTip
+                    size="sm"
+                    label="How private links work"
+                    content="Questions are packed inside the link address after the # symbol, so browsers never send them to a server."
+                  />
+                  <Button
+                    type="button"
+                    label={busyAction === 'client_link' ? 'Building link…' : 'Create client link'}
+                    variant="primary"
+                    icon={<Link2 size={15} aria-hidden="true" />}
+                    isDisabled={busyAction !== null || rankedQuestions.length === 0}
+                    isLoading={busyAction === 'client_link'}
+                    onClick={() => {
+                      void handleCreateClientLink();
+                    }}
+                  />
+                </HStack>
               }
             >
+              {busyAction === 'client_link' ? (
+                <Banner status="info" role="status" title="Building link…" collapsible={false} />
+              ) : null}
               {rankedQuestions.length > MAX_CLIENT_LINK_QUESTIONS ? (
                 <Banner
                   status="warning"

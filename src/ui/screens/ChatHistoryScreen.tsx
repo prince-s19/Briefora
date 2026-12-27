@@ -28,7 +28,7 @@ import {
   type DecryptedProject,
   type DecryptedRequest,
 } from '@/services/runtime';
-import { BentoPageHeader } from '@/ui/components/BentoKit';
+import { BentoPageHeader, pluralize } from '@/ui/components/BentoKit';
 import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 
 export interface ChatHistoryScreenProps {
@@ -61,6 +61,14 @@ function getSourceLabel(sourceType: string): string {
       return 'PDF';
     case 'docx':
       return 'DOCX';
+    case 'eml':
+    case 'email':
+      return 'Email';
+    case 'mbox':
+      return 'Mailbox (.mbox)';
+    case 'json':
+    case 'slack':
+      return 'JSON export';
     case 'paste':
       return 'Pasted text';
     default:
@@ -197,11 +205,11 @@ export function ChatHistoryScreen({
       <BentoPageHeader
         eyebrow={isGeneral ? 'General Workspace' : 'Project Archive'}
         title={isGeneral ? 'Independent Chats' : project.name}
-        badge={<Badge label={totalCount} variant="info" />}
+        badge={<Badge label={pluralize(totalCount, 'chat')} variant="info" />}
         subtitle={
           isGeneral
             ? 'Independent chats saved privately on this device. Attach any chat to a project anytime.'
-            : 'Every client message, PDF, DOCX, and WhatsApp chat saved strictly inside this project.'
+            : 'Every client message, email, PDF, DOCX, WhatsApp, and JSON export saved strictly inside this project.'
         }
         actions={
           <Button
@@ -238,7 +246,7 @@ export function ChatHistoryScreen({
                 label={isGeneral ? 'Search chats' : 'Search project chats'}
                 value={searchQuery}
                 width="100%"
-                placeholder="Filter by message text or source (pdf, docx, whatsapp, paste)…"
+                placeholder="Filter by message text or source (pdf, docx, whatsapp, .eml, .mbox, .json, paste)…"
                 onChange={setSearchQuery}
               />
             </div>

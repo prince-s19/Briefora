@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildAiPrompts, createAiHandler, type ProxyEnv, type ProxyLogEntry } from '../../api/ai';
+import {
+  buildAiPrompts,
+  createAiHandler,
+  DEFAULT_TOTAL_UPSTREAM_BUDGET_MS,
+  DEFAULT_UPSTREAM_TIMEOUT_MS,
+  type ProxyEnv,
+  type ProxyLogEntry,
+} from '../../api/ai';
+import { callReviewAi, DEFAULT_AI_TIMEOUT_MS } from '@/infra/ai-client';
 import {
   ApiErrorSchema,
   ReviewTaskOutputSchema,
@@ -465,5 +473,181 @@ describe('POST /api/ai (BP §11, §17, §18, Appendix B)', () => {
     expect(ApiErrorSchema.parse(await tooLongReview.json()).code).toBe('bad_request');
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('bounds default upstream and client timeouts to a human-friendly fallback window', () => {
+    expect(DEFAULT_UPSTREAM_TIMEOUT_MS).toBe(9_000);
+    expect(DEFAULT_TOTAL_UPSTREAM_BUDGET_MS).toBe(14_000);
+    expect(DEFAULT_AI_TIMEOUT_MS).toBe(15_000);
+    expect(DEFAULT_AI_TIMEOUT_MS).toBeGreaterThan(DEFAULT_TOTAL_UPSTREAM_BUDGET_MS);
+  });
+
+  it('aborts a hanging Gemini call at timeoutMs and falls back to Groq cleanly', async () => {
+    const logs: ProxyLogEntry[] = [];
+    const groqOutput = { reply: 'Fallback reply from Groq.' };
+    const fetchMock = vi.fn<typeof globalThis.fetch>((url, init) => {
+      if (requestUrlString(url).includes('generativelanguage.googleapis.com')) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            },
+            { once: true },
+          );
+        });
+      }
+      return Promise.resolve(makeGroqResponse(groqOutput));
+    });
+
+    const handler = createAiHandler({
+      env: baseEnv,
+      fetch: fetchMock,
+      timeoutMs: 30,
+      totalTimeoutMs: 120,
+      logger: (entry) => logs.push(entry),
+    });
+
+    const res = await handler(
+      makeJsonRequest({ task: 'reply', text: 'When is delivery?', language: 'en' }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Briefora-Provider')).toBe('groq');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(logs[0]?.provider).toBe('groq');
+  });
+
+  it('enforces totalTimeoutMs budget and returns typed 502 upstream_failed on timeout', async () => {
+    const logs: ProxyLogEntry[] = [];
+    let groqCalled = false;
+    const fetchMock = vi.fn<typeof globalThis.fetch>((url, init) => {
+      if (requestUrlString(url).includes('api.groq.com')) {
+        groqCalled = true;
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
+      });
+    });
+
+    const handler = createAiHandler({
+      env: baseEnv,
+      fetch: fetchMock,
+      timeoutMs: 50,
+      totalTimeoutMs: 40,
+      logger: (entry) => logs.push(entry),
+    });
+
+    const res = await handler(
+      makeJsonRequest({ task: 'reply', text: 'Can you share timeline?', language: 'en' }),
+    );
+    expect(res.status).toBe(502);
+    const err = ApiErrorSchema.parse(await res.json());
+    expect(err.code).toBe('upstream_failed');
+    expect(err.error.toLowerCase()).toContain('timed out');
+    expect(groqCalled).toBe(false);
+    expect(logs[0]).toMatchObject({ status: 502, code: 'upstream_failed', provider: 'none' });
+  });
+
+  it('handles pre-aborted and mid-flight client AbortSignal without calling Groq', async () => {
+    const logs: ProxyLogEntry[] = [];
+    const fetchMock = vi.fn<typeof globalThis.fetch>();
+    const handler = createAiHandler({
+      env: baseEnv,
+      fetch: fetchMock,
+      logger: (entry) => logs.push(entry),
+    });
+
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const req1 = new Request('https://briefora.test/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.10' },
+      body: JSON.stringify({ task: 'reply', text: 'Hello', language: 'en' }),
+      signal: preAborted.signal,
+    });
+    const res1 = await handler(req1);
+    expect(res1.status).toBe(499);
+    expect(ApiErrorSchema.parse(await res1.json()).code).toBe('upstream_failed');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const midController = new AbortController();
+    const midFetch = vi.fn<typeof globalThis.fetch>((_url, init) => {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
+        setTimeout(() => {
+          midController.abort();
+        }, 15);
+      });
+    });
+
+    const midHandler = createAiHandler({
+      env: baseEnv,
+      fetch: midFetch,
+      timeoutMs: 5_000,
+      logger: (entry) => logs.push(entry),
+    });
+
+    const req2 = new Request('https://briefora.test/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.11' },
+      body: JSON.stringify({ task: 'reply', text: 'Hello', language: 'en' }),
+      signal: midController.signal,
+    });
+    const res2 = await midHandler(req2);
+    expect(res2.status).toBe(499);
+    expect(ApiErrorSchema.parse(await res2.json()).code).toBe('upstream_failed');
+    // Gemini was called once and cancelled; Groq fallback must NOT run after client abort
+    expect(midFetch).toHaveBeenCalledTimes(1);
+    expect(logs.every((entry) => entry.provider === 'none')).toBe(true);
+  });
+
+  it('client ai-client fast-fails on external AbortSignal and internal timeout', async () => {
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const neverFetch = vi.fn<typeof fetch>();
+    const resPre = await callReviewAi(
+      { maskedText: 'Need 5 pages.', language: 'en' },
+      { fetchFn: neverFetch, isOnline: () => true, signal: preAborted.signal },
+    );
+    expect(resPre.ok).toBe(false);
+    if (!resPre.ok) {
+      expect(resPre.status).toBe('unavailable');
+      expect(resPre.message.toLowerCase()).toContain('cancelled');
+    }
+    expect(neverFetch).not.toHaveBeenCalled();
+
+    const hangingFetch: typeof fetch = (_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
+      });
+
+    const resTimeout = await callReviewAi(
+      { maskedText: 'Need 5 pages.', language: 'en' },
+      { fetchFn: hangingFetch, isOnline: () => true, timeoutMs: 25 },
+    );
+    expect(resTimeout.ok).toBe(false);
+    if (!resTimeout.ok) {
+      expect(resTimeout.status).toBe('unavailable');
+      expect(resTimeout.code).toBe('upstream_failed');
+      expect(resTimeout.message.toLowerCase()).toContain('timed out');
+    }
   });
 });

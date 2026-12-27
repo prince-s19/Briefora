@@ -12,7 +12,7 @@ test('starts on landing page -> Get Started -> Chat -> analyze -> review -> brie
   });
   await page.goto('/');
   await expect(page.getByText('Briefora').first()).toBeVisible();
-  await expect(page.getByText(/Quote-or-Drop/).first()).toBeVisible();
+  await expect(page.getByText('Quote-or-Drop Guard').first()).toBeVisible();
   await expect(page.getByText('Confirmed', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Unclear', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Missing', { exact: true }).first()).toBeVisible();

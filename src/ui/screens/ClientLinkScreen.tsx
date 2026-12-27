@@ -38,7 +38,7 @@ import {
   type FormSubmissionRecord,
 } from '@/services/share';
 import type { UiLanguage } from '@/shared/schemas';
-import { BentoPageHeader, BentoSectionCard } from '@/ui/components/BentoKit';
+import { BentoPageHeader, BentoSectionCard, pluralize } from '@/ui/components/BentoKit';
 import { ClientSharePanel } from '@/ui/components/ClientSharePanel';
 
 export interface ClientLinkScreenProps {
@@ -1077,9 +1077,10 @@ export function ClientLinkScreen({
       </div>
 
       <BentoPageHeader
-        eyebrow="Zero-Server Sharing"
-        title="Client Clarification Form"
-        subtitle="Share a zero-server #q= clarification link or printable QR poster. Questions and answers stay in the URL fragment — no login, no server storage."
+        eyebrow="Client Question Form"
+        title="Client Question Form"
+        subtitle="Share a simple question form with your client. No login or server storage needed."
+        infoTip="Your questions stay inside the link address after the # symbol, so browsers never upload them to a server."
         badge={project ? <Badge label={project.name} variant="info" /> : undefined}
       />
 
@@ -1093,8 +1094,7 @@ export function ClientLinkScreen({
           </div>
           <div className="bento-action-title">Scan or Share QR Poster</div>
           <div className="bento-action-desc">
-            Send a compressed #q= link over WhatsApp or email, or download a high-contrast QR poster
-            PNG.
+            Send a private question link over WhatsApp or email, or download a printable QR poster.
           </div>
         </div>
 
@@ -1119,9 +1119,9 @@ export function ClientLinkScreen({
             </span>
             <span className="bento-pill">AI Review</span>
           </div>
-          <div className="bento-action-title">Analyse Replies with AI</div>
+          <div className="bento-action-title">Review Answers with AI</div>
           <div className="bento-action-desc">
-            Paste the client reply code below to save a new scope snapshot or review answers inside
+            Paste the reply code your client sent back to update your scope or review answers inside
             AI chat.
           </div>
         </div>
@@ -1134,11 +1134,31 @@ export function ClientLinkScreen({
         collapsible={false}
       />
 
+      <Card padding={3}>
+        <Collapsible
+          defaultIsOpen={false}
+          trigger={
+            <Text type="supporting" color="secondary" weight="medium">
+              How private links work
+            </Text>
+          }
+        >
+          <div style={{ paddingTop: 8 }}>
+            <Text type="supporting" color="secondary">
+              Your questions are packed inside the link address after the # symbol (<code>#q=</code>
+              ). Browsers never send anything after # to a server, so Briefora does not store your
+              client&rsquo;s questions or answers. Anyone with the link can read the questions in
+              it.
+            </Text>
+          </div>
+        </Collapsible>
+      </Card>
+
       {!activeLink && project && availableQuestionsCount > 0 ? (
         <BentoSectionCard
           tone="blue"
-          title={`Create link for ${String(Math.min(availableQuestionsCount, MAX_CLIENT_QUESTIONS))} open question${availableQuestionsCount === 1 ? '' : 's'}`}
-          description="Prefills project summary, confirmed scope, timeline, payment notes, and exact quotes from your latest analysis."
+          title={`Create link for ${pluralize(Math.min(availableQuestionsCount, MAX_CLIENT_QUESTIONS), 'open question')}`}
+          description="Prefills project summary, confirmed scope, timeline, payment notes, and exact quotes from your latest review."
           icon={<Link2 size={18} aria-hidden="true" />}
           headerRight={
             <Button
@@ -1147,13 +1167,16 @@ export function ClientLinkScreen({
               icon={<Link2 size={16} aria-hidden="true" />}
               isLoading={isCreatingLink}
               isDisabled={!store || isCreatingLink}
-              label="Create Client Link"
+              label={isCreatingLink ? 'Building link…' : 'Create Client Link'}
               onClick={() => {
                 void handleCreateLinkFromAnalysis();
               }}
             />
           }
         >
+          {isCreatingLink ? (
+            <Banner status="info" role="status" title="Building link…" collapsible={false} />
+          ) : null}
           {createLinkError ? (
             <Banner status="error" role="alert" title={createLinkError} collapsible={false} />
           ) : null}
@@ -1180,10 +1203,10 @@ export function ClientLinkScreen({
 
       <BentoSectionCard
         tone="neutral"
-        title="Preview a #q= Link"
-        description="Paste a #q=... client link below to preview the standalone clarification wizard."
+        title="Preview a Client Link"
+        description="Paste a client link below to preview how your client will see the form."
         icon={<Eye size={18} aria-hidden="true" />}
-        ariaLabel="Preview or open a #q= link here"
+        ariaLabel="Preview or open a client link here"
       >
         <Collapsible
           defaultIsOpen={false}
@@ -1191,7 +1214,8 @@ export function ClientLinkScreen({
         >
           <VStack gap={3} paddingBlockStart={3}>
             <Text type="supporting" color="secondary">
-              Paste a `#q=...` client link below to preview the clarification wizard.
+              Paste a client link (starting with <code>#q=...</code> or a full URL) below to preview
+              the question form.
             </Text>
             <form onSubmit={handleLoadQuestions}>
               <VStack gap={3}>

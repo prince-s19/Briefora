@@ -168,4 +168,150 @@ describe('lexicons & F06/F07/F09 extraction and labelling (BP §9, §10, Appendi
     expect(labeled.find((p) => p.slot === 'payment_trigger')?.label).toBe('Confirmed');
     expect(labeled.find((p) => p.slot === 'revisions')?.label).toBe('Confirmed');
   });
+
+  it('deduplicates repeated PDF lines, ignores header/contact metadata, skips generic single-word deliverables, and prevents menu counts from matching payment/currency', () => {
+    const pdfText = [
+      'CLIENT PROJECT BRIEF — CARDAMOM & CRUMB BAKERY',
+      'CLIENT PROJECT BRIEF — CARDAMOM & CRUMB BAKERY',
+      'Prepared by: Kavya Krishnan (Owner) | Indiranagar, Bengaluru',
+      'Phone: +91 98765 01042 | Email: kavya.owner@example.com | WhatsApp: +91 98765 01043',
+      'GST Reference (placeholder): 29ABCDE1234F1Z5 | Bank Ref: XXXX-XXXX-9012',
+      '1. What we need (Initial Request)',
+      'Hi! We run a neighborhood artisan bakery and want a simple website so customers can browse our cakes and place pickup requests.',
+      'Please build exactly 5 pages: Home, Menu & Prices, Custom Cake Gallery, About Our Bakery, and Contact & Store Hours.',
+      'Please build exactly 5 pages: Home, Menu & Prices, Custom Cake Gallery, About Our Bakery, and Contact & Store Hours.',
+      '- Confirmed deliverables: 5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact).',
+      '- Confirmed deliverables: 5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact).',
+      '- Menu catalog must list up to 25 bakery items with prices in INR and egg/eggless tags.',
+      '- Confirmed budget: INR 45,000 total project fee.',
+      '- Payment terms: 50% advance (INR 22,500) at kickoff, remaining 50% on final handover.',
+      '- We need an online store and a mobile app for delivery tracking.',
+      '4. Contact & Escalation',
+      'Primary Contact: Kavya Krishnan (+91 98765 01042, kavya.owner@example.com).',
+      'Secondary Store Manager:',
+      'Rohan Verma (+91 98450 01988, rohan.mgr@example.org).',
+      'Date: 2026-12-27',
+    ].join('\n');
+
+    const segs = segment(pdfText, 'en');
+    const candidates = extractPoints(segs, 'en');
+    const labeled = labelPoints(candidates, pdfText, {
+      language: 'en',
+      includeMissingSlots: false,
+    });
+
+    // No pure header or contact-metadata line becomes a claim
+    expect(labeled.some((p) => p.quote.includes('CLIENT PROJECT BRIEF'))).toBe(false);
+    expect(labeled.some((p) => p.quote.includes('Prepared by:'))).toBe(false);
+    expect(labeled.some((p) => p.quote.includes('Phone:'))).toBe(false);
+    expect(labeled.some((p) => p.quote.includes('GST Reference'))).toBe(false);
+    expect(labeled.some((p) => p.quote.includes('Primary Contact:'))).toBe(false);
+    expect(labeled.some((p) => p.quote.includes('Secondary Store Manager'))).toBe(false);
+    expect(labeled.some((p) => p.quote.includes('Rohan Verma'))).toBe(false);
+    expect(labeled.some((p) => p.quote.startsWith('Date:'))).toBe(false);
+    expect(labeled.some((p) => p.quote === 'Hi!')).toBe(false);
+
+    // No generic single-word deliverables ("website", "Store") extracted from titles/headings
+    expect(labeled.some((p) => p.point === 'Deliverable: website')).toBe(false);
+    expect(labeled.some((p) => p.point.toLowerCase() === 'deliverable: store')).toBe(false);
+    // Specific multi-word deliverables ARE still extracted
+    expect(labeled.some((p) => p.point.toLowerCase() === 'deliverable: online store')).toBe(true);
+
+    // Repeated sentences are deduplicated
+    const fivePagesClaims = labeled.filter(
+      (p) => p.slot === 'pages' && p.quote.includes('Please build exactly 5 pages'),
+    );
+    expect(fivePagesClaims).toHaveLength(1);
+    const confirmedDelivClaims = labeled.filter(
+      (p) => p.slot === 'pages' && p.quote.includes('Confirmed deliverables: 5 responsive pages'),
+    );
+    expect(confirmedDelivClaims).toHaveLength(1);
+
+    // Menu quantity line with "INR" must NOT be misclassified into currency or payment_trigger
+    expect(
+      labeled.some(
+        (p) =>
+          (p.slot === 'currency' || p.slot === 'payment_trigger') &&
+          p.quote.includes('25 bakery items'),
+      ),
+    ).toBe(false);
+
+    // Actual budget and payment terms ARE classified properly
+    expect(
+      labeled.some(
+        (p) => p.slot === 'currency' && p.label === 'Confirmed' && p.quote.includes('45,000'),
+      ),
+    ).toBe(true);
+    expect(
+      labeled.some(
+        (p) =>
+          p.slot === 'payment_trigger' &&
+          p.label === 'Confirmed' &&
+          p.quote.includes('50% advance'),
+      ),
+    ).toBe(true);
+  });
+
+  it('deduplicates sentences matching both pages and features and downgrades hedged wording to Unclear', () => {
+    const text = [
+      'Please build exactly 5 pages: Home, Menu & Prices, Custom Cake Gallery, About Our Bakery, and Contact & Store Hours.',
+      '- Confirmed deliverables: 5 responsive pages (Home, Menu, Custom Cake Gallery, About, Contact).',
+      '- We might want a couple of Instagram reels embedded on the homepage, let us see how it looks.',
+      '- Maybe add a dark mode toggle.',
+      '- We are thinking of adding a referral program possibly next month.',
+      '- Could also include a newsletter popup if possible.',
+    ].join('\n');
+
+    const segs = segment(text, 'en');
+    const candidates = extractPoints(segs, 'en');
+    const labeled = labelPoints(candidates, text, { language: 'en', includeMissingSlots: false });
+
+    // Cross-slot dedup: each multi-slot sentence appears only ONCE across pages + features
+    const galleryMatches = labeled.filter(
+      (p) =>
+        (p.slot === 'pages' || p.slot === 'features') &&
+        p.quote.includes('Please build exactly 5 pages'),
+    );
+    expect(galleryMatches).toHaveLength(1);
+
+    const responsiveMatches = labeled.filter(
+      (p) =>
+        (p.slot === 'pages' || p.slot === 'features') &&
+        p.quote.includes('Confirmed deliverables: 5 responsive pages'),
+    );
+    expect(responsiveMatches).toHaveLength(1);
+
+    // Hedged cues must NEVER produce a Confirmed claim
+    const hedgedSnippets = [
+      'Instagram reels',
+      'dark mode toggle',
+      'referral program',
+      'newsletter popup',
+    ];
+    for (const snippet of hedgedSnippets) {
+      const confirmedMatch = labeled.find(
+        (p) => p.label === 'Confirmed' && p.quote.includes(snippet),
+      );
+      expect(confirmedMatch, `${snippet} must not be Confirmed`).toBeUndefined();
+    }
+    expect(labeled.find((p) => p.quote.includes('Instagram reels'))?.label).toBe('Unclear');
+    expect(labeled.find((p) => p.quote.toLowerCase().includes('maybe'))?.label).toBe('Unclear');
+    expect(labeled.find((p) => p.quote.includes('if possible'))?.label).toBe('Unclear');
+
+    // labelPoints itself also downgrades a pre-labelled Confirmed candidate with hedged wording
+    const downgraded = labelPoints(
+      [
+        {
+          point: 'Instagram reels on homepage',
+          label: 'Confirmed',
+          quote: 'We might want a couple of Instagram reels embedded on the homepage.',
+          slot: 'pages',
+          reason: 'Tentative',
+        },
+      ],
+      text,
+      { language: 'en', includeMissingSlots: false },
+    );
+    expect(downgraded[0]?.label).toBe('Unclear');
+  });
 });

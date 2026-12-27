@@ -177,12 +177,21 @@ export function ThermalDial({
     function roll(el: HTMLElement, ch: string, dir: number) {
       if (el.textContent === ch) return;
       el.textContent = ch;
-      if (reduce || !dir) return;
-      animate(el, { y: [dir * 22, 0] }, { type: 'spring', stiffness: 600, damping: 34 });
+      if (reduce || !dir) {
+        el.style.filter = 'none';
+        return;
+      }
+      animate(el, { y: [dir * 18, 0] }, { type: 'spring', stiffness: 620, damping: 36 });
       animate(
         el,
-        { opacity: [0.35, 1], filter: ['blur(5px)', 'blur(0px)'] },
-        { duration: 0.24, ease: 'easeOut' },
+        { opacity: [0.55, 1], filter: ['blur(1.5px)', 'blur(0px)'] },
+        {
+          duration: 0.14,
+          ease: 'easeOut',
+          onComplete: () => {
+            if (alive) el.style.filter = 'none';
+          },
+        },
       );
     }
 
@@ -196,7 +205,7 @@ export function ThermalDial({
 
     let seasonName: string | null = null;
     let seasonTimer: ReturnType<typeof setTimeout> | undefined;
-    const OUT_MS = 160;
+    const OUT_MS = 110;
     function makeLetters(word: string) {
       headingEl.replaceChildren(
         ...Array.from(word, (ch) =>
@@ -207,16 +216,32 @@ export function ThermalDial({
     }
     function lettersIn(word: string) {
       const fresh = makeLetters(word);
-      if (reduce) return;
+      if (reduce) {
+        fresh.forEach((s) => {
+          s.style.filter = 'none';
+        });
+        return;
+      }
       animate(
         fresh,
-        { y: [14, 0], scale: [0.9, 1] },
-        { type: 'spring', stiffness: 420, damping: 26, delay: stagger(0.03) },
+        { y: [10, 0], scale: [0.94, 1] },
+        { type: 'spring', stiffness: 460, damping: 28, delay: stagger(0.02) },
       );
       animate(
         fresh,
-        { opacity: [0, 1], filter: ['blur(8px)', 'blur(0px)'] },
-        { duration: 0.35, delay: stagger(0.03), ease: 'easeOut' },
+        { opacity: [0, 1], filter: ['blur(2px)', 'blur(0px)'] },
+        {
+          duration: 0.18,
+          delay: stagger(0.02),
+          ease: 'easeOut',
+          onComplete: () => {
+            if (alive) {
+              fresh.forEach((s) => {
+                s.style.filter = 'none';
+              });
+            }
+          },
+        },
       );
     }
     function setSeason(name: string) {
@@ -231,14 +256,14 @@ export function ThermalDial({
       const old = headingEl.querySelectorAll('span');
       animate(
         old,
-        { y: -10, opacity: 0, filter: 'blur(6px)' },
-        { duration: OUT_MS / 1000, delay: stagger(0.015), ease: 'easeIn' },
+        { y: -8, opacity: 0, filter: 'blur(2px)' },
+        { duration: OUT_MS / 1000, delay: stagger(0.012), ease: 'easeIn' },
       );
       seasonTimer = setTimeout(
         () => {
           if (alive && seasonName === name) lettersIn(name);
         },
-        OUT_MS + old.length * 15,
+        OUT_MS + old.length * 12,
       );
     }
     cleanups.push(() => {
@@ -339,47 +364,56 @@ export function ThermalDial({
     });
 
     let introTimer: ReturnType<typeof setTimeout> | undefined;
+    // Render immediately so the card is never empty during the brief font check.
+    render();
     function intro() {
       if (!alive) return;
       last = performance.now();
       raf = requestAnimationFrame(tick);
       if (reduce) {
         cardEl.style.opacity = '1';
+        cardEl.style.filter = 'none';
         if (hintEl) hintEl.style.opacity = '1';
         return;
       }
       animate(
         cardEl,
-        { scale: [0.88, 1], y: [30, 0] },
-        { type: 'spring', stiffness: 140, damping: 18 },
+        { scale: [0.96, 1], y: [12, 0] },
+        { type: 'spring', stiffness: 280, damping: 24 },
       );
       animate(
         cardEl,
-        { opacity: [0, 1], filter: ['blur(16px)', 'blur(0px)'] },
-        { duration: 0.62, ease: 'easeOut' },
+        { opacity: [0.25, 1], filter: ['blur(3px)', 'blur(0px)'] },
+        {
+          duration: 0.22,
+          ease: 'easeOut',
+          onComplete: () => {
+            if (alive) cardEl.style.filter = 'none';
+          },
+        },
       );
       animate(
         ticks.map((t) => t.el),
         { opacity: [0, 1] },
-        { duration: 0.3, delay: stagger(0.006, { startDelay: 0.18, from: 'center' }) },
+        { duration: 0.18, delay: stagger(0.003, { startDelay: 0.04, from: 'center' }) },
       );
-      animate(needleEl, { opacity: [0, 1] }, { duration: 0.4, delay: 0.42 });
-      animate(glowIn, 1, { duration: 1.3, delay: 0.28, ease: 'easeOut' });
+      animate(needleEl, { opacity: [0, 1] }, { duration: 0.22, delay: 0.1 });
+      animate(glowIn, 1, { duration: 0.65, delay: 0.06, ease: 'easeOut' });
       if (hintEl) {
         animate(
           hintEl,
-          { opacity: [0, 1], y: [6, 0] },
-          { duration: 0.55, delay: 0.9, ease: 'easeOut' },
+          { opacity: [0, 1], y: [4, 0] },
+          { duration: 0.28, delay: 0.18, ease: 'easeOut' },
         );
       }
       introTimer = setTimeout(() => {
         if (alive) introDone = true;
-      }, 360);
+      }, 90);
     }
     cleanups.push(() => {
       clearTimeout(introTimer);
     });
-    void Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 600))]).then(intro);
+    void Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 120))]).then(intro);
 
     return () => {
       alive = false;

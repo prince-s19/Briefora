@@ -39,10 +39,12 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { useImperativeDialog } from '@astryxdesign/core/Dialog';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
@@ -56,6 +58,7 @@ import {
   BentoSectionCard,
   BentoStatTile,
   BentoTabs,
+  pluralize,
   type BentoTabItem,
 } from '@/ui/components/BentoKit';
 import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
@@ -110,18 +113,29 @@ export interface SettingsScreenProps {
 type SettingsTab = 'appearance' | 'project' | 'style' | 'cobranding' | 'danger';
 
 const UI_LANGUAGE_LABELS: Record<UiLanguage, string> = {
-  en: 'English (en)',
-  ta: 'Tamil (ta)',
-  hi: 'Hindi (hi)',
+  en: 'English',
+  ta: 'Tamil',
+  hi: 'Hindi',
 };
 
 const PROJECT_LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
-  en: 'English (en)',
-  ta: 'Tamil (ta)',
-  tanglish: 'Tanglish (tanglish)',
-  hi: 'Hindi (hi)',
-  hinglish: 'Hinglish (hinglish)',
+  en: 'English',
+  ta: 'Tamil',
+  tanglish: 'Tanglish',
+  hi: 'Hindi',
+  hinglish: 'Hinglish',
 };
+
+function formatStyleFieldLabel(field: string): string {
+  switch (field) {
+    case 'reply_length':
+      return 'Reply length';
+    case 'tone':
+      return 'Tone';
+    default:
+      return field.replace(/_/g, ' ');
+  }
+}
 
 const UI_LANGUAGE_OPTIONS = UiLanguageSchema.options.map((lang) => ({
   value: lang,
@@ -626,7 +640,7 @@ export function SettingsScreen({
           <BentoSectionCard
             tone="neutral"
             title="Saved Locally on This Device"
-            description="Briefora has no login and no cloud account. Your preferences and encrypted project keys live solely in this browser."
+            description="Briefora has no login and no cloud account. Your preferences and encrypted projects stay only in this browser."
             icon={<HardDrive size={18} aria-hidden="true" />}
           >
             <div className="bento-grid-3">
@@ -634,7 +648,8 @@ export function SettingsScreen({
                 tone="green"
                 label="Project Storage"
                 value="On-Device"
-                hint="Per-project AES-256-GCM keys, zero login"
+                hint="Locked per project on this device, no login"
+                infoTip="Each project is encrypted in your browser with its own non-extractable key. Keys and encrypted project data are stored separately."
                 icon={<ShieldCheck size={16} aria-hidden="true" />}
               />
               <BentoStatTile
@@ -654,13 +669,31 @@ export function SettingsScreen({
             </div>
 
             <Card variant="muted" padding={3}>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Lock size={15} aria-hidden="true" />
-                <Text type="supporting" color="secondary">
-                  Device preferences store only UI language, theme preset, reply style, and optional
-                  studio branding — never client names, quotes, or facts from any project.
-                </Text>
-              </HStack>
+              <VStack gap={2}>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Lock size={15} aria-hidden="true" />
+                  <Text type="supporting" color="secondary">
+                    Device preferences store only UI language, theme preset, reply style, and
+                    optional studio branding — never client names, quotes, or facts from any
+                    project.
+                  </Text>
+                </HStack>
+                <Collapsible
+                  defaultIsOpen={false}
+                  trigger={
+                    <Text type="supporting" weight="semibold" color="secondary">
+                      Technical privacy details
+                    </Text>
+                  }
+                >
+                  <Text type="supporting" color="secondary">
+                    Each project is encrypted on this device with AES-256-GCM through Web Crypto,
+                    using a fresh random 96-bit IV on every save and a non-extractable key stored in
+                    a separate IndexedDB table from encrypted project records. Device preferences
+                    and style counters are never linked to a project.
+                  </Text>
+                </Collapsible>
+              </VStack>
             </Card>
           </BentoSectionCard>
         </motion.div>
@@ -766,11 +799,16 @@ export function SettingsScreen({
                         <FileText size={16} />
                       </span>
                       <Text type="label" weight="semibold">
-                        Live Revision Policy Preview (Deterministic · F25)
+                        Live Revision Policy Preview
                       </Text>
+                      <InfoTip
+                        content="Generated directly from your numbers above using fixed rules — never guessed by AI."
+                        label="About live revision policy preview"
+                        size="sm"
+                      />
                     </HStack>
                     <Text aria-live="polite">
-                      <Text weight="semibold">Standard revision text (F25): </Text>
+                      <Text weight="semibold">Standard revision text: </Text>
                       {policyPreview}
                     </Text>
                   </div>
@@ -787,7 +825,7 @@ export function SettingsScreen({
                       type="button"
                       variant="secondary"
                       icon={<Share2 size={15} aria-hidden="true" />}
-                      label="Open share export / import"
+                      label="Open backup & transfer"
                       onClick={onOpenShareExport}
                     />
                   </HStack>
@@ -882,52 +920,72 @@ export function SettingsScreen({
 
           <BentoSectionCard
             tone="neutral"
-            title="Edit Signal Counters"
-            description="Tracks the direction of your manual draft edits locally. No client text is stored in these counters."
+            title="Writing Style Counters"
+            description="Writing style learned locally from your edits — never sent across projects."
             icon={<Activity size={18} aria-hidden="true" />}
+            headerRight={
+              <HStack gap={2} vAlign="center">
+                {profile !== null ? (
+                  <span className="bento-pill">
+                    {pluralize(profile.edit_signals.total_edits, 'edit')}
+                  </span>
+                ) : null}
+                <InfoTip
+                  content="Tracks only simple direction counts (shorter, longer, more formal, or friendlier) from your manual edits. No client names, quotes, or project text are ever saved here."
+                  label="About writing style counters"
+                  size="sm"
+                />
+              </HStack>
+            }
           >
             {profile === null ? (
               <VStack gap={2} aria-label="Loading style signals">
                 <Skeleton height={84} width="100%" radius={2} index={0} />
               </VStack>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <BentoStatTile
-                  tone="blue"
-                  label="Shorter"
-                  value={profile.edit_signals.shorter}
-                  hint="Trimmed edits"
-                  icon={<Minimize2 size={16} aria-hidden="true" />}
-                />
-                <BentoStatTile
-                  tone="violet"
-                  label="Longer"
-                  value={profile.edit_signals.longer}
-                  hint="Expanded edits"
-                  icon={<Maximize2 size={16} aria-hidden="true" />}
-                />
-                <BentoStatTile
-                  tone="neutral"
-                  label="More Formal"
-                  value={profile.edit_signals.more_formal}
-                  hint="Formal phrasing"
-                  icon={<Briefcase size={16} aria-hidden="true" />}
-                />
-                <BentoStatTile
-                  tone="green"
-                  label="More Friendly"
-                  value={profile.edit_signals.more_friendly}
-                  hint="Warmer tone"
-                  icon={<Smile size={16} aria-hidden="true" />}
-                />
-                <BentoStatTile
-                  tone="amber"
-                  label="Total Edits"
-                  value={profile.edit_signals.total_edits}
-                  hint="Recorded locally"
-                  icon={<Activity size={16} aria-hidden="true" />}
-                />
-              </div>
+              <VStack gap={3}>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <BentoStatTile
+                    tone="blue"
+                    label="Shorter"
+                    value={profile.edit_signals.shorter}
+                    hint="Trimmed edits"
+                    icon={<Minimize2 size={16} aria-hidden="true" />}
+                  />
+                  <BentoStatTile
+                    tone="violet"
+                    label="Longer"
+                    value={profile.edit_signals.longer}
+                    hint="Expanded edits"
+                    icon={<Maximize2 size={16} aria-hidden="true" />}
+                  />
+                  <BentoStatTile
+                    tone="neutral"
+                    label="More Formal"
+                    value={profile.edit_signals.more_formal}
+                    hint="Formal phrasing"
+                    icon={<Briefcase size={16} aria-hidden="true" />}
+                  />
+                  <BentoStatTile
+                    tone="green"
+                    label="More Friendly"
+                    value={profile.edit_signals.more_friendly}
+                    hint="Warmer tone"
+                    icon={<Smile size={16} aria-hidden="true" />}
+                  />
+                  <BentoStatTile
+                    tone="amber"
+                    label="Total Edits"
+                    value={profile.edit_signals.total_edits}
+                    hint="Recorded locally"
+                    icon={<Activity size={16} aria-hidden="true" />}
+                  />
+                </div>
+                <Text type="supporting" color="secondary">
+                  {pluralize(profile.edit_signals.total_edits, 'manual edit')} counted on this
+                  device. Suggestions stay device-wide and carry no project facts.
+                </Text>
+              </VStack>
             )}
           </BentoSectionCard>
 
@@ -938,7 +996,11 @@ export function SettingsScreen({
             icon={<Sparkles size={18} aria-hidden="true" />}
             headerRight={
               <Badge
-                label={pendingProposals.length}
+                label={
+                  pendingProposals.length > 0
+                    ? pluralize(pendingProposals.length, 'proposal')
+                    : '0 proposals'
+                }
                 variant={pendingProposals.length > 0 ? 'warning' : 'neutral'}
               />
             }
@@ -961,7 +1023,7 @@ export function SettingsScreen({
                       <VStack gap={1}>
                         <HStack gap={2} vAlign="center" wrap="wrap">
                           <span className="bento-pill">
-                            {proposal.field} → {proposal.suggestedValue}
+                            {formatStyleFieldLabel(proposal.field)} → {proposal.suggestedValue}
                           </span>
                           <Text type="label" weight="semibold">
                             Proposed update
@@ -977,7 +1039,7 @@ export function SettingsScreen({
                           variant="primary"
                           icon={<CheckCircle2 size={14} aria-hidden="true" />}
                           isDisabled={resolvingProposal}
-                          label={`Approve (${proposal.field}: ${proposal.suggestedValue})`}
+                          label={`Approve (${formatStyleFieldLabel(proposal.field)}: ${proposal.suggestedValue})`}
                           onClick={() => {
                             void handleProposalDecision(proposal, true);
                           }}
@@ -1099,8 +1161,8 @@ export function SettingsScreen({
                           className="max-h-12 max-w-[180px] object-contain"
                         />
                         <Text type="supporting" color="secondary">
-                          PNG logo ready (rendered monochrome-safe alongside Verified with
-                          Briefora).
+                          PNG logo ready (printed cleanly alongside &ldquo;Verified with
+                          Briefora&rdquo;).
                         </Text>
                       </HStack>
                     </Card>
@@ -1136,14 +1198,31 @@ export function SettingsScreen({
         >
           <BentoSectionCard
             tone="red"
-            title="Crypto-Shredding & Local Privacy"
-            description="When you confirm deletion, Briefora destroys every per-project encryption key first, then clears all stored rows, preferences, and branding from this browser."
+            title="Permanent Deletion & Privacy"
+            description="When you confirm deletion, Briefora destroys every project's unlock key first, then clears all saved projects, preferences, and branding from this browser."
             icon={<ShieldAlert size={18} aria-hidden="true" />}
           >
-            <Text type="supporting">
-              This affects only this browser on this device. Any share links or exported files you
-              already created remain wherever you saved or sent them.
-            </Text>
+            <VStack gap={3}>
+              <Text type="supporting">
+                This affects only this browser on this device. Any backup links or exported files
+                you already created remain wherever you saved or sent them.
+              </Text>
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={
+                  <Text type="supporting" weight="semibold" color="secondary">
+                    Technical privacy details
+                  </Text>
+                }
+              >
+                <Text type="supporting" color="secondary">
+                  Each project is encrypted locally with its own non-extractable AES-256-GCM key
+                  stored separately from encrypted rows. Deletion uses crypto-shredding: keys are
+                  removed first so any leftover encrypted bytes cannot be decrypted, followed by
+                  clearing all IndexedDB tables, device preferences, and studio co-branding.
+                </Text>
+              </Collapsible>
+            </VStack>
           </BentoSectionCard>
 
           <div className="briefora-danger-card">

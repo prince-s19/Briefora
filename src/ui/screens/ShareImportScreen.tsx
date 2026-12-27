@@ -13,8 +13,10 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { FileInput } from '@astryxdesign/core/FileInput';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -30,7 +32,7 @@ import {
   type ExportShareBundleResult,
 } from '@/services/share';
 import type { UiLanguage } from '@/shared/schemas';
-import { BentoPageHeader, BentoSectionCard } from '@/ui/components/BentoKit';
+import { BentoPageHeader, BentoSectionCard, pluralize } from '@/ui/components/BentoKit';
 
 export interface ShareImportScreenProps {
   store: BrieforaStore;
@@ -206,14 +208,16 @@ export function ShareImportScreen({
     try {
       const imported = await importShareBundle(store, parsedPayload, trimmedKey);
       setImportStatus(
-        tr('shareImport.importSuccess', {
-          name: imported.project.name,
-          requests: imported.counts.requests,
-          claims: imported.counts.claims,
-          snapshots: imported.counts.snapshots,
-          changes: imported.counts.changeRequests,
-          events: imported.counts.auditEvents,
-        }),
+        uiLanguage === 'en'
+          ? `Imported "${imported.project.name}" (${pluralize(imported.counts.requests, 'request')}, ${pluralize(imported.counts.claims, 'point')}, ${pluralize(imported.counts.snapshots, 'snapshot')}, ${pluralize(imported.counts.changeRequests, 'change request')}, ${pluralize(imported.counts.auditEvents, 'history event')}).`
+          : tr('shareImport.importSuccess', {
+              name: imported.project.name,
+              requests: imported.counts.requests,
+              claims: imported.counts.claims,
+              snapshots: imported.counts.snapshots,
+              changes: imported.counts.changeRequests,
+              events: imported.counts.auditEvents,
+            }),
       );
       setBundleJsonInput('');
       setBundleFile(null);
@@ -232,13 +236,14 @@ export function ShareImportScreen({
   return (
     <section className="bento-page" aria-labelledby={`${baseId}-title`}>
       <div id={`${baseId}-title`} className="sr-only">
-        Share &amp; Import
+        Encrypted Backup &amp; Transfer
       </div>
 
       <BentoPageHeader
-        eyebrow="Zero-Server Transfer"
-        title="Share & Import"
-        subtitle="Move or back up encrypted projects across devices with client-side #share= links — no server storage, no login required."
+        eyebrow="Device-to-Device Backup"
+        title="Encrypted Backup & Transfer"
+        subtitle="Move a project safely to another browser or device — no server storage, no login required."
+        infoTip="Your project is encrypted in your browser before exporting. Briefora never sees or stores your backup file or unlock link."
         badge={project ? <Badge label={project.name} variant="info" /> : undefined}
       />
 
@@ -249,16 +254,16 @@ export function ShareImportScreen({
           title="Export / Back Up Project"
           description={
             project
-              ? tr('shareImport.exportingProject', { name: project.name })
-              : 'Select an active project to generate an encrypted backup and share link.'
+              ? `Create an encrypted backup of ${project.name} to move it safely to another browser or device.`
+              : 'Select an active project to create an encrypted backup and transfer link.'
           }
           icon={<UploadCloud size={18} aria-hidden="true" />}
-          headerRight={project ? <Badge label="AES-256-GCM" variant="info" /> : undefined}
+          headerRight={project ? <Badge label="Encrypted" variant="info" /> : undefined}
         >
           <aside aria-label={tr('shareImport.warningHeading')}>
             <Banner
               status="warning"
-              title="Anyone with this link can read the project"
+              title="Anyone with both the link and file can read the project"
               description={SHARE_EXPORT_WARNING}
               collapsible={false}
             />
@@ -269,7 +274,7 @@ export function ShareImportScreen({
               <Button
                 variant="primary"
                 icon={<KeyRound size={16} aria-hidden="true" />}
-                label="Create Encrypted Share Link"
+                label="Create Encrypted Backup Link"
                 isDisabled={isExporting}
                 isLoading={isExporting}
                 onClick={() => {
@@ -291,14 +296,20 @@ export function ShareImportScreen({
                 <Banner
                   status="success"
                   role="status"
-                  title={tr('shareImport.exportReady')}
+                  title={
+                    uiLanguage === 'en'
+                      ? 'Backup created. Send both the unlock link and the backup file to the other device.'
+                      : tr('shareImport.exportReady')
+                  }
                   description={exportResult.warning}
                   collapsible={false}
                 />
 
                 <VStack gap={2}>
                   <TextInput
-                    label={tr('shareImport.exportLinkLabel')}
+                    label={
+                      uiLanguage === 'en' ? 'Backup unlock link' : tr('shareImport.exportLinkLabel')
+                    }
                     isReadOnly
                     width="100%"
                     value={exportResult.shareUrl}
@@ -317,7 +328,11 @@ export function ShareImportScreen({
 
                 <VStack gap={2}>
                   <TextArea
-                    label={tr('shareImport.exportBundleLabel')}
+                    label={
+                      uiLanguage === 'en'
+                        ? 'Encrypted backup file (JSON)'
+                        : tr('shareImport.exportBundleLabel')
+                    }
                     isReadOnly
                     rows={5}
                     width="100%"
@@ -349,13 +364,13 @@ export function ShareImportScreen({
           ) : null}
         </BentoSectionCard>
 
-        {/* Right: Import Project from Link (Green) */}
+        {/* Right: Import Project from Backup (Green) */}
         <BentoSectionCard
           tone="green"
-          title="Import Project from Link"
-          description="Paste a #share= link and upload or paste its encrypted JSON bundle to restore a project on this device."
+          title="Restore Project from Backup"
+          description="Paste your backup link and upload or paste the matching backup file to restore a project on this device."
           icon={<DownloadCloud size={18} aria-hidden="true" />}
-          headerRight={<Badge label="Local Only" variant="success" />}
+          headerRight={<Badge label="On-Device" variant="success" />}
         >
           <form
             onSubmit={(event) => {
@@ -364,15 +379,19 @@ export function ShareImportScreen({
           >
             <VStack gap={3}>
               <TextInput
-                label={tr('shareImport.importHashLabel')}
+                label={uiLanguage === 'en' ? 'Backup link' : tr('shareImport.importHashLabel')}
                 value={shareHashInput}
                 width="100%"
                 onChange={setShareHashInput}
-                placeholder="#share=..."
+                placeholder="Paste your backup link"
               />
 
               <FileInput
-                label={tr('shareImport.importBundleFileLabel')}
+                label={
+                  uiLanguage === 'en'
+                    ? 'Upload backup file (.json)'
+                    : tr('shareImport.importBundleFileLabel')
+                }
                 accept=".json,application/json"
                 value={bundleFile}
                 width="100%"
@@ -380,12 +399,16 @@ export function ShareImportScreen({
               />
 
               <TextArea
-                label={tr('shareImport.importBundleTextLabel')}
+                label={
+                  uiLanguage === 'en'
+                    ? 'Or paste backup file contents'
+                    : tr('shareImport.importBundleTextLabel')
+                }
                 rows={5}
                 width="100%"
                 value={bundleJsonInput}
                 onChange={setBundleJsonInput}
-                placeholder='{"iv":"...","ciphertext":"..."}'
+                placeholder="Paste encrypted backup file contents"
               />
 
               <HStack gap={2} wrap="wrap">
@@ -410,19 +433,19 @@ export function ShareImportScreen({
         </BentoSectionCard>
       </div>
 
-      {/* How zero-server encrypted transfer protects your project */}
+      {/* Plain-English transfer summary */}
       <div className="bento-grid-3">
         <div className="bento-card bento-tone-blue">
           <div className="bento-action-top">
             <span className="bento-icon-chip">
               <Lock size={17} aria-hidden="true" />
             </span>
-            <span className="bento-pill">URL Fragment</span>
+            <span className="bento-pill">Link Privacy</span>
           </div>
-          <div className="bento-action-title">Key stays after #</div>
+          <div className="bento-action-title">Unlock key stays off servers</div>
           <div className="bento-action-desc">
-            Browsers never send the #share= fragment to any server — only the recipient opens it
-            locally.
+            The secret part of your backup link stays in your browser and is never uploaded to any
+            server.
           </div>
         </div>
 
@@ -433,9 +456,10 @@ export function ShareImportScreen({
             </span>
             <span className="bento-pill">Encrypted</span>
           </div>
-          <div className="bento-action-title">AES-256-GCM bundle</div>
+          <div className="bento-action-title">Locked before leaving</div>
           <div className="bento-action-desc">
-            A fresh random key encrypts your project rows and creates an independent key on import.
+            Your project is encrypted right in this browser before you download or copy the backup
+            file.
           </div>
         </div>
 
@@ -446,12 +470,35 @@ export function ShareImportScreen({
             </span>
             <span className="bento-pill">Warning</span>
           </div>
-          <div className="bento-action-title">Share links carefully</div>
+          <div className="bento-action-title">Share both items carefully</div>
           <div className="bento-action-desc">
-            Anyone holding both the encrypted bundle and the #share= link can read the full project.
+            Anyone holding both the backup link and the backup file can read the full project.
           </div>
         </div>
       </div>
+
+      <Card variant="muted" padding={3}>
+        <Collapsible
+          defaultIsOpen={false}
+          trigger={
+            <Text type="supporting" weight="semibold" color="secondary">
+              How backup encryption works
+            </Text>
+          }
+        >
+          <VStack gap={2}>
+            <Text type="supporting" color="secondary">
+              Each backup generates a fresh random AES-256-GCM key and encrypts the project data
+              into a JSON bundle containing <code>iv</code> and <code>ciphertext</code>.
+            </Text>
+            <Text type="supporting" color="secondary">
+              The key is placed after the <code>#share=</code> fragment in the URL. Browsers never
+              send URL fragments to servers, so decryption happens strictly on the receiving device.
+              On import, the project is re-encrypted with a brand-new non-extractable local key.
+            </Text>
+          </VStack>
+        </Collapsible>
+      </Card>
     </section>
   );
 }

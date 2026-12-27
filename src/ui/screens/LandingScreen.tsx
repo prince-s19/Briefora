@@ -5,6 +5,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Carousel } from '@astryxdesign/core/Carousel';
 import { Code } from '@astryxdesign/core/Code';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -154,9 +155,9 @@ const BAKERY_CLAIMS: ReadonlyArray<BakeryPreviewClaim> = [
 
 const HERO_FACTS = [
   { id: 'langs', value: '5 Languages', detail: 'EN · TA · Tanglish · HI · Hinglish' },
-  { id: 'crypto', value: 'AES-256-GCM', detail: 'Per-project non-extractable keys' },
-  { id: 'verify', value: 'Quote-or-Drop', detail: 'Exact or ≥95% span match' },
-  { id: 'login', value: 'No Login', detail: 'Free offline-capable PWA' },
+  { id: 'crypto', value: 'Encrypted', detail: 'Encrypted on your device' },
+  { id: 'verify', value: 'Quote-Backed', detail: 'Every confirmed point shows its exact quote' },
+  { id: 'login', value: 'No Login', detail: 'Free app that works offline' },
 ] as const;
 
 const WORKFLOW_STEPS = [
@@ -164,25 +165,25 @@ const WORKFLOW_STEPS = [
     index: '01',
     title: 'Paste, upload, or dictate',
     description:
-      'Drop a WhatsApp export, email, PDF, DOCX, or voice note. Phone numbers, emails, and IDs are masked on your device before any optional AI call.',
+      'Drop a WhatsApp export, email, PDF, DOCX, Slack JSON, or voice note. Phone numbers, emails, and IDs are masked on your device before any optional AI check.',
   },
   {
     index: '02',
     title: 'Verify every quote',
     description:
-      'Briefora labels each point Confirmed, Unclear, or Missing. Confirmed claims must match an exact span in the original client message.',
+      'Briefora labels each point Confirmed, Unclear, or Missing. Confirmed points must match an exact quote in the original client message.',
   },
   {
     index: '03',
     title: 'Send brief & client link',
     description:
-      'Edit your brief, export PDF, DOCX, or Markdown, and share a one-question-at-a-time #q= link with zero server storage.',
+      'Edit your brief, export PDF, DOCX, or Markdown, and share a one-question-at-a-time private link with zero server storage.',
   },
   {
     index: '04',
     title: 'Track scope & changes',
     description:
-      'Compare later client messages against a saved scope snapshot and price extra work deterministically using your own hourly rate.',
+      'Compare later client messages against a saved scope snapshot and price extra work transparently using your own hourly rate.',
   },
 ] as const;
 
@@ -201,9 +202,9 @@ const CAROUSEL_CARDS: ReadonlyArray<CarouselCardItem> = [
     tag: 'Workspace',
     title: 'Independent Chats',
     description:
-      'Start analyzing a client message immediately with zero setup. Copy any chat into an encrypted project whenever you are ready.',
+      'Start analyzing a client message immediately with zero setup. Copy any chat into a private project whenever you are ready.',
     icon: 'upload',
-    detail: 'Re-encrypted per project key',
+    detail: 'Locked separately per project',
   },
   {
     id: 'isolated-projects',
@@ -212,52 +213,52 @@ const CAROUSEL_CARDS: ReadonlyArray<CarouselCardItem> = [
     description:
       'Each client gets its own Home, Chat History, Review, Brief, and Change log. Nothing ever leaks across projects.',
     icon: 'viewColumns',
-    detail: 'Separate AES-256-GCM keyring',
+    detail: 'Separate key per project',
   },
   {
     id: 'voice-files',
     tag: 'Input',
-    title: 'Voice, PDF & WhatsApp',
+    title: 'Voice, PDF & Chats',
     description:
-      'Use live voice dictation or upload .txt, .pdf, and .docx files parsed locally in your browser with sender filtering.',
+      'Use live voice dictation or upload .txt, .pdf, .docx, .eml, .mbox, and .json exports parsed locally right in your browser.',
     icon: 'microphone',
-    detail: 'Lazy-loaded local parsers',
+    detail: 'Processed on your device',
   },
   {
     id: 'quote-verifier',
     tag: 'Verification',
     title: 'Quote-or-Drop Guard',
     description:
-      'Whitespace and case are normalised while punctuation stays untouched. Unsupported claims are downgraded or dropped with a logged reason.',
+      'Checks every Confirmed point against the original text while keeping punctuation intact. Unsupported points are downgraded or removed with a logged reason.',
     icon: 'search',
     detail: 'Never upgrades a label',
   },
   {
     id: 'grill-me',
     tag: 'Client Form',
-    title: 'Zero-Server Grill-Me Link',
+    title: 'Zero-Server Client Link',
     description:
-      'Questions travel inside the URL #q= fragment. Clients answer one plain question at a time and return a reply code — zero backend storage.',
+      'Questions travel inside the link itself. Clients answer one plain question at a time and return a reply code — zero backend storage.',
     icon: 'externalLink',
     detail: 'No account needed for clients',
   },
   {
     id: 'change-orders',
     tag: 'Pricing',
-    title: 'Deterministic Change Math',
+    title: 'Simple Change Pricing',
     description:
-      'Change orders compute strictly in code: hours × hourly rate + optional extra-round fee. Models never invent prices or dates.',
+      'Change orders compute strictly in code: hours × hourly rate + optional extra-round fee. AI never invents prices or dates.',
     icon: 'arrowsUpDown',
     detail: 'Includes Evidence Pack PDF',
   },
   {
     id: 'crypto-shred',
     tag: 'Security',
-    title: 'Crypto-Shred Delete',
+    title: 'Permanent Delete',
     description:
-      'Permanent deletion destroys the project encryption key first and then removes every ciphertext row from local browser storage.',
+      'Deleting a project permanently destroys its encryption key first and then removes every saved record from local browser storage.',
     icon: 'eyeSlash',
-    detail: 'Key destroyed before rows',
+    detail: 'Unrecoverable once deleted',
   },
 ];
 
@@ -279,9 +280,9 @@ const CAPABILITIES = [
   {
     id: 'fallback',
     icon: 'wrench' as IconProps['icon'],
-    title: 'Offline-First Fallback',
+    title: 'Offline-Ready Backup',
     description:
-      'Primary AI checks masked text only, falls back automatically, and drops cleanly to the local rule engine whenever offline.',
+      'Optional AI checks masked text only, falls back automatically, and drops cleanly to local offline rules whenever there is no connection.',
   },
   {
     id: 'multilingual',
@@ -302,7 +303,7 @@ const CAPABILITIES = [
     icon: 'externalLink' as IconProps['icon'],
     title: 'Encrypted Share & Import',
     description:
-      'Move a project to another browser using an encrypted bundle link where the key stays after the URL # fragment.',
+      'Move a project to another browser using a private encrypted backup link that stays off our servers.',
   },
 ] as const;
 
@@ -420,26 +421,43 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
   return (
     <MotionConfig reducedMotion="user">
       <div ref={rootRef} className="w-full max-w-full overflow-x-clip bg-body text-primary">
+        {/* Removes the faint alpha=1..2/255 bounding-box veil embedded in the raster wordmark assets. */}
+        <svg
+          width="0"
+          height="0"
+          aria-hidden="true"
+          focusable="false"
+          className="pointer-events-none fixed h-0 w-0 overflow-hidden"
+        >
+          <defs>
+            <filter id="briefora-wordmark-alpha-clean" colorInterpolationFilters="sRGB">
+              <feComponentTransfer>
+                <feFuncA type="linear" slope="1.08" intercept="-0.04" />
+              </feComponentTransfer>
+            </filter>
+          </defs>
+        </svg>
         <ScrollProgressHairline />
 
         <div className="mx-auto w-full max-w-[1120px] px-5 sm:px-8">
           {/* ---------------------------------------------------------------- */}
           {/* 1. HERO — Centered Briefora Title + Headline + Giant Glossy CTA  */}
           {/* ---------------------------------------------------------------- */}
-          <section aria-label="Briefora overview" className="pt-16 pb-16 sm:pt-24 sm:pb-24">
+          <section aria-label="Briefora overview" className="pt-10 pb-14 sm:pt-24 sm:pb-24">
             <div className="flex flex-col items-center text-center">
               <p
                 data-gsap="hero-eyebrow"
                 className="m-0 mb-5 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm"
               >
-                Free · No Login · Local-First PWA
+                Free · No Login · Private on Your Device
               </p>
 
-              <div data-gsap="hero-brand" className="mb-5 flex w-full justify-center">
-                <span className="inline-flex sm:hidden">
-                  <BrieforaWordmark height={68} alt="Briefora" />
-                </span>
-                <span className="hidden sm:inline-flex">
+              {/* Hidden on <640px phones because the sticky top header already displays the Briefora brand. */}
+              <div data-gsap="hero-brand" className="mb-5 hidden w-full justify-center sm:flex">
+                <span
+                  className="inline-flex"
+                  style={{ filter: 'url(#briefora-wordmark-alpha-clean)' }}
+                >
                   <BrieforaWordmark height={108} alt="Briefora" />
                 </span>
               </div>
@@ -486,6 +504,24 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                       <span className="text-sm text-secondary">{fact.detail}</span>
                     </div>
                   ))}
+                </div>
+
+                <div className="mx-auto mt-8 max-w-xl text-left">
+                  <Collapsible
+                    defaultIsOpen={false}
+                    trigger={
+                      <Text type="supporting" color="secondary">
+                        Technical privacy &amp; verification details
+                      </Text>
+                    }
+                  >
+                    <div className="mt-2 rounded-lg border border-border bg-surface px-4 py-3 text-sm leading-relaxed text-secondary">
+                      Projects are encrypted locally with AES-256-GCM using non-extractable
+                      per-project keys. Personal contact details are masked on your device before
+                      any optional AI request. Quote-or-Drop verification requires an exact or ≥95%
+                      matching quote span before any point can be marked Confirmed.
+                    </div>
+                  </Collapsible>
                 </div>
               </div>
             </div>
@@ -748,7 +784,7 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
           >
             <div className="mb-10 flex flex-col gap-3">
               <p className="m-0 font-mono text-xs tracking-[0.16em] text-secondary uppercase sm:text-sm">
-                Live Demo · BP Appendix A
+                Live Demo
               </p>
               <Heading
                 id="landing-preview-heading"
@@ -759,8 +795,8 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 Every claim has to prove itself.
               </Heading>
               <p className="m-0 max-w-2xl text-base leading-relaxed text-secondary sm:text-lg">
-                Filter by label or select any point below to highlight its exact character span
-                inside the sample bakery request.
+                Filter by label or select any point below to highlight its exact quote inside the
+                sample bakery request.
               </p>
             </div>
 

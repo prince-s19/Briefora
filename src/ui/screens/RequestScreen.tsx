@@ -28,6 +28,7 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Grid } from '@astryxdesign/core/Grid';
 import { Icon } from '@astryxdesign/core/Icon';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -77,6 +78,8 @@ interface ChatTurn {
   analysis?: AnalyzeRequestResult;
   toolCalls?: ChatToolCallItem[];
   isPending?: boolean;
+  isAiRun?: boolean;
+  switchedOffline?: boolean;
   error?: string;
 }
 
@@ -131,6 +134,14 @@ function formatTime(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function pluralizeWord(count: number, singular: string, plural = `${singular}s`): string {
+  return `${String(count)} ${count === 1 ? singular : plural}`;
+}
+
+function getDisplayProjectName(name: string): string {
+  return name.trim().toLowerCase() === 'general chats' ? 'Independent Chats' : name;
+}
+
 function useResolvedEffectTheme(): 'light' | 'dark' {
   const readTheme = (): 'light' | 'dark' => {
     if (typeof document === 'undefined') {
@@ -180,16 +191,73 @@ function useResolvedEffectTheme(): 'light' | 'dark' {
 
 function createInitialToolCalls(useAi: boolean): ChatToolCallItem[] {
   return [
-    { key: 'mask', name: 'maskPersonalData', status: 'running', target: 'on-device PII filter' },
-    { key: 'segment', name: 'segment', status: 'pending', target: 'offsets & script detection' },
+    {
+      key: 'mask',
+      name: 'Hiding private contact details',
+      status: 'running',
+      target: 'On your device before anything is sent',
+    },
+    {
+      key: 'segment',
+      name: 'Reading sentences & languages',
+      status: 'pending',
+      target: 'Splitting points and detecting language',
+    },
     {
       key: 'extract',
-      name: useAi ? 'extractPoints (AI masked)' : 'extractPoints (rule-only)',
+      name: useAi ? 'Checking requirements with AI' : 'Checking requirements offline',
       status: 'pending',
-      target: useAi ? 'POST /api/ai' : 'local lexicons',
+      target: useAi ? 'Using masked text only' : 'Using offline rules on your device',
     },
-    { key: 'verify', name: 'verifyQuotes', status: 'pending', target: 'Quote-or-Drop check' },
-    { key: 'brief', name: 'composeBrief', status: 'pending', target: 'checklist & questions' },
+    {
+      key: 'verify',
+      name: 'Matching every point to an exact quote',
+      status: 'pending',
+      target: 'Dropping or downgrading unsupported claims',
+    },
+    {
+      key: 'brief',
+      name: 'Building your brief & checklist',
+      status: 'pending',
+      target: 'Preparing deliverables and client questions',
+    },
+  ];
+}
+
+function createRunningAiToolCalls(switchedOffline: boolean): ChatToolCallItem[] {
+  return [
+    {
+      key: 'mask',
+      name: 'Hiding private contact details',
+      status: 'complete',
+      target: 'Private details protected on device',
+    },
+    {
+      key: 'segment',
+      name: 'Reading sentences & languages',
+      status: 'complete',
+      target: 'Sentences ready for checking',
+    },
+    {
+      key: 'extract',
+      name: switchedOffline ? 'Checking requirements offline' : 'Checking requirements with AI',
+      status: 'running',
+      target: switchedOffline
+        ? 'Switched to offline rules on your device'
+        : 'Waiting for AI response (masked text only)',
+    },
+    {
+      key: 'verify',
+      name: 'Matching every point to an exact quote',
+      status: 'pending',
+      target: 'Dropping or downgrading unsupported claims',
+    },
+    {
+      key: 'brief',
+      name: 'Building your brief & checklist',
+      status: 'pending',
+      target: 'Preparing deliverables and client questions',
+    },
   ];
 }
 
@@ -201,33 +269,35 @@ function createCompletedToolCalls(result: AnalyzeRequestResult): ChatToolCallIte
   return [
     {
       key: 'mask',
-      name: 'maskPersonalData',
+      name: 'Hiding private contact details',
       status: 'complete',
-      target: maskedChanged ? 'PII masked before check' : 'no PII detected',
+      target: maskedChanged
+        ? 'Private details hidden before check'
+        : 'No private contact details found',
     },
     {
       key: 'segment',
-      name: 'segment',
+      name: 'Reading sentences & languages',
       status: 'complete',
-      target: `${String(result.claims.length)} point(s) mapped`,
+      target: `${pluralizeWord(result.claims.length, 'point')} mapped`,
     },
     {
       key: 'extract',
-      name: result.aiUsed ? 'extractPoints (AI masked)' : 'extractPoints (rule-only)',
+      name: result.aiUsed ? 'Checking requirements with AI' : 'Checking requirements offline',
       status: 'complete',
-      target: result.aiUsed ? 'verified schema output' : 'local rule engine',
+      target: result.aiUsed ? 'Verified AI response format' : 'Checked locally on your device',
     },
     {
       key: 'verify',
-      name: 'verifyQuotes',
+      name: 'Matching every point to an exact quote',
       status: 'complete',
-      target: `${String(confirmed)} confirmed · ${String(unclear)} unclear · ${String(missing)} missing (${String(result.dropLog.length)} dropped/downgraded)`,
+      target: `${String(confirmed)} confirmed · ${String(unclear)} unclear · ${String(missing)} missing (${String(result.dropLog.length)} adjusted)`,
     },
     {
       key: 'brief',
-      name: 'composeBrief',
+      name: 'Building your brief & checklist',
       status: 'complete',
-      target: `${String(result.brief.questions.length)} ranked question(s)`,
+      target: `${pluralizeWord(result.brief.questions.length, 'ranked question')} ready`,
     },
   ];
 }
@@ -235,9 +305,11 @@ function createCompletedToolCalls(result: AnalyzeRequestResult): ChatToolCallIte
 interface ChatMessageStreamProps {
   turns: ChatTurn[];
   isStreaming: boolean;
+  elapsedSeconds: number;
   currentProjectId: string;
   isStandalone: boolean;
   availableProjects: DecryptedProject[];
+  onFallbackOffline?: () => void;
   onOpenReview?: () => void;
   onOpenBrief?: () => void;
   onAddAnalysisToProject?: (
@@ -255,9 +327,11 @@ interface ChatMessageStreamProps {
 function ChatMessageStream({
   turns,
   isStreaming,
+  elapsedSeconds,
   currentProjectId,
   isStandalone,
   availableProjects,
+  onFallbackOffline,
   onOpenReview,
   onOpenBrief,
   onAddAnalysisToProject,
@@ -344,11 +418,21 @@ function ChatMessageStream({
             <VStack gap={3} width="100%">
               {turn.toolCalls && turn.toolCalls.length > 0 ? (
                 <ChatToolCalls
-                  calls={turn.toolCalls}
+                  calls={
+                    turn.isPending && elapsedSeconds > 0
+                      ? turn.toolCalls.map((tc) =>
+                          tc.status === 'running'
+                            ? { ...tc, duration: `${String(elapsedSeconds)}s` }
+                            : tc,
+                        )
+                      : turn.toolCalls
+                  }
                   label={
                     turn.isPending
-                      ? 'Analysing client request…'
-                      : 'Verification steps (Quote-or-Drop)'
+                      ? elapsedSeconds > 0
+                        ? `Checking your client request… (${String(elapsedSeconds)}s)`
+                        : 'Checking your client request…'
+                      : 'How we checked every quote'
                   }
                   defaultIsExpanded={turn.isPending === true}
                 />
@@ -425,7 +509,13 @@ function ChatMessageStream({
                       </VStack>
                     ) : null}
 
-                    {turn.analysis.aiNotice ? (
+                    {turn.switchedOffline ? (
+                      <Banner
+                        status="info"
+                        role="status"
+                        title="Switched to offline checking — every point was checked locally on your device."
+                      />
+                    ) : turn.analysis.aiNotice ? (
                       <Banner status="info" role="status" title={turn.analysis.aiNotice} />
                     ) : null}
 
@@ -452,24 +542,29 @@ function ChatMessageStream({
                       ) : null}
                       {(() => {
                         const targets = availableProjects.filter((p) => p.id !== currentProjectId);
-                        if (
-                          !(onAddAnalysisToProject && targets.length > 0) &&
-                          !onCreateProjectFromChat
-                        ) {
+                        const canCopyToOtherProject = Boolean(
+                          onAddAnalysisToProject && targets.length > 0,
+                        );
+                        const canCreateNewProject = Boolean(
+                          onCreateProjectFromChat && isStandalone,
+                        );
+                        if (!canCopyToOtherProject && !canCreateNewProject) {
                           return null;
                         }
-                        const items: DropdownMenuOption[] = targets.map((target) => ({
-                          id: target.id,
-                          label: target.name,
-                          description: target.client_label,
-                          icon: <Icon icon="viewColumns" size="sm" />,
-                          onClick: () => {
-                            if (turn.analysis && onAddAnalysisToProject) {
-                              void onAddAnalysisToProject(turn.analysis, target.id);
-                            }
-                          },
-                        }));
-                        if (onCreateProjectFromChat) {
+                        const items: DropdownMenuOption[] = canCopyToOtherProject
+                          ? targets.map((target) => ({
+                              id: target.id,
+                              label: target.name,
+                              description: target.client_label,
+                              icon: <Icon icon="viewColumns" size="sm" />,
+                              onClick: () => {
+                                if (turn.analysis && onAddAnalysisToProject) {
+                                  void onAddAnalysisToProject(turn.analysis, target.id);
+                                }
+                              },
+                            }))
+                          : [];
+                        if (canCreateNewProject && onCreateProjectFromChat) {
                           if (items.length > 0) {
                             items.push({ type: 'divider' });
                           }
@@ -504,10 +599,29 @@ function ChatMessageStream({
                   </VStack>
                 </ChatMessageBubble>
               ) : turn.isPending ? (
-                <Text type="supporting" color="secondary">
-                  Masking personal details on device and checking every quote against the original
-                  text…
-                </Text>
+                <HStack gap={2} vAlign="center" wrap="wrap" role="status" aria-live="polite">
+                  <Spinner size="sm" aria-label="Checking client request" />
+                  <Text type="supporting" color="secondary">
+                    {turn.switchedOffline
+                      ? 'Switching to offline checking on your device…'
+                      : turn.isAiRun
+                        ? elapsedSeconds >= 5
+                          ? `AI is taking longer than usual (${String(elapsedSeconds)}s). You can keep waiting or check offline.`
+                          : `Hiding private details and checking requirements with AI… (${String(elapsedSeconds)}s)`
+                        : `Checking requirements offline on your device… (${String(elapsedSeconds)}s)`}
+                  </Text>
+                  {turn.isAiRun &&
+                  !turn.switchedOffline &&
+                  elapsedSeconds >= 5 &&
+                  onFallbackOffline ? (
+                    <Button
+                      label="Stop & check offline instead"
+                      variant="secondary"
+                      size="sm"
+                      onClick={onFallbackOffline}
+                    />
+                  ) : null}
+                </HStack>
               ) : null}
             </VStack>
           </ChatMessage>
@@ -542,6 +656,8 @@ export function RequestScreen({
 }: RequestScreenProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const runIdRef = useRef(0);
+  const aiAbortControllerRef = useRef<AbortController | null>(null);
+  const switchedOfflineRef = useRef(false);
   const dictationVolumeRef = useRef(0);
   const draftRef = useRef('');
   const lastAutoAnalyzeNonceRef = useRef<number | undefined>(undefined);
@@ -566,6 +682,7 @@ export function RequestScreen({
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
@@ -575,6 +692,28 @@ export function RequestScreen({
   const defaultSpeechLang = useMemo(() => SPEECH_LANG_MAP[project.language], [project.language]);
   const [speechLangOverride, setSpeechLangOverride] = useState<string | null>(null);
   const speechLang = speechLangOverride ?? defaultSpeechLang;
+
+  const displayProjectName = useMemo(() => getDisplayProjectName(project.name), [project.name]);
+
+  useEffect(() => {
+    if (!isAnalyzing) {
+      return undefined;
+    }
+    const startedAt = Date.now();
+    const interval = window.setInterval(() => {
+      setElapsedSeconds(Math.max(1, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [isAnalyzing]);
+
+  useEffect(() => {
+    return () => {
+      aiAbortControllerRef.current?.abort();
+      aiAbortControllerRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -659,9 +798,32 @@ export function RequestScreen({
     setComposerError(null);
   }
 
+  function handleFallbackOffline() {
+    if (!aiAbortControllerRef.current || switchedOfflineRef.current) {
+      return;
+    }
+    switchedOfflineRef.current = true;
+    setTurns((prev) =>
+      prev.map((turn) =>
+        turn.isPending
+          ? {
+              ...turn,
+              switchedOffline: true,
+              toolCalls: createRunningAiToolCalls(true),
+            }
+          : turn,
+      ),
+    );
+    aiAbortControllerRef.current.abort();
+  }
+
   function handleStop() {
     runIdRef.current += 1;
+    aiAbortControllerRef.current?.abort();
+    aiAbortControllerRef.current = null;
+    switchedOfflineRef.current = false;
     setIsAnalyzing(false);
+    setElapsedSeconds(0);
     setTurns((prev) =>
       prev.map((turn) =>
         turn.isPending
@@ -698,6 +860,10 @@ export function RequestScreen({
     const useAi = aiEnabled && isOnline;
     const currentRunId = runIdRef.current + 1;
     runIdRef.current = currentRunId;
+    aiAbortControllerRef.current?.abort();
+    const aiAbortController = useAi ? new AbortController() : null;
+    aiAbortControllerRef.current = aiAbortController;
+    switchedOfflineRef.current = false;
 
     const userTurnId = `user-${String(currentRunId)}`;
     const assistantTurnId = `assistant-${String(currentRunId)}`;
@@ -713,6 +879,7 @@ export function RequestScreen({
     setSelectedFile(null);
     setPendingBinaryFile(null);
     setSourceType(undefined);
+    setElapsedSeconds(0);
     setIsAnalyzing(true);
 
     setTurns((prev) => [
@@ -731,9 +898,26 @@ export function RequestScreen({
         timestamp: now,
         text: '',
         isPending: true,
+        isAiRun: useAi,
         toolCalls: createInitialToolCalls(useAi),
       },
     ]);
+
+    const stepAdvanceTimer = window.setTimeout(() => {
+      if (runIdRef.current !== currentRunId || switchedOfflineRef.current) {
+        return;
+      }
+      setTurns((prev) =>
+        prev.map((turn) =>
+          turn.id === assistantTurnId && turn.isPending
+            ? {
+                ...turn,
+                toolCalls: createRunningAiToolCalls(false),
+              }
+            : turn,
+        ),
+      );
+    }, 350);
 
     try {
       const result = await analyzeRequest(store, {
@@ -743,16 +927,27 @@ export function RequestScreen({
         ...(clientNames.length > 0 ? { clientNames } : {}),
         ...(freelancerNames.length > 0 ? { freelancerNames } : {}),
         aiEnabled: useAi,
+        ...(aiAbortController !== null
+          ? {
+              aiOptions: { signal: aiAbortController.signal },
+              confidenceOptions: {
+                isOnline: () =>
+                  !aiAbortController.signal.aborted &&
+                  (typeof navigator === 'undefined' ? true : navigator.onLine),
+              },
+            }
+          : {}),
       });
 
       if (runIdRef.current !== currentRunId) {
         return;
       }
 
+      const wasSwitchedOffline = switchedOfflineRef.current;
       const confirmedCount = result.claims.filter((c) => c.label === 'Confirmed').length;
       const unclearCount = result.claims.filter((c) => c.label === 'Unclear').length;
       const missingCount = result.claims.filter((c) => c.label === 'Missing').length;
-      const summary = `Checked ${String(result.claims.length)} point(s) and found ${String(confirmedCount)} confirmed, ${String(unclearCount)} unclear, and ${String(missingCount)} missing item(s), with ${String(result.brief.questions.length)} ranked question(s) ready.`;
+      const summary = `Checked ${pluralizeWord(result.claims.length, 'point')} and found ${String(confirmedCount)} confirmed, ${String(unclearCount)} unclear, and ${pluralizeWord(missingCount, 'missing item')}, with ${pluralizeWord(result.brief.questions.length, 'ranked question')} ready.`;
 
       setTurns((prev) =>
         prev.map((turn) =>
@@ -760,6 +955,7 @@ export function RequestScreen({
             ? {
                 ...turn,
                 isPending: false,
+                switchedOffline: wasSwitchedOffline,
                 text: summary,
                 analysis: result,
                 toolCalls: createCompletedToolCalls(result),
@@ -790,8 +986,12 @@ export function RequestScreen({
         ),
       );
     } finally {
+      window.clearTimeout(stepAdvanceTimer);
       if (runIdRef.current === currentRunId) {
+        aiAbortControllerRef.current = null;
+        switchedOfflineRef.current = false;
         setIsAnalyzing(false);
+        setElapsedSeconds(0);
       }
     }
   }
@@ -988,13 +1188,13 @@ export function RequestScreen({
             headerActions={
               <HStack gap={1} vAlign="center">
                 <Button
-                  label="Attach file (.txt, .pdf, .docx)"
+                  label="Attach file (.txt, .pdf, .docx, .eml, .mbox, .json)"
                   variant="ghost"
                   size="sm"
                   isIconOnly
                   isDisabled={isAnalyzing || isParsingFile}
                   icon={<Icon icon="upload" size="sm" />}
-                  tooltip="Attach .txt, .pdf, or .docx"
+                  tooltip="Attach .txt, .pdf, .docx, .eml, .mbox, or .json"
                   onClick={() => {
                     fileInputRef.current?.click();
                   }}
@@ -1017,7 +1217,7 @@ export function RequestScreen({
             headerContext={
               <HStack gap={1} vAlign="center" wrap="wrap">
                 <Text type="supporting" color="secondary" maxLines={1}>
-                  {project.name}
+                  {displayProjectName}
                 </Text>
                 {dictation.isSupported ? (
                   <Button
@@ -1098,7 +1298,7 @@ export function RequestScreen({
         <Text as="p" type="supporting" color="secondary" textWrap="pretty" className="text-center">
           {isStandalone
             ? 'Start right away — no project needed. Personal details are masked on device, and you can add any chat to a project anytime.'
-            : `Scoped strictly to ${project.name}. Paste text, attach a file, or dictate by voice — every Confirmed point needs a verified quote.`}
+            : `Scoped strictly to ${displayProjectName}. Paste text, attach a file, or dictate by voice — every Confirmed point needs a verified quote.`}
         </Text>
       </VStack>
 
@@ -1128,7 +1328,7 @@ export function RequestScreen({
 
   return (
     <section
-      aria-label={`Chat workspace — ${project.name}`}
+      aria-label={`Chat workspace — ${displayProjectName}`}
       className="flex h-full max-h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
     >
       <ChatLayout
@@ -1141,9 +1341,11 @@ export function RequestScreen({
           <ChatMessageStream
             turns={turns}
             isStreaming={isAnalyzing}
+            elapsedSeconds={elapsedSeconds}
             currentProjectId={project.id}
             isStandalone={isStandalone}
             availableProjects={availableProjects}
+            onFallbackOffline={handleFallbackOffline}
             onOpenReview={onOpenReview}
             onOpenBrief={onOpenBrief}
             onAddAnalysisToProject={onAddAnalysisToProject}

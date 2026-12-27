@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { motion, useReducedMotion } from 'framer-motion';
 
 /**
@@ -9,12 +10,19 @@ import { motion, useReducedMotion } from 'framer-motion';
 
 export type BentoTone = 'neutral' | 'green' | 'amber' | 'red' | 'blue' | 'violet';
 
+/** Formats a count with a natural singular/plural noun (avoids robotic "(s)" suffixes). */
+export function pluralize(count: number, singular: string, plural?: string): string {
+  const word = count === 1 ? singular : (plural ?? `${singular}s`);
+  return `${String(count)} ${word}`;
+}
+
 export interface BentoPageHeaderProps {
   eyebrow?: string;
   title: string;
   subtitle?: string;
   badge?: ReactNode;
   actions?: ReactNode;
+  infoTip?: string;
 }
 
 export function BentoPageHeader({
@@ -23,6 +31,7 @@ export function BentoPageHeader({
   subtitle,
   badge,
   actions,
+  infoTip,
 }: BentoPageHeaderProps) {
   return (
     <header className="bento-page-header">
@@ -30,6 +39,9 @@ export function BentoPageHeader({
         {eyebrow ? <span className="bento-eyebrow">{eyebrow}</span> : null}
         <div className="bento-page-title-row">
           <h1 className="bento-page-title">{title}</h1>
+          {infoTip ? (
+            <InfoTip content={infoTip} label={`More information about ${title}`} size="sm" />
+          ) : null}
           {badge}
         </div>
         {subtitle ? <p className="bento-page-subtitle">{subtitle}</p> : null}
@@ -45,6 +57,7 @@ export interface BentoStatTileProps {
   hint?: string;
   tone?: BentoTone;
   icon?: ReactNode;
+  infoTip?: string;
   onClick?: () => void;
 }
 
@@ -54,19 +67,57 @@ export function BentoStatTile({
   hint,
   tone = 'neutral',
   icon,
+  infoTip,
   onClick,
 }: BentoStatTileProps) {
   const reduce = useReducedMotion();
+  const labelNode = infoTip ? (
+    <span className="bento-stat-label-group">
+      <span className="bento-stat-label">{label}</span>
+      <span className="bento-stat-tip-trigger">
+        <InfoTip content={infoTip} label={`More information about ${label}`} size="xsm" />
+      </span>
+    </span>
+  ) : (
+    <span className="bento-stat-label">{label}</span>
+  );
+
   const content = (
     <>
-      <div className="bento-stat-top">
-        <span className="bento-stat-label">{label}</span>
+      <div className={`bento-stat-top${onClick && infoTip ? ' bento-stat-passthrough' : ''}`}>
+        {labelNode}
         {icon ? <span className="bento-icon-chip">{icon}</span> : null}
       </div>
-      <div className="bento-stat-value">{value}</div>
-      {hint ? <div className="bento-stat-hint">{hint}</div> : null}
+      <div className={`bento-stat-value${onClick && infoTip ? ' bento-stat-passthrough' : ''}`}>
+        {value}
+      </div>
+      {hint ? (
+        <div className={`bento-stat-hint${onClick && infoTip ? ' bento-stat-passthrough' : ''}`}>
+          {hint}
+        </div>
+      ) : null}
     </>
   );
+
+  if (onClick && infoTip) {
+    // Avoid nesting InfoTip's <button> inside the tile's <button> by using an overlay trigger button.
+    return (
+      <motion.div
+        className={`bento-card bento-stat bento-tone-${tone} bento-clickable`}
+        whileHover={reduce ? undefined : { y: -2 }}
+        whileTap={reduce ? undefined : { scale: 0.99 }}
+        transition={{ duration: 0.16 }}
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          className="bento-stat-overlay-btn"
+          aria-label={`${label}: ${String(value)}${hint ? `. ${hint}` : ''}`}
+        />
+        {content}
+      </motion.div>
+    );
+  }
 
   if (onClick) {
     return (

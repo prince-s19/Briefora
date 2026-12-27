@@ -3,10 +3,12 @@ import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
@@ -29,6 +31,7 @@ import {
   type DecryptedProject,
 } from '@/services/share';
 import type { UiLanguage } from '@/shared/schemas';
+import { pluralize } from '@/ui/components/BentoKit';
 
 /**
  * Reusable client form sharing, live QR poster, re-open editing, and reply-analysis panel.
@@ -456,7 +459,7 @@ export function ClientSharePanel({
         formattedPrompt: followUp,
       });
       reportSuccess(
-        `Applied ${String(result.appliedAnswersCount)} answer(s) into Snapshot v${String(result.snapshot.version)}.`,
+        `Applied ${pluralize(result.appliedAnswersCount, 'answer')} into Scope v${String(result.snapshot.version)}.`,
       );
     } catch (err) {
       reportError(err instanceof Error ? err.message : 'Unable to apply client reply code.');
@@ -481,19 +484,24 @@ export function ClientSharePanel({
           <VStack gap={4} width="100%">
             <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
               <VStack gap={0.5}>
-                <Heading level={4} id={`${baseId}-heading`}>
-                  Share Client Clarification Form
-                </Heading>
+                <HStack gap={1.5} vAlign="center">
+                  <Heading level={4} id={`${baseId}-heading`}>
+                    Share Client Question Form
+                  </Heading>
+                  <InfoTip
+                    size="sm"
+                    label="How private links work"
+                    content="Your questions stay inside the link address after the # symbol. Nothing is saved on our servers."
+                  />
+                </HStack>
                 <Text type="supporting" color="secondary">
-                  {effectiveProjectTitle} · For {effectiveClientName}
+                  Share a simple question form with your client · {effectiveProjectTitle} · For{' '}
+                  {effectiveClientName}
                   {effectiveFreelancerName ? ` · From ${effectiveFreelancerName}` : ''}
                 </Text>
               </VStack>
               <HStack gap={2} vAlign="center" wrap="wrap">
-                <Badge
-                  label={`${String(activeLink.questionCount)} question${activeLink.questionCount === 1 ? '' : 's'}`}
-                  variant="neutral"
-                />
+                <Badge label={pluralize(activeLink.questionCount, 'question')} variant="neutral" />
                 <Badge
                   label={
                     currentRevision > 1
@@ -539,17 +547,34 @@ export function ClientSharePanel({
               <VStack gap={3} className="min-w-[240px] flex-1">
                 <VStack gap={1.5}>
                   <TextInput
-                    label="Client form link (zero server storage)"
+                    label="Private link for your client"
                     value={activeLink.url}
                     width="100%"
                     isReadOnly
                   />
-                  <Text type="supporting" color="secondary">
-                    Zero-server link: data stays compressed after # so no server stores client text.
-                    {activeLink.url.length > 1000
-                      ? ' Tip: this link is over 1,000 characters — selecting fewer questions makes the QR code easier for budget phone cameras to scan.'
-                      : ''}
-                  </Text>
+                  {activeLink.url.length > 1000 ? (
+                    <Text type="supporting" color="secondary">
+                      Tip: this link is over 1,000 characters — selecting fewer questions makes the
+                      QR code easier for phone cameras to scan.
+                    </Text>
+                  ) : null}
+                  <Collapsible
+                    defaultIsOpen={false}
+                    trigger={
+                      <Text type="supporting" color="secondary" weight="medium">
+                        How private links work
+                      </Text>
+                    }
+                  >
+                    <div className="pt-2">
+                      <Text type="supporting" color="secondary">
+                        Your questions are packed inside the link address after the # symbol (
+                        <code>#q=</code>). Browsers never send anything after # to a server, so no
+                        account or server storage is needed. Anyone who has this link can read the
+                        questions inside it.
+                      </Text>
+                    </div>
+                  </Collapsible>
                 </VStack>
 
                 <HStack gap={2} wrap="wrap" vAlign="center">
@@ -671,11 +696,11 @@ export function ClientSharePanel({
         <VStack gap={3} width="100%">
           <VStack gap={0.5}>
             <Heading level={4} id={`${baseId}-reply-heading`}>
-              Client Response &amp; Follow-Up Analysis
+              Paste the reply code your client sent back
             </Heading>
             <Text type="supporting" color="secondary">
-              Paste the reply code your client sent back to save their confirmed answers into a new
-              scope snapshot.
+              After your client fills out the form, they get a short reply code to copy and send to
+              you. Paste it here to save their answers into your project.
             </Text>
           </VStack>
 
@@ -694,8 +719,8 @@ export function ClientSharePanel({
           >
             <VStack gap={3}>
               <TextArea
-                label="Client Reply Code"
-                placeholder="Paste BR1:... or all [1/N]BR1P:... parts here"
+                label="Reply code from your client"
+                placeholder="Paste the code starting with BR1: (or all parts if there is more than one)"
                 rows={3}
                 width="100%"
                 value={replyCodeInput}

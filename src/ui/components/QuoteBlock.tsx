@@ -18,7 +18,7 @@ export interface QuoteBlockProps {
 
 const MATCH_TYPE_LABEL: Record<MatchType, string> = {
   exact: 'Exact quote match',
-  fuzzy: 'Fuzzy quote match (>=95%)',
+  fuzzy: 'Close quote match (95%+ similar)',
   none: 'No verified quote match',
 };
 
@@ -41,7 +41,12 @@ export function QuoteBlock({
 
   if (!hasVerifiedSpan) {
     return (
-      <Card variant="muted" padding={3} data-quote-match={matchType}>
+      <Card
+        variant="muted"
+        padding={2}
+        className="max-sm:border-0 max-sm:shadow-none"
+        data-quote-match={matchType}
+      >
         <HStack gap={2} align="center" wrap="wrap">
           <Icon icon="info" color="secondary" size="sm" />
           <Text type="supporting" color="secondary">
@@ -53,7 +58,12 @@ export function QuoteBlock({
   }
 
   return (
-    <Card variant={isActive ? 'green' : 'muted'} padding={3} data-quote-match={matchType}>
+    <Card
+      variant={isActive ? 'green' : 'muted'}
+      padding={2}
+      className="max-sm:border-0 max-sm:shadow-none"
+      data-quote-match={matchType}
+    >
       <VStack gap={2}>
         <Blockquote>{quote}</Blockquote>
 

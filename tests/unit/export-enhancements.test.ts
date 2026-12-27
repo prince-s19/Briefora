@@ -198,6 +198,22 @@ describe('export-enhancements pure core helpers (#1–#11)', () => {
         maskedTexts: ['Home page, menu page, contact form.'],
       });
     });
+
+    it('keeps sum(counts) strictly equal to totalMatches even with repeated PII occurrences', () => {
+      const repeatedInputs = [
+        'Primary kavya.owner@example.com and backup kavya.owner@example.com; call +91 98765 01042 or +91 98765 01042',
+        'GST 29ABCDE1234F1Z5 repeated 29ABCDE1234F1Z5; bank 123456789012 and 123456789012',
+        'Email again: kavya.owner@example.com and phone +91 98765 01042',
+      ];
+      const result = runExportPreFlightPiiCheck(repeatedInputs);
+      const countsSum = Object.values(result.counts).reduce((acc, n) => acc + n, 0);
+      expect(countsSum).toBe(result.totalMatches);
+      expect(result.counts.email).toBe(3);
+      expect(result.counts.phone).toBe(3);
+      expect(result.counts.id).toBe(2);
+      expect(result.counts.bank_account).toBe(2);
+      expect(result.totalMatches).toBe(10);
+    });
   });
 
   describe('buildOfflineAuditQrPayload (#2)', () => {

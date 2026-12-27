@@ -1,4 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -101,6 +109,10 @@ const WORKSPACE_SCREENS: readonly AppScreen[] = [
 
 const UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings', 'landing'];
 
+function getNavScreenLabel(screenId: AppScreen): string {
+  return screenId === 'landing' ? 'Welcome Page' : SCREEN_LABELS[screenId];
+}
+
 const SCREEN_ICONS: Record<AppScreen, IconProps['icon']> = {
   landing: 'info',
   project_home: HomeIcon,
@@ -162,8 +174,38 @@ function TourCompassIcon() {
 }
 
 const PRODUCT_TOUR_STORAGE_KEY = 'briefora_product_tour_seen_v1';
+const NOTICE_AUTO_DISMISS_MS = 4500;
 
-const BRIEFORA_TOUR_STEPS: TourStep[] = [
+const BRIEFORA_WELCOME_TOUR_STEPS: TourStep[] = [
+  {
+    target: '#tour-nav-chat',
+    title: '1. Paste or upload a request',
+    content:
+      'Start with a client chat, email, or file (.txt, .pdf, .docx, .eml, .json) — personal details stay masked before any AI call.',
+    placement: 'right',
+  },
+  {
+    title: '2. Review quotes',
+    content:
+      'Check Confirmed, Unclear, and Missing points beside the original message. Every Confirmed point must have a matching quote.',
+    placement: 'center',
+  },
+  {
+    target: '#tour-nav-client-link',
+    title: '3. Share brief or question form',
+    content:
+      'Turn verified points into an editable brief and checklist, then send clients a no-login link to answer open questions.',
+    placement: 'right',
+  },
+  {
+    title: '4. Track changes',
+    content:
+      'Save a scope snapshot, check follow-up messages for extra work, and draft change orders using your own rate. Replay the full tour anytime from Product Tour.',
+    placement: 'center',
+  },
+];
+
+const BRIEFORA_FULL_TOUR_STEPS: TourStep[] = [
   {
     title: 'Welcome to Briefora',
     content:
@@ -174,7 +216,7 @@ const BRIEFORA_TOUR_STEPS: TourStep[] = [
     target: '#tour-nav-chat',
     title: 'New Chat',
     content:
-      'Paste a WhatsApp export, email, Slack JSON, PDF, or DOCX — or use voice dictation — to extract Confirmed, Unclear, and Missing points.',
+      'Paste or upload a client message (.txt, .pdf, .docx, .eml, .json) — or use voice dictation — to extract Confirmed, Unclear, and Missing points.',
     placement: 'right',
   },
   {
@@ -237,7 +279,7 @@ const BRIEFORA_TOUR_STEPS: TourStep[] = [
     target: '#tour-nav-tour',
     title: 'Replay This Tour Anytime',
     content:
-      'Right below Overview, click Product Tour whenever you want a refresher. You can also press Esc or click Skip anytime.',
+      'Right below Welcome Page, click Product Tour whenever you want a refresher. You can also press Esc or click Skip anytime.',
     placement: 'right',
   },
 ];
@@ -271,6 +313,7 @@ export function App() {
   } = useThemeMode();
   const { preset: themePreset, setPreset: setThemePreset } = useThemePreset();
   const tour = useTour(PRODUCT_TOUR_STORAGE_KEY);
+  const [tourMode, setTourMode] = useState<'welcome' | 'full'>('welcome');
   const autoTourCheckedRef = useRef(false);
 
   const [isStartingWorkspace, setIsStartingWorkspace] = useState(false);
@@ -318,6 +361,7 @@ export function App() {
 
   const handleNavigate = useCallback(
     (screen: AppScreen) => {
+      setWorkspaceNotice(null);
       setScreen(screen);
       setIsMobileMenuOpen(false);
     },
@@ -620,10 +664,23 @@ export function App() {
     setIsMobileMenuOpen(false);
   }, [exitToGlobal]);
 
+  useEffect(() => {
+    if (workspaceNotice === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setWorkspaceNotice(null);
+    }, NOTICE_AUTO_DISMISS_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [workspaceNotice]);
+
   const { start: startTour } = tour;
   const handleReplayTour = useCallback(() => {
     setIsMobileMenuOpen(false);
     setIsSideNavCollapsed(false);
+    setTourMode('full');
     window.setTimeout(() => {
       startTour();
     }, 120);
@@ -643,6 +700,7 @@ export function App() {
       return;
     }
     const timer = window.setTimeout(() => {
+      setTourMode('welcome');
       tour.start();
     }, 550);
     return () => {
@@ -819,7 +877,7 @@ export function App() {
               {WORKSPACE_SCREENS.map((screenId) => (
                 <SideNavItem
                   key={screenId}
-                  label={SCREEN_LABELS[screenId]}
+                  label={getNavScreenLabel(screenId)}
                   icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
                   isSelected={state.screen === screenId}
                   onClick={() => {
@@ -899,7 +957,7 @@ export function App() {
           {UTILITY_SCREENS.map((screenId) => (
             <SideNavItem
               key={screenId}
-              label={SCREEN_LABELS[screenId]}
+              label={getNavScreenLabel(screenId)}
               icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
               isSelected={state.screen === screenId}
               onClick={() => {
@@ -945,7 +1003,7 @@ export function App() {
           {WORKSPACE_SCREENS.map((screenId) => (
             <SideNavItem
               key={screenId}
-              label={SCREEN_LABELS[screenId]}
+              label={getNavScreenLabel(screenId)}
               icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
               isSelected={state.screen === screenId}
               onClick={() => {
@@ -1014,7 +1072,7 @@ export function App() {
           const item = (
             <SideNavItem
               key={screenId}
-              label={SCREEN_LABELS[screenId]}
+              label={getNavScreenLabel(screenId)}
               icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
               isSelected={state.screen === screenId}
               onClick={() => {
@@ -1353,8 +1411,11 @@ export function App() {
         fallback={
           <Section variant="transparent" padding={4} aria-label="Loading screen">
             <VStack gap={3} width="100%">
-              <VStack hAlign="center" paddingBlock={2} width="100%">
+              <VStack gap={1.5} hAlign="center" paddingBlock={2} width="100%" role="status">
                 <BrieforaSymbol size={32} alt="Briefora" />
+                <Text type="supporting" color="secondary">
+                  Loading screen…
+                </Text>
               </VStack>
               <Skeleton width={220} height={28} />
               <Skeleton width="100%" height={140} />
@@ -1423,8 +1484,11 @@ export function App() {
       <Suspense
         fallback={
           <VStack gap={3} width="100%" aria-label="Loading screen">
-            <VStack hAlign="center" paddingBlock={2} width="100%">
+            <VStack gap={1.5} hAlign="center" paddingBlock={2} width="100%" role="status">
               <BrieforaSymbol size={32} alt="Briefora" />
+              <Text type="supporting" color="secondary">
+                Loading screen…
+              </Text>
             </VStack>
             <Skeleton width={220} height={28} />
             <Skeleton width="100%" height={140} />
@@ -1436,16 +1500,33 @@ export function App() {
     </VStack>
   );
 
+  const aiSwitchStyle: CSSProperties =
+    resolvedThemeMode === 'dark'
+      ? ({
+          // Scope clear OFF/ON contrast to the sidebar switch (Astryx reads --color-border-emphasized for OFF track).
+          '--color-border-emphasized': '#334155',
+          '--color-accent': '#F8FAFC',
+          '--color-background-surface': state.aiEnabled ? '#0C0E12' : '#CBD5E1',
+        } as CSSProperties)
+      : ({
+          '--color-border-emphasized': '#CBD5E1',
+          '--color-accent': '#111827',
+          '--color-background-surface': '#FFFFFF',
+        } as CSSProperties);
+
   const renderAiSwitch = (size: 'sm' | 'md' = 'sm') => (
-    <Switch
-      label="AI assistance"
-      description="Masked text only"
-      labelSpacing="spread"
-      width="100%"
-      size={size}
-      value={state.aiEnabled}
-      onChange={setAiEnabled}
-    />
+    <div style={aiSwitchStyle} className="w-full" data-ai-state={state.aiEnabled ? 'on' : 'off'}>
+      <Switch
+        label="AI assistance"
+        description={state.aiEnabled ? 'On · masked text only' : 'Off · offline rules'}
+        labelPosition="start"
+        labelSpacing="spread"
+        width="100%"
+        size={size}
+        value={state.aiEnabled}
+        onChange={setAiEnabled}
+      />
+    </div>
   );
 
   const renderShell = () => {
@@ -1705,7 +1786,7 @@ export function App() {
                   className="mx-auto"
                   aria-label="Loading client form"
                 >
-                  <VStack hAlign="center" paddingBlock={2} width="100%">
+                  <VStack gap={1.5} hAlign="center" paddingBlock={2} width="100%" role="status">
                     <img
                       src="/assets/brand/briefora_combination_transparent.png"
                       width={4968}
@@ -1713,6 +1794,9 @@ export function App() {
                       alt="Briefora"
                       style={{ height: 28, width: 'auto' }}
                     />
+                    <Text type="supporting" color="secondary">
+                      Loading client form…
+                    </Text>
                   </VStack>
                   <Skeleton width="60%" height={28} />
                   <Skeleton width="100%" height={180} />
@@ -1738,7 +1822,7 @@ export function App() {
       <Theme theme={BRIEFORA_THEME_PRESETS[themePreset]} mode={themeMode}>
         {renderShell()}
         <Tour
-          steps={BRIEFORA_TOUR_STEPS}
+          steps={tourMode === 'full' ? BRIEFORA_FULL_TOUR_STEPS : BRIEFORA_WELCOME_TOUR_STEPS}
           open={tour.open}
           onOpenChange={tour.setOpen}
           index={tour.index}

@@ -114,7 +114,7 @@ export function WorkflowGuideBar({
       case 'brief':
         return questionCount > 0
           ? {
-              hint: `${String(questionCount)} open question(s) left — send clients a simple Grill-Me form.`,
+              hint: `${String(questionCount)} open ${questionCount === 1 ? 'question' : 'questions'} left — send clients a simple client question form.`,
               label: 'Open Client Form',
               onClick: () => {
                 onNavigate('client_link');
