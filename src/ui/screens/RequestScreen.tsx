@@ -112,11 +112,27 @@ const SPEECH_LANG_MAP: Record<DecryptedProject['language'], string> = {
   hinglish: 'en-IN',
 };
 
-const DICTATION_LANG_CYCLE = ['en-IN', 'en-US', 'ta-IN', 'hi-IN'] as const;
-
-function nextDictationLang(current: string): string {
-  const idx = DICTATION_LANG_CYCLE.indexOf(current as (typeof DICTATION_LANG_CYCLE)[number]);
-  return DICTATION_LANG_CYCLE[(idx + 1) % DICTATION_LANG_CYCLE.length] ?? 'en-IN';
+function detectSpeechLanguage(text: string, projectLanguage: DecryptedProject['language']): string {
+  if (/[\u0B80-\u0BFF]/.test(text)) {
+    return 'ta-IN';
+  }
+  if (/[\u0900-\u097F]/.test(text)) {
+    return 'hi-IN';
+  }
+  if (projectLanguage === 'ta') {
+    return 'ta-IN';
+  }
+  if (projectLanguage === 'hi') {
+    return 'hi-IN';
+  }
+  if (typeof navigator !== 'undefined' && navigator.language) {
+    const navLang = navigator.language.toLowerCase();
+    if (navLang.startsWith('ta')) return 'ta-IN';
+    if (navLang.startsWith('hi')) return 'hi-IN';
+    if (navLang.startsWith('en-us')) return 'en-US';
+    if (navLang.startsWith('en-gb')) return 'en-GB';
+  }
+  return SPEECH_LANG_MAP[projectLanguage];
 }
 
 function toServiceSourceType(sourceType: ParsedUiSourceType): ServiceSourceType {
@@ -689,9 +705,10 @@ export function RequestScreen({
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
-  const defaultSpeechLang = useMemo(() => SPEECH_LANG_MAP[project.language], [project.language]);
-  const [speechLangOverride, setSpeechLangOverride] = useState<string | null>(null);
-  const speechLang = speechLangOverride ?? defaultSpeechLang;
+  const speechLang = useMemo(
+    () => detectSpeechLanguage(draft, project.language),
+    [draft, project.language],
+  );
 
   const displayProjectName = useMemo(() => getDisplayProjectName(project.name), [project.name]);
 
@@ -1215,23 +1232,9 @@ export function RequestScreen({
               </HStack>
             }
             headerContext={
-              <HStack gap={1} vAlign="center" wrap="wrap">
-                <Text type="supporting" color="secondary" maxLines={1}>
-                  {displayProjectName}
-                </Text>
-                {dictation.isSupported ? (
-                  <Button
-                    label={`Dictation: ${speechLang}`}
-                    variant="ghost"
-                    size="sm"
-                    tooltip="Switch voice dictation language (en-IN, en-US, ta-IN, hi-IN)"
-                    isDisabled={dictation.isListening}
-                    onClick={() => {
-                      setSpeechLangOverride((prev) => nextDictationLang(prev ?? defaultSpeechLang));
-                    }}
-                  />
-                ) : null}
-              </HStack>
+              <Text type="supporting" color="secondary" maxLines={1}>
+                {displayProjectName}
+              </Text>
             }
             footerActions={
               <HStack gap={2} vAlign="center" wrap="wrap">
@@ -1288,14 +1291,20 @@ export function RequestScreen({
       maxWidth={680}
       width="100%"
       paddingInline={3}
-      className="mx-auto"
+      className="mx-auto pt-8 sm:pt-12"
     >
-      <VStack gap={2} hAlign="center">
-        <BrieforaSymbol size={36} alt="" />
+      <VStack gap={3} hAlign="center">
+        <BrieforaSymbol size={48} alt="Briefora" />
         <Heading level={2} className="text-center">
           What did the client send?
         </Heading>
-        <Text as="p" type="supporting" color="secondary" textWrap="pretty" className="text-center">
+        <Text
+          as="p"
+          type="supporting"
+          color="secondary"
+          textWrap="pretty"
+          className="hidden text-center sm:block"
+        >
           {isStandalone
             ? 'Start right away — no project needed. Personal details are masked on device, and you can add any chat to a project anytime.'
             : `Scoped strictly to ${displayProjectName}. Paste text, attach a file, or dictate by voice — every Confirmed point needs a verified quote.`}

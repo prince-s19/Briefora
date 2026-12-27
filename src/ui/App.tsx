@@ -179,29 +179,30 @@ const NOTICE_AUTO_DISMISS_MS = 4500;
 const BRIEFORA_WELCOME_TOUR_STEPS: TourStep[] = [
   {
     target: '#tour-nav-chat',
-    title: '1. Paste or upload a request',
+    title: '1. Paste, dictate, or upload a request',
     content:
-      'Start with a client chat, email, or file (.txt, .pdf, .docx, .eml, .json) — personal details stay masked before any AI call.',
+      'Start in Independent Chats with any client message or file (.txt, .pdf, .docx, .eml, .mbox, .json). Personal details are masked on your device before any AI call.',
     placement: 'right',
   },
   {
-    title: '2. Review quotes',
+    title: '2. Check every quote side by side',
     content:
-      'Check Confirmed, Unclear, and Missing points beside the original message. Every Confirmed point must have a matching quote.',
+      'Open Quote Check to review Confirmed, Unclear, and Missing points beside the original text. Every Confirmed point must match a real quote — zero guessing.',
     placement: 'center',
   },
   {
     target: '#tour-nav-client-link',
-    title: '3. Share brief or question form',
+    title: '3. Export a brief or client question form',
     content:
-      'Turn verified points into an editable brief and checklist, then send clients a no-login link to answer open questions.',
+      'Build an editable brief and checklist, mask private info in one click, or share a no-login client question form link or QR poster.',
     placement: 'right',
   },
   {
-    title: '4. Track changes',
+    target: '#tour-ai-toggle',
+    title: '4. AI on or 100% offline — your choice',
     content:
-      'Save a scope snapshot, check follow-up messages for extra work, and draft change orders using your own rate. Replay the full tour anytime from Product Tour.',
-    placement: 'center',
+      'Toggle AI assistance anytime ("On · masked text only" or "Off · offline rules"). Replay the full guided tour from Product Tour in the sidebar.',
+    placement: 'right',
   },
 ];
 
@@ -209,80 +210,93 @@ const BRIEFORA_FULL_TOUR_STEPS: TourStep[] = [
   {
     title: 'Welcome to Briefora',
     content:
-      'Turn any client message into a verified brief where every Confirmed point is backed by a quote. No login, encrypted on your device.',
+      'Turn messy client messages into clear, quote-backed briefs. Free, no login required, and encrypted privately on your device.',
     placement: 'center',
   },
   {
     target: '#tour-nav-chat',
     title: 'New Chat',
     content:
-      'Paste or upload a client message (.txt, .pdf, .docx, .eml, .json) — or use voice dictation — to extract Confirmed, Unclear, and Missing points.',
+      'Paste text, use voice dictation, or attach a file (.txt, .pdf, .docx, .eml, .mbox, .json) to split a client request into Confirmed, Unclear, and Missing points.',
     placement: 'right',
   },
   {
     target: '#tour-nav-history',
     title: 'Chat History',
     content:
-      'Every independent chat stays saved locally. Open past chats anytime and attach them to a project whenever you are ready.',
+      'Every independent chat stays saved locally on this device. Search past chats and attach or copy them into any project whenever you like.',
     placement: 'right',
   },
   {
     target: '#tour-nav-new-project',
     title: 'New Project',
     content:
-      'Keep each client separate with dedicated briefs, scope snapshots, change orders, and its own encryption key.',
+      'Start a dedicated workspace with just Project Name and Client Name (optional revision & billing defaults stay tucked away). Each project gets its own encryption key.',
     placement: 'right',
   },
   {
     target: '#tour-nav-projects',
     title: 'All Projects',
     content:
-      'Switch between client projects or permanently delete one — deleting destroys its encryption key first.',
+      'Switch between client workspaces, open Home for live Quote Check scores, or permanently delete a project whenever you need.',
     placement: 'right',
   },
   {
     target: '#tour-nav-client-link',
-    title: 'Client Answer Link',
+    title: 'Client Link',
     content:
-      'Create a zero-server link (#q=) so your client can answer open questions on their phone without creating an account.',
+      'Send clients a simple, no-login question form link or downloadable QR poster so they can answer open doubts right from their phone.',
     placement: 'right',
   },
   {
     target: '#tour-nav-share',
     title: 'Share & Import',
     content:
-      'Move an encrypted project snapshot to another device with a share link. Anyone with that link can read the project.',
+      'Back up or move an encrypted project to another browser or device using a private backup file and link. Anyone with both items can read the project.',
     placement: 'right',
   },
   {
     target: '#tour-nav-settings',
-    title: 'Settings & Branding',
+    title: 'Settings & Data Control',
     content:
-      'Configure local preferences, theme preset, and optional studio co-branding for your exported PDF, DOCX, and Markdown reports.',
+      'Set your default billing rate, writing style preferences, studio branding for PDF/DOCX/Ticket Pack exports, or permanently delete all local data.',
     placement: 'right',
   },
   {
     target: '#tour-theme-toggle',
-    title: 'Light & Dark Theme',
+    title: 'Light, Dark & System Theme',
     content:
-      'Switch between clean Light (white) and Dark (black) modes anytime. Logos, favicons, and this guide follow automatically.',
+      'Switch effortlessly between Light and Dark modes. Official Briefora logos, favicons, the live confidence dial, and this tour adapt automatically.',
     placement: 'right',
   },
   {
     target: '#tour-ai-toggle',
     title: 'Optional AI Assistance',
     content:
-      'Personal data is masked on your device before any AI call. Turn AI off anytime to run 100% offline with the rule engine.',
+      'Turn AI on ("On · masked text only") with automatic fallback and a 5-second offline escape button, or keep it off ("Off · offline rules") to run 100% offline.',
     placement: 'right',
   },
   {
     target: '#tour-nav-tour',
-    title: 'Replay This Tour Anytime',
+    title: 'Replay Anytime',
     content:
-      'Right below Welcome Page, click Product Tour whenever you want a refresher. You can also press Esc or click Skip anytime.',
+      'Click Product Tour right below Welcome Page whenever you want a walkthrough — on phones, the menu opens automatically as each feature is highlighted.',
     placement: 'right',
   },
 ];
+
+const SIDEBAR_TOUR_TARGETS = new Set([
+  '#tour-nav-chat',
+  '#tour-nav-history',
+  '#tour-nav-new-project',
+  '#tour-nav-projects',
+  '#tour-nav-client-link',
+  '#tour-nav-share',
+  '#tour-nav-settings',
+  '#tour-theme-toggle',
+  '#tour-ai-toggle',
+  '#tour-nav-tour',
+]);
 
 /**
  * Briefora Root Shell styled with Astryx Design (`brieforaTheme` extending Neutral).
@@ -707,6 +721,49 @@ export function App() {
       window.clearTimeout(timer);
     };
   }, [state.loading, state.screen, state.projects.length, tour]);
+
+  const activeTourSteps =
+    tourMode === 'full' ? BRIEFORA_FULL_TOUR_STEPS : BRIEFORA_WELCOME_TOUR_STEPS;
+  const activeTourTarget = tour.open ? activeTourSteps[tour.index]?.target : undefined;
+
+  useEffect(() => {
+    if (!tour.open) {
+      return;
+    }
+    const needsSidebar =
+      activeTourTarget !== undefined && SIDEBAR_TOUR_TARGETS.has(activeTourTarget);
+    if (isPhone) {
+      setIsMobileMenuOpen(needsSidebar);
+      if (
+        needsSidebar &&
+        (activeTourTarget === '#tour-nav-client-link' ||
+          activeTourTarget === '#tour-nav-share' ||
+          activeTourTarget === '#tour-nav-settings' ||
+          activeTourTarget === '#tour-nav-tour')
+      ) {
+        const timer = window.setTimeout(() => {
+          const trigger = document.querySelector<HTMLButtonElement>(
+            'dialog.astryx-mobile-nav[open] button[aria-expanded="false"]',
+          );
+          if (trigger && trigger.textContent.includes('Tools & Settings')) {
+            trigger.click();
+          }
+        }, 120);
+        return () => {
+          window.clearTimeout(timer);
+        };
+      }
+    } else if (needsSidebar) {
+      setIsSideNavCollapsed(false);
+    }
+    return undefined;
+  }, [tour.open, activeTourTarget, isPhone]);
+
+  const handleGoLanding = useCallback(() => {
+    setWorkspaceNotice(null);
+    setScreen('landing');
+    setIsMobileMenuOpen(false);
+  }, [setScreen]);
 
   const handleOpenProjectsList = useCallback(() => {
     setWorkspaceNotice(null);
@@ -1540,7 +1597,16 @@ export function App() {
           topNav={
             <TopNav
               label="Briefora header"
-              heading={<BrieforaCombinationLogo height={26} />}
+              heading={
+                <button
+                  type="button"
+                  aria-label="Briefora home"
+                  onClick={handleGoLanding}
+                  className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <BrieforaCombinationLogo height={26} />
+                </button>
+              }
               endContent={
                 <HStack gap={isPhone ? 2 : 3} vAlign="center" className="shrink-0">
                   {!isPhone ? networkStatusIndicator : null}
@@ -1590,7 +1656,16 @@ export function App() {
               onOpenChange={setIsMobileMenuOpen}
               side="start"
               width={280}
-              header={<BrieforaCombinationLogo height={24} />}
+              header={
+                <button
+                  type="button"
+                  aria-label="Go to Briefora landing page"
+                  onClick={handleGoLanding}
+                  className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <BrieforaCombinationLogo height={24} />
+                </button>
+              }
               label="Workspace navigation"
             >
               <SideNav aria-label="Mobile navigation" footer={renderCleanSideNavFooter(true)}>
@@ -1615,7 +1690,14 @@ export function App() {
               }
               heading={
                 <VStack gap={0.5} hAlign="start" className="min-w-0">
-                  <BrieforaCombinationLogo height={20} />
+                  <button
+                    type="button"
+                    aria-label="Go to Briefora landing page"
+                    onClick={handleGoLanding}
+                    className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <BrieforaCombinationLogo height={20} />
+                  </button>
                   <Text type="supporting" color="secondary" maxLines={1}>
                     {state.isInsideProject && state.activeProject
                       ? state.activeProject.name
@@ -1655,7 +1737,16 @@ export function App() {
           topNav={
             <TopNav
               label="Workspace header"
-              heading={<BrieforaCombinationLogo height={24} />}
+              heading={
+                <button
+                  type="button"
+                  aria-label="Go to Briefora landing page"
+                  onClick={handleGoLanding}
+                  className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <BrieforaCombinationLogo height={24} />
+                </button>
+              }
               startContent={
                 <SideNavCollapseButton
                   collapsible={sideNavCollapsible}
@@ -1712,12 +1803,26 @@ export function App() {
             header={
               isSideNavCollapsed ? (
                 <HStack hAlign="center" width="100%">
-                  <BrieforaSymbol size={26} />
+                  <button
+                    type="button"
+                    aria-label="Go to Briefora landing page"
+                    onClick={handleGoLanding}
+                    className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <BrieforaSymbol size={26} />
+                  </button>
                 </HStack>
               ) : (
                 <HStack hAlign="between" vAlign="start" gap={2} width="100%" paddingInline={1}>
                   <VStack gap={1} className="min-w-0 flex-1">
-                    <BrieforaCombinationLogo height={22} />
+                    <button
+                      type="button"
+                      aria-label="Go to Briefora landing page"
+                      onClick={handleGoLanding}
+                      className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      <BrieforaCombinationLogo height={22} />
+                    </button>
                     <Text type="supporting" color="secondary" maxLines={1}>
                       {state.isInsideProject && state.activeProject
                         ? `${state.activeProject.name} (${state.activeProject.client_label})`
@@ -1824,11 +1929,26 @@ export function App() {
         <Tour
           steps={tourMode === 'full' ? BRIEFORA_FULL_TOUR_STEPS : BRIEFORA_WELCOME_TOUR_STEPS}
           open={tour.open}
-          onOpenChange={tour.setOpen}
+          onOpenChange={(nextOpen) => {
+            tour.setOpen(nextOpen);
+            if (!nextOpen && isPhone) {
+              setIsMobileMenuOpen(false);
+            }
+          }}
           index={tour.index}
           onIndexChange={tour.setIndex}
-          onFinish={tour.markSeen}
-          onSkip={tour.markSeen}
+          onFinish={() => {
+            tour.markSeen();
+            if (isPhone) {
+              setIsMobileMenuOpen(false);
+            }
+          }}
+          onSkip={() => {
+            tour.markSeen();
+            if (isPhone) {
+              setIsMobileMenuOpen(false);
+            }
+          }}
           dark={resolvedThemeMode === 'dark'}
         />
       </Theme>

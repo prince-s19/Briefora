@@ -66,13 +66,54 @@ export function Tour({
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const cardRef = React.useRef<HTMLDivElement>(null);
+  const topLayerRef = React.useRef<HTMLDivElement>(null);
   const [rect, setRect] = React.useState<Rect | null>(null);
   const [cardSize, setCardSize] = React.useState({ w: 336, h: 176 });
   const [vp, setVp] = React.useState({ w: 1024, h: 768 });
+  const [portalContainer, setPortalContainer] = React.useState<Element | null>(null);
 
   React.useEffect(() => {
     setMounted(true);
   }, []);
+
+  // When Astryx MobileNav opens a native modal <dialog>, portal inside it (and use
+  // popover="manual" top-layer promotion) so the tour is interactive AND unclipped.
+  React.useEffect(() => {
+    if (!open || !mounted) {
+      setPortalContainer(null);
+      return;
+    }
+    const syncHost = () => {
+      const openDialog = document.querySelector('dialog.astryx-mobile-nav[open]');
+      setPortalContainer(openDialog ?? document.body);
+    };
+    syncHost();
+    const obs = new MutationObserver(syncHost);
+    obs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['open'],
+    });
+    return () => {
+      obs.disconnect();
+    };
+  }, [open, mounted, index]);
+
+  React.useEffect(() => {
+    const el = topLayerRef.current;
+    if (!open || !el || typeof el.showPopover !== 'function') return;
+    try {
+      el.hidePopover();
+    } catch {
+      // Not currently shown.
+    }
+    try {
+      el.showPopover();
+    } catch {
+      // Fallback gracefully if browser disallows popover promotion.
+    }
+  }, [open, portalContainer, index]);
 
   const step = steps[index];
   const count = steps.length;
@@ -117,22 +158,28 @@ export function Tour({
     });
 
     measure();
-    const settle = window.setTimeout(measure, reduce ? 0 : 280);
+    const t1 = window.setTimeout(measure, reduce ? 0 : 120);
+    const t2 = window.setTimeout(measure, reduce ? 0 : 320);
+    const t3 = window.setTimeout(measure, reduce ? 0 : 540);
     window.addEventListener('scroll', measure, true);
     window.addEventListener('resize', measure);
     return () => {
-      window.clearTimeout(settle);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
     };
-  }, [open, index, step, reduce]);
+  }, [open, index, step, reduce, portalContainer]);
 
   React.useLayoutEffect(() => {
     if (cardRef.current) {
       const r = cardRef.current.getBoundingClientRect();
-      setCardSize({ w: r.width, h: r.height });
+      if (r.width > 0 && r.height > 0) {
+        setCardSize({ w: r.width, h: r.height });
+      }
     }
-  }, [index, open, rect]);
+  }, [index, open, rect, portalContainer]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -187,37 +234,45 @@ export function Tour({
       document.documentElement.getAttribute('data-color-scheme') === 'dark' ||
       Boolean(rootRef.current?.closest('.dark')));
 
+  const isMobile = vp.w < 640;
+  const maxCardW = Math.max(240, vp.w - 24);
+  const safeCardW = Math.min(Math.max(cardSize.w, isMobile ? Math.min(348, maxCardW) : 320), maxCardW);
+  const safeCardH = Math.max(cardSize.h, 176);
   const gap = 14;
   let place: TourPlacement = step.placement ?? 'auto';
   if (!rect) place = 'center';
-  if (place === 'auto' && rect) {
-    if (rect.top + rect.height + gap + cardSize.h < vp.h) place = 'bottom';
-    else if (rect.top - gap - cardSize.h > 0) place = 'top';
-    else if (rect.left + rect.width + gap + cardSize.w < vp.w) place = 'right';
+  if (isMobile && rect) {
+    const spaceBelow = vp.h - (rect.top + rect.height + pad + gap);
+    const spaceAbove = rect.top - pad - gap;
+    place = spaceBelow >= safeCardH || spaceBelow >= spaceAbove ? 'bottom' : 'top';
+  } else if (place === 'auto' && rect) {
+    if (rect.top + rect.height + gap + safeCardH < vp.h) place = 'bottom';
+    else if (rect.top - gap - safeCardH > 0) place = 'top';
+    else if (rect.left + rect.width + gap + safeCardW < vp.w) place = 'right';
     else place = 'left';
   }
 
-  let left = vp.w / 2 - cardSize.w / 2;
-  let top = vp.h / 2 - cardSize.h / 2;
+  let left = vp.w / 2 - safeCardW / 2;
+  let top = vp.h / 2 - safeCardH / 2;
   if (rect) {
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     if (place === 'bottom') {
-      left = cx - cardSize.w / 2;
+      left = isMobile ? vp.w / 2 - safeCardW / 2 : cx - safeCardW / 2;
       top = rect.top + rect.height + gap + pad;
     } else if (place === 'top') {
-      left = cx - cardSize.w / 2;
-      top = rect.top - gap - pad - cardSize.h;
+      left = isMobile ? vp.w / 2 - safeCardW / 2 : cx - safeCardW / 2;
+      top = rect.top - gap - pad - safeCardH;
     } else if (place === 'right') {
       left = rect.left + rect.width + gap + pad;
-      top = cy - cardSize.h / 2;
+      top = cy - safeCardH / 2;
     } else if (place === 'left') {
-      left = rect.left - gap - pad - cardSize.w;
-      top = cy - cardSize.h / 2;
+      left = rect.left - gap - pad - safeCardW;
+      top = cy - safeCardH / 2;
     }
   }
-  left = Math.min(Math.max(12, left), Math.max(12, vp.w - 12 - cardSize.w));
-  top = Math.min(Math.max(12, top), Math.max(12, vp.h - 12 - cardSize.h));
+  left = Math.min(Math.max(12, left), Math.max(12, vp.w - 12 - safeCardW));
+  top = Math.min(Math.max(12, top), Math.max(12, vp.h - 12 - safeCardH));
 
   const spot = rect
     ? {
@@ -233,6 +288,7 @@ export function Tour({
   const cardSurfaceStyle: React.CSSProperties = {
     left,
     top,
+    width: safeCardW,
     backgroundColor: isDark ? '#09090b' : '#ffffff',
     borderColor: isDark ? '#27272a' : '#e4e4e7',
     color: isDark ? '#fafafa' : '#09090b',
@@ -247,16 +303,40 @@ export function Tour({
     color: isDark ? '#09090b' : '#ffffff',
   };
 
+  const progressPct = count > 0 ? ((index + 1) / count) * 100 : 100;
+
+  const host = portalContainer ?? document.body;
+
   return createPortal(
-    <div ref={rootRef} className={`${isDark ? 'dark' : ''} ${className ?? ''}`}>
+    <div
+      ref={(node) => {
+        rootRef.current = node;
+        topLayerRef.current = node;
+      }}
+      popover="manual"
+      className={`${isDark ? 'dark' : ''} ${className ?? ''}`}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        margin: 0,
+        padding: 0,
+        border: 0,
+        background: 'transparent',
+        width: '100vw',
+        height: '100vh',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        overflow: 'visible',
+      }}
+    >
       <AnimatePresence>
         <motion.div
           key="tour-layer"
-          className="fixed inset-0 z-[100]"
+          className="fixed inset-0 z-[200]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0 : 0.2 }}
+          transition={{ duration: reduce ? 0 : 0.22 }}
           aria-hidden={false}
           role="dialog"
           aria-modal="true"
@@ -278,17 +358,26 @@ export function Tour({
               style={{
                 boxShadow: `0 0 0 9999px ${overlayInk}`,
                 outline: isDark
-                  ? '1px solid rgba(255,255,255,0.26)'
-                  : '1px solid rgba(255,255,255,0.9)',
+                  ? '1.5px solid rgba(255,255,255,0.4)'
+                  : '1.5px solid rgba(17,24,39,0.75)',
                 outlineOffset: 2,
               }}
             >
-              <span
+              <motion.span
                 className="absolute inset-0 rounded-xl"
+                animate={
+                  reduce
+                    ? undefined
+                    : {
+                        opacity: [0.45, 0.9, 0.45],
+                        scale: [1, 1.025, 1],
+                      }
+                }
+                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
                 style={{
                   boxShadow: isDark
-                    ? '0 0 0 1px rgba(255,255,255,0.22), 0 8px 40px rgba(0,0,0,0.55)'
-                    : '0 0 0 1px rgba(0,0,0,0.08), 0 8px 40px rgba(0,0,0,0.18)',
+                    ? '0 0 0 2px rgba(255,255,255,0.28), 0 0 24px rgba(255,255,255,0.18)'
+                    : '0 0 0 2px rgba(17,24,39,0.2), 0 0 20px rgba(17,24,39,0.16)',
                 }}
               />
             </motion.div>
@@ -297,45 +386,74 @@ export function Tour({
               className="pointer-events-none absolute inset-0"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
+              transition={{ duration: reduce ? 0 : 0.25 }}
               style={{ background: overlayInk }}
             />
           )}
 
           <motion.div
             ref={cardRef}
-            className="absolute w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border p-4"
-            initial={reduce ? false : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1, left, top }}
+            className="absolute overflow-hidden rounded-2xl border p-4"
+            initial={reduce ? false : { opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0, left, top }}
+            exit={reduce ? undefined : { opacity: 0, scale: 0.96, y: 6 }}
             transition={reduce ? { duration: 0 } : SPRING}
             style={cardSurfaceStyle}
             onClick={(e) => {
               e.stopPropagation();
             }}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div
-                  className="mb-1 text-[10px] font-medium uppercase tracking-widest tabular-nums"
-                  style={{ color: bodyColor }}
-                >
-                  Step {index + 1} of {count}
-                </div>
-                <h3 className="text-[14px] font-semibold leading-snug">{step.title}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={skip}
-                aria-label="Close tour"
-                className="-mr-1 -mt-1 shrink-0 rounded-md p-1 transition-opacity hover:opacity-100"
-                style={{ color: mutedBtnColor, opacity: 0.8 }}
-              >
-                <IconX />
-              </button>
+            {/* Animated step progress rail */}
+            <div
+              className="absolute inset-x-0 top-0 h-[3px]"
+              style={{ backgroundColor: isDark ? '#27272a' : '#f4f4f5' }}
+              aria-hidden
+            >
+              <motion.div
+                className="h-full"
+                initial={false}
+                animate={{ width: `${String(progressPct)}%` }}
+                transition={
+                  reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28 }
+                }
+                style={{ backgroundColor: isDark ? '#fafafa' : '#09090b' }}
+              />
             </div>
 
-            <div className="mt-2 text-[13px] leading-relaxed" style={{ color: bodyColor }}>
-              {step.content}
-            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={index}
+                initial={reduce ? false : { opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? undefined : { opacity: 0, x: -10 }}
+                transition={{ duration: reduce ? 0 : 0.18, ease: 'easeOut' }}
+              >
+                <div className="flex items-start justify-between gap-3 pt-1">
+                  <div className="min-w-0">
+                    <div
+                      className="mb-1 text-[10px] font-medium uppercase tracking-widest tabular-nums"
+                      style={{ color: bodyColor }}
+                    >
+                      Step {index + 1} of {count}
+                    </div>
+                    <h3 className="text-[14px] font-semibold leading-snug">{step.title}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={skip}
+                    aria-label="Close tour"
+                    className="-mr-1 -mt-1 shrink-0 rounded-md p-1 transition-opacity hover:opacity-100"
+                    style={{ color: mutedBtnColor, opacity: 0.8 }}
+                  >
+                    <IconX />
+                  </button>
+                </div>
+
+                <div className="mt-2 text-[13px] leading-relaxed" style={{ color: bodyColor }}>
+                  {step.content}
+                </div>
+              </motion.div>
+            </AnimatePresence>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               {showProgress ? (
@@ -402,7 +520,7 @@ export function Tour({
         </motion.div>
       </AnimatePresence>
     </div>,
-    document.body,
+    host,
   );
 }
 

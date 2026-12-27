@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Icon } from '@astryxdesign/core/Icon';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { HStack } from '@astryxdesign/core/Stack';
@@ -8,7 +9,9 @@ import type { AppScreen } from '@/ui/state/app-state';
 
 /**
  * Compact guided journey bar showing where the user is in the Briefora workflow
- * (Chat → Review → Brief → Client Form → Changes) using Astryx SegmentedControl.
+ * (Chat → Review → Brief → Client Form → Changes).
+ * - Desktop/Tablet (>= 640px): Astryx SegmentedControl.
+ * - Mobile (< 640px): zero-horizontal-scroll DropdownMenu step picker + slim progress rail.
  * Governing spec: BP §8.1, Fig 2, §20.1.
  */
 
@@ -23,6 +26,7 @@ export interface WorkflowGuideBarProps {
 interface GuideStep {
   screen: AppScreen;
   label: string;
+  shortLabel: string;
   done: boolean;
 }
 
@@ -34,10 +38,11 @@ export function WorkflowGuideBar({
   onStartChat,
 }: WorkflowGuideBarProps) {
   const steps: GuideStep[] = [
-    { screen: 'request', label: '1. Chat', done: hasAnalysis },
+    { screen: 'request', label: '1. Chat', shortLabel: 'Chat', done: hasAnalysis },
     {
       screen: 'review',
       label: '2. Review',
+      shortLabel: 'Review',
       done:
         hasAnalysis &&
         (currentScreen === 'brief' ||
@@ -47,13 +52,16 @@ export function WorkflowGuideBar({
     {
       screen: 'brief',
       label: '3. Brief',
+      shortLabel: 'Brief',
       done: hasAnalysis && (currentScreen === 'client_link' || currentScreen === 'changes'),
     },
-    { screen: 'client_link', label: '4. Client Form', done: false },
-    { screen: 'changes', label: '5. Changes', done: false },
+    { screen: 'client_link', label: '4. Client Form', shortLabel: 'Client Form', done: false },
+    { screen: 'changes', label: '5. Changes', shortLabel: 'Changes', done: false },
   ];
 
-  const activeValue = steps.some((step) => step.screen === currentScreen) ? currentScreen : '';
+  const activeIdx = steps.findIndex((step) => step.screen === currentScreen);
+  const activeValue = activeIdx >= 0 ? currentScreen : '';
+  const activeStep = activeIdx >= 0 ? steps[activeIdx] : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,6 +88,19 @@ export function WorkflowGuideBar({
       onNavigate(target.screen);
     }
   };
+
+  const mobileMenuItems: DropdownMenuOption[] = steps.map((step) => {
+    const isActive = step.screen === activeValue;
+    return {
+      id: step.screen,
+      label: step.label,
+      description: isActive ? 'Current step' : step.done ? 'Done' : undefined,
+      icon: step.done ? <Icon icon="check" size="xsm" color="green" /> : undefined,
+      onClick: () => {
+        handleSelectStep(step.screen);
+      },
+    };
+  });
 
   const getNextAction = (): { hint: string; label: string; onClick: () => void } | null => {
     if (!hasAnalysis) {
@@ -143,53 +164,108 @@ export function WorkflowGuideBar({
   const nextAction = getNextAction();
 
   return (
-    <div
-      role="navigation"
-      aria-label="Project workflow steps"
-      className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2.5"
-    >
-      <div ref={scrollRef} className="min-w-0 max-w-full overflow-x-auto pb-0.5">
-        <SegmentedControl
-          value={activeValue}
-          onChange={handleSelectStep}
-          label="Project workflow steps"
-          size="sm"
-          layout="hug"
-          style={{ width: 'max-content', maxWidth: 'none' }}
+    <div role="navigation" aria-label="Project workflow steps" className="w-full min-w-0">
+      {/* Mobile (< 640px): clean zero-horizontal-scroll step picker + progress rail */}
+      <div className="flex w-full flex-col gap-2 sm:hidden">
+        <div className="flex w-full items-center justify-between gap-2">
+          <DropdownMenu
+            button={{
+              label: activeStep
+                ? `Step ${String(activeIdx + 1)}/5 · ${activeStep.shortLabel}`
+                : 'Workflow Steps (5)',
+              variant: 'secondary',
+              size: 'sm',
+            }}
+            placement="below"
+            alignment="start"
+            presentation="adaptive"
+            items={mobileMenuItems}
+          />
+
+          {nextAction ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              label={nextAction.label}
+              icon={<Icon icon="chevronRight" size="xsm" />}
+              onClick={nextAction.onClick}
+            />
+          ) : null}
+        </div>
+
+        <div
+          className="grid w-full grid-cols-5 gap-1.5"
+          aria-hidden="true"
+          title="Workflow progress"
         >
-          {steps.map((step) => {
-            const isActive = activeValue === step.screen;
+          {steps.map((step, idx) => {
+            const isActive = idx === activeIdx;
+            const isReached = step.done || isActive || (activeIdx >= 0 && idx < activeIdx);
             return (
-              <SegmentedControlItem
+              <span
                 key={step.screen}
-                value={step.screen}
-                label={step.label}
-                icon={
-                  step.done && !isActive ? (
-                    <Icon icon="check" size="xsm" color="green" />
-                  ) : undefined
-                }
+                className="h-1.5 rounded-full transition-colors duration-200"
+                style={{
+                  backgroundColor: isActive
+                    ? 'var(--color-accent, #111827)'
+                    : step.done
+                      ? '#16a34a'
+                      : isReached
+                        ? 'var(--color-border-emphasized, #94a3b8)'
+                        : 'var(--color-border-subtle, #e2e8f0)',
+                }}
               />
             );
           })}
-        </SegmentedControl>
+        </div>
       </div>
 
-      {nextAction ? (
-        <HStack gap={2} vAlign="center" wrap="wrap">
-          <Text type="supporting" color="secondary">
-            {nextAction.hint}
-          </Text>
-          <Button
-            type="button"
+      {/* Desktop & Tablet (>= 640px): Astryx SegmentedControl + contextual next step */}
+      <div className="hidden w-full min-w-0 flex-wrap items-center justify-between gap-2.5 sm:flex">
+        <div ref={scrollRef} className="min-w-0 max-w-full overflow-x-auto pb-0.5">
+          <SegmentedControl
+            value={activeValue}
+            onChange={handleSelectStep}
+            label="Project workflow steps"
             size="sm"
-            variant="secondary"
-            label={nextAction.label}
-            icon={<Icon icon="chevronRight" size="xsm" />}
-            onClick={nextAction.onClick}
-          />
-        </HStack>
-      ) : null}
+            layout="hug"
+            style={{ width: 'max-content', maxWidth: 'none' }}
+          >
+            {steps.map((step) => {
+              const isActive = activeValue === step.screen;
+              return (
+                <SegmentedControlItem
+                  key={step.screen}
+                  value={step.screen}
+                  label={step.label}
+                  icon={
+                    step.done && !isActive ? (
+                      <Icon icon="check" size="xsm" color="green" />
+                    ) : undefined
+                  }
+                />
+              );
+            })}
+          </SegmentedControl>
+        </div>
+
+        {nextAction ? (
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Text type="supporting" color="secondary">
+              {nextAction.hint}
+            </Text>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              label={nextAction.label}
+              icon={<Icon icon="chevronRight" size="xsm" />}
+              onClick={nextAction.onClick}
+            />
+          </HStack>
+        ) : null}
+      </div>
     </div>
   );
 }

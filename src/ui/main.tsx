@@ -9,6 +9,21 @@ import { App } from './App';
 
 registerDefaultDocumentAdapters();
 
+// Recover gracefully from stale Service Worker / lazy-chunk 404 errors after a new deploy.
+const PRELOAD_RELOAD_KEY = 'briefora_preload_reload_once';
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    if (sessionStorage.getItem(PRELOAD_RELOAD_KEY) === '1') {
+      return;
+    }
+    sessionStorage.setItem(PRELOAD_RELOAD_KEY, '1');
+  } catch {
+    // Ignore storage failures and fall through to reload.
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 if ('serviceWorker' in navigator) {
   registerSW({ immediate: true });
 }

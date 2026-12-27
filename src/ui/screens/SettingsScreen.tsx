@@ -202,7 +202,7 @@ function DeleteAllDataDialogContent({ onConfirm, onCancel }: DeleteAllDataDialog
             • All change orders, audit history, and scope traces
           </p>
           <p className="briefora-danger-dialog-item">
-            • Every per-project encryption key (crypto-shredded first)
+            • Every per-project encryption key (deleted first so saved text can never be unlocked)
           </p>
           <p className="briefora-danger-dialog-item">
             • Saved preferences, studio co-branding, and tour status
