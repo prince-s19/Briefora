@@ -13,6 +13,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { ClaimLabel } from '@/shared/schemas';
+import { BrieforaCombinationLogo, BrieforaWordmark } from '@/ui/components/BrieforaBrand';
 import { GlossyButton } from '@/ui/components/GlossyButton';
 import { LabelBadge } from '@/ui/components/LabelBadge';
 import {
@@ -434,12 +435,14 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 Free · No Login · Local-First PWA
               </p>
 
-              <p
-                data-gsap="hero-brand"
-                className="m-0 mb-4 text-center text-[clamp(3.25rem,9vw,6.25rem)] leading-[0.95] font-bold tracking-[-0.05em] text-primary"
-              >
-                Briefora
-              </p>
+              <div data-gsap="hero-brand" className="mb-5 flex w-full justify-center">
+                <span className="inline-flex sm:hidden">
+                  <BrieforaWordmark height={68} alt="Briefora" />
+                </span>
+                <span className="hidden sm:inline-flex">
+                  <BrieforaWordmark height={108} alt="Briefora" />
+                </span>
+              </div>
 
               <h1
                 data-gsap="hero-line"
@@ -964,10 +967,13 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
           {/* ---------------------------------------------------------------- */}
           <footer className="border-t border-border py-8">
             <div className="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
-              <div className="flex flex-wrap items-center justify-center gap-4 sm:justify-start">
-                <Text type="supporting" color="secondary" className="font-mono text-xs">
-                  Briefora · Local-first brief &amp; scope verifier
-                </Text>
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start sm:gap-4">
+                <div className="flex items-center gap-2.5">
+                  <BrieforaCombinationLogo height={22} alt="Briefora" />
+                  <Text type="supporting" color="secondary" className="font-mono text-xs">
+                    · Local-first brief &amp; scope verifier
+                  </Text>
+                </div>
                 <Button
                   label="See how it works"
                   variant="ghost"

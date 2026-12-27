@@ -150,9 +150,70 @@ export async function updateProject(
 
 /**
  * F02: deleteProject — Permanently deletes a project via crypto-shredding (keyring entry deleted first).
+ * Also crypto-shreds companion governed change-order/audit-chain and scope-trace IndexedDB stores.
  */
 export async function deleteProject(store: BrieforaStore, projectId: string): Promise<void> {
   await store.deleteProject(projectId);
+  if (typeof globalThis.indexedDB !== 'undefined') {
+    const [{ cryptoShredGovernedProjectData }, { deleteProjectTraces }] = await Promise.all([
+      import('./governed-changes'),
+      import('./scope-agent'),
+    ]);
+    await Promise.all([cryptoShredGovernedProjectData(projectId), deleteProjectTraces(projectId)]);
+  }
+}
+
+const BRIEF_COMPANION_DBS = ['briefora-governed-db', 'briefora-scope-traces-db'] as const;
+
+function deleteIndexedDbByName(dbName: string): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const request = globalThis.indexedDB.deleteDatabase(dbName);
+      request.onsuccess = () => {
+        resolve();
+      };
+      request.onerror = () => {
+        resolve();
+      };
+      request.onblocked = () => {
+        resolve();
+      };
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/**
+ * Permanently wipes ALL local Briefora data on this device:
+ * 1. Crypto-shreds every project (destroying non-extractable keys first, then rows).
+ * 2. Deletes companion encrypted IndexedDB databases (`briefora-governed-db`, `briefora-scope-traces-db`).
+ * 3. Clears `localStorage` and `sessionStorage` (preferences, co-branding, tour flag).
+ * Data cannot be recovered after this operation completes.
+ */
+export async function deleteAllLocalData(store: BrieforaStore): Promise<void> {
+  const projects = await store.listProjects();
+  for (const project of projects) {
+    await deleteProject(store, project.id);
+  }
+
+  if (typeof globalThis.indexedDB !== 'undefined') {
+    await Promise.all(BRIEF_COMPANION_DBS.map((name) => deleteIndexedDbByName(name)));
+    // Delete primary DB last after all per-project keys and rows have been crypto-shredded.
+    await deleteIndexedDbByName('briefora-db');
+  }
+
+  try {
+    globalThis.localStorage.clear();
+  } catch {
+    // Ignore storage access errors in restricted browser contexts.
+  }
+
+  try {
+    globalThis.sessionStorage.clear();
+  } catch {
+    // Ignore storage access errors in restricted browser contexts.
+  }
 }
 
 /**

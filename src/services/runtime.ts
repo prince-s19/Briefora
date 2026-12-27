@@ -1,4 +1,26 @@
 import type { DexieOptions } from 'dexie';
+import {
+  DEFAULT_EXPORT_DOCUMENT_OPTIONS,
+  OUT_OF_SCOPE_DISPOSITION,
+  buildOfflineAuditQrPayload,
+  buildWhatsAppBriefTemplate,
+  computeScopeHealthCounts,
+  deriveProposalSummary,
+  detectIndicScripts,
+  extractUnresolvedRisks,
+  getBilingualSectionLabels,
+  resolveEffectiveBilingualLang,
+  runExportPreFlightPiiCheck,
+  type BilingualSecondLanguage,
+  type CoBrandingConfig,
+  type ExportAudienceMode,
+  type ExportConfidenceEntry,
+  type ExportDocumentOptions,
+  type ExportDroppedClaim,
+  type ExportPreFlightPiiResult,
+  type ProvenanceEntry,
+  type WhatsAppBriefInput,
+} from '@/core/export-enhancements';
 import type { EncryptedPayload } from '@/infra/crypto';
 import { createDefaultExporterHooks, createDefaultParserHooks } from '@/infra/document-adapters';
 import {
@@ -7,9 +29,12 @@ import {
   exportBriefToMarkdown,
   exportBriefToPdf,
   exportBriefToPlainText,
+  exportChangeOrderToPdf,
   exportEvidencePackToPdf,
   formatEvidencePackMarkdown,
   registerDocumentExporters,
+  type ChangeOrderApproverEntry,
+  type ChangeOrderDocument,
   type ComposedBriefDocument,
   type DocumentExporterHooks,
   type EvidencePackDocument,
@@ -40,6 +65,16 @@ import {
   type SnapshotClaimEntry,
   type SnapshotSource,
 } from '@/infra/store';
+import {
+  CO_BRANDING_STORAGE_KEY,
+  MAX_STUDIO_LOGO_BYTES,
+  MAX_STUDIO_NAME_LENGTH,
+  PNG_DATA_URL_PREFIX,
+  clearCoBrandingConfig,
+  readCoBrandingConfig,
+  validateStudioLogoFile,
+  writeCoBrandingConfig,
+} from './co-branding';
 
 /**
  * UI runtime bridge over infrastructure store, parsers, and exporters (Fig 10).
@@ -48,12 +83,35 @@ import {
  */
 
 export {
+  CO_BRANDING_STORAGE_KEY,
+  DEFAULT_EXPORT_DOCUMENT_OPTIONS,
   ExporterNotAvailableError,
+  MAX_STUDIO_LOGO_BYTES,
+  MAX_STUDIO_NAME_LENGTH,
+  OUT_OF_SCOPE_DISPOSITION,
+  PNG_DATA_URL_PREFIX,
   ParserNotAvailableError,
+  buildOfflineAuditQrPayload,
+  buildWhatsAppBriefTemplate,
+  clearCoBrandingConfig,
+  computeScopeHealthCounts,
+  deriveProposalSummary,
+  detectIndicScripts,
+  extractUnresolvedRisks,
+  getBilingualSectionLabels,
+  resolveEffectiveBilingualLang,
+  readCoBrandingConfig,
+  runExportPreFlightPiiCheck,
+  validateStudioLogoFile,
+  writeCoBrandingConfig,
   type AuditEventType,
+  type BilingualSecondLanguage,
   type BinaryFileLike,
   type BrieforaStore,
+  type ChangeOrderApproverEntry,
+  type ChangeOrderDocument,
   type ChangeRequestStatus,
+  type CoBrandingConfig,
   type ComposedBriefDocument,
   type DecryptedAuditEvent,
   type DecryptedChangeRequest,
@@ -67,10 +125,17 @@ export {
   type EditSignals,
   type EncryptedPayload,
   type EvidencePackDocument,
+  type ExportAudienceMode,
+  type ExportConfidenceEntry,
+  type ExportDocumentOptions,
+  type ExportDroppedClaim,
+  type ExportPreFlightPiiResult,
   type ImportedRequestPayload,
+  type ProvenanceEntry,
   type RequestSourceType,
   type SnapshotClaimEntry,
   type SnapshotSource,
+  type WhatsAppBriefInput,
   type WhatsAppParseResult,
 };
 
@@ -137,22 +202,31 @@ export async function parseUploadedRequestFile(
 /**
  * F14: exportBriefMarkdownText — Formats a composed brief as Markdown.
  */
-export function exportBriefMarkdownText(brief: ComposedBriefDocument): string {
-  return exportBriefToMarkdown(brief);
+export function exportBriefMarkdownText(
+  brief: ComposedBriefDocument,
+  options?: Partial<ExportDocumentOptions>,
+): string {
+  return exportBriefToMarkdown(brief, options);
 }
 
 /**
  * F13: exportBriefPlainText — Formats a composed brief as clipboard/WhatsApp plain text.
  */
-export function exportBriefPlainText(brief: ComposedBriefDocument): string {
-  return exportBriefToPlainText(brief);
+export function exportBriefPlainText(
+  brief: ComposedBriefDocument,
+  options?: Partial<ExportDocumentOptions>,
+): string {
+  return exportBriefToPlainText(brief, options);
 }
 
 /**
  * F21: formatEvidenceMarkdown — Formats an evidence pack as Markdown.
  */
-export function formatEvidenceMarkdown(pack: EvidencePackDocument): string {
-  return formatEvidencePackMarkdown(pack);
+export function formatEvidenceMarkdown(
+  pack: EvidencePackDocument,
+  options?: Partial<ExportDocumentOptions>,
+): string {
+  return formatEvidencePackMarkdown(pack, options);
 }
 
 /**
@@ -161,8 +235,43 @@ export function formatEvidenceMarkdown(pack: EvidencePackDocument): string {
 export async function exportEvidencePdf(
   pack: EvidencePackDocument,
   hooks?: DocumentExporterHooks,
+  options?: Partial<ExportDocumentOptions>,
 ): Promise<Uint8Array> {
-  return exportEvidencePackToPdf(pack, hooks);
+  return exportEvidencePackToPdf(pack, hooks, options);
+}
+
+/**
+ * F21: exportEvidencePackDocument — Exports an evidence pack PDF with filename and MIME metadata.
+ */
+export async function exportEvidencePackDocument(
+  pack: EvidencePackDocument,
+  options?: Partial<ExportDocumentOptions>,
+  hooks?: DocumentExporterHooks,
+): Promise<ExportedBriefFile> {
+  const baseName = sanitizeFilenameBase(pack.projectName);
+  const bytes = await exportEvidencePackToPdf(pack, hooks, options);
+  return {
+    filename: `${baseName}-evidence.pdf`,
+    mimeType: 'application/pdf',
+    content: bytes,
+  };
+}
+
+/**
+ * F28: exportChangeOrderPdf — Exports a governed change order PDF with watermark, QR, and options.
+ */
+export async function exportChangeOrderPdf(
+  order: ChangeOrderDocument,
+  options?: Partial<ExportDocumentOptions>,
+  hooks?: DocumentExporterHooks,
+): Promise<ExportedBriefFile> {
+  const baseName = sanitizeFilenameBase(order.id);
+  const bytes = await exportChangeOrderToPdf(order, options, hooks);
+  return {
+    filename: `${baseName}-change-order.pdf`,
+    mimeType: 'application/pdf',
+    content: bytes,
+  };
 }
 
 function sanitizeFilenameBase(title: string): string {
@@ -181,6 +290,7 @@ export async function exportBriefDocument(
   format: BriefExportFormat,
   brief: ComposedBriefDocument,
   hooks?: DocumentExporterHooks,
+  options?: Partial<ExportDocumentOptions>,
 ): Promise<ExportedBriefFile> {
   const baseName = sanitizeFilenameBase(brief.projectTitle);
 
@@ -188,7 +298,7 @@ export async function exportBriefDocument(
     return {
       filename: `${baseName}.md`,
       mimeType: 'text/markdown;charset=utf-8',
-      content: exportBriefToMarkdown(brief),
+      content: exportBriefToMarkdown(brief, options),
     };
   }
 
@@ -196,12 +306,12 @@ export async function exportBriefDocument(
     return {
       filename: `${baseName}.txt`,
       mimeType: 'text/plain;charset=utf-8',
-      content: exportBriefToPlainText(brief),
+      content: exportBriefToPlainText(brief, options),
     };
   }
 
   if (format === 'docx') {
-    const bytes = await exportBriefToDocx(brief, hooks);
+    const bytes = await exportBriefToDocx(brief, hooks, options);
     return {
       filename: `${baseName}.docx`,
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -209,7 +319,7 @@ export async function exportBriefDocument(
     };
   }
 
-  const bytes = await exportBriefToPdf(brief, hooks);
+  const bytes = await exportBriefToPdf(brief, hooks, options);
   return {
     filename: `${baseName}.pdf`,
     mimeType: 'application/pdf',

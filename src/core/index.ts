@@ -12,6 +12,103 @@ export * from './brief';
 export * from './questions';
 export * from './scope';
 
+// Round 3 Stage 2 pure modules (F28–F35) — explicit named re-exports (Fig 10)
+export {
+  GENESIS_HASH,
+  AUDIT_BUNDLE_VERSION,
+  canonicalizeJson,
+  hashTextSha256,
+  computeAuditEntryHash,
+  appendNextAuditEntry,
+  appendAuditEntry,
+  verifyAuditChain,
+  verifyApprovedTextHash,
+  exportAuditChainBundle,
+  verifyExportedAuditChainOffline,
+  type AuditChainEntry,
+  type AppendAuditEntryInput,
+  type AuditChainVerificationResult,
+  type ApprovedTextHashVerificationResult,
+  type AuditChainExportBundle,
+} from './audit-chain';
+export {
+  SINGLE_DEVICE_LIMITATION_NOTE,
+  ACTION_TARGET_STATE,
+  ALLOWED_TRANSITIONS,
+  computeGovernedChangeAmount,
+  isTransitionAllowed,
+  createDraftChangeOrder,
+  transitionChangeOrder,
+  checkApprovedChangeOrderIntegrity,
+  type ChangeOrderState,
+  type ChangeOrderActionType,
+  type ChangeOrderApprover,
+  type GovernedChangeOrder,
+  type CreateDraftChangeOrderInput,
+  type ChangeOrderAction,
+  type ChangeOrderRefusalCode,
+  type ChangeOrderRefusalRecord,
+  type ChangeOrderTransitionResult,
+} from './change-order-fsm';
+export {
+  CONFIDENCE_UNCALIBRATED_NOTE,
+  evaluateScopePolicy,
+  formatConfidenceWithThreshold,
+  type ScopeRiskLevel,
+  type ScopePolicyDecision,
+  type ScopePolicyRuleNumber,
+  type ScopePolicyInput,
+  type ScopePolicyResult,
+} from './scope-policy';
+export {
+  SCOPE_AGENT_STEPS,
+  SCOPE_AGENT_MAX_TOOL_CALLS,
+  STEP_TOOL_ALLOWLIST,
+  runScopeAgent,
+  replayScopeRun,
+  type ScopeAgentStep,
+  type ScopeTraceStatus,
+  type ScopeStopReason,
+  type ScopeTraceRecord,
+  type ScopePricingSummary,
+  type ScopeAgentRun,
+  type ScopeReplayResult,
+  type ScopeAgentInput,
+  type ScopeToolCallSpec,
+  type ScopeAgentOptions,
+} from './scope-agent';
+export {
+  maskIntakeMessage,
+  maskIntakeMessages,
+  decodeUtf8Bytes,
+  isBinaryPayload,
+  readTextPayload,
+  type IntakeChannel,
+  type NormalizedIntakeMessage,
+  type IntakeErrorCode,
+  type IntakeParseError,
+  type IntakeParseResult,
+} from './intake/types';
+export { parseSlackExport, type ParseSlackExportOptions } from './intake/slack';
+export { parseEml, parseMbox, parseIntakeInput, type ParseEmlOptions } from './intake/email';
+export {
+  TicketPackStateSchema,
+  TicketPackApproverSchema,
+  TicketPackSourceRefSchema,
+  TicketPackV1Schema,
+  JIRA_CSV_HEADERS,
+  validateTicketPackV1,
+  buildTicketExportPack,
+  formatTicketPackJiraCsv,
+  type TicketPackState,
+  type TicketPackApprover,
+  type TicketPackSourceRef,
+  type TicketPackV1,
+  type TicketPackValidationResult,
+  type BuildTicketExportPackInput,
+  type JiraCsvOptions,
+} from './ticket-export';
+
 import type { SupportedLanguage } from '@/shared/schemas';
 import { composeBrief, type BriefDocument } from './brief';
 import { extractPoints } from './extract';

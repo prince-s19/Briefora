@@ -37,6 +37,119 @@ function buildRomanisedTermSet(entries: readonly RawLexiconItem[]): Set<string> 
 const TANGLISH_TERMS = buildRomanisedTermSet(tanglishLexicon);
 const HINGLISH_TERMS = buildRomanisedTermSet(hinglishLexicon);
 
+// High-precision romanised grammar/function words used solely for per-sentence language
+// detection (WP-5). These do NOT trigger Unclear/Confirmed labelling rules.
+const TANGLISH_MARKERS: ReadonlySet<string> = new Set([
+  'ku',
+  'naanga',
+  'namma',
+  'enga',
+  'unga',
+  'kitta',
+  'iruku',
+  'irukku',
+  'irukum',
+  'irukkum',
+  'anupuvom',
+  'anupuren',
+  'panna',
+  'pannalam',
+  'pannanum',
+  'pannunga',
+  'venum',
+  'venam',
+  'vaynum',
+  'la',
+  'oda',
+  'kooda',
+  'romba',
+  'konjam',
+  'illa',
+  'illai',
+  'thaan',
+  'dhan',
+  'oru',
+  'indha',
+  'andha',
+  'eppo',
+  'aana',
+  'aprom',
+  'appuram',
+  'mattum',
+  'podhum',
+  'sollunga',
+  'varum',
+  'kudukuren',
+  'kodukuren',
+  'paarkalam',
+  'mudiyum',
+  'vendaam',
+]);
+
+const HINGLISH_MARKERS: ReadonlySet<string> = new Set([
+  'aur',
+  'hai',
+  'hain',
+  'pe',
+  'bhejenge',
+  'bhejna',
+  'bhej',
+  'dega',
+  'degi',
+  'denge',
+  'dijiye',
+  'nahi',
+  'nahin',
+  'mein',
+  'mera',
+  'meri',
+  'mere',
+  'hamara',
+  'humara',
+  'hamari',
+  'humari',
+  'aapka',
+  'aapki',
+  'kya',
+  'kab',
+  'kaise',
+  'karna',
+  'karo',
+  'karke',
+  'karein',
+  'wala',
+  'wali',
+  'bhi',
+  'toh',
+  'bahut',
+  'thoda',
+  'abhi',
+  'baad',
+  'saath',
+  'liye',
+  'hoga',
+  'hogi',
+  'honge',
+  'chahiye',
+  'chaiye',
+  'rakhna',
+  'milega',
+  'milegi',
+  'zaroor',
+  'bilkul',
+]);
+
+function countMarkerHits(sentence: string, markers: ReadonlySet<string>): number {
+  const tokens = sentence.toLowerCase().match(/[a-z]+/g) ?? [];
+  let hits = 0;
+  for (const token of tokens) {
+    if (markers.has(token)) {
+      hits += 1;
+    }
+  }
+  return hits;
+}
+
 const ABBREVIATIONS = new Set([
   'mr',
   'mrs',
@@ -117,8 +230,10 @@ export function detectLanguage(
     return defaultLanguage;
   }
 
-  const tanglishHits = countRomanisedHits(sentence, TANGLISH_TERMS);
-  const hinglishHits = countRomanisedHits(sentence, HINGLISH_TERMS);
+  const tanglishHits =
+    countRomanisedHits(sentence, TANGLISH_TERMS) + countMarkerHits(sentence, TANGLISH_MARKERS);
+  const hinglishHits =
+    countRomanisedHits(sentence, HINGLISH_TERMS) + countMarkerHits(sentence, HINGLISH_MARKERS);
 
   if (tanglishHits > hinglishHits && tanglishHits > 0) {
     return 'tanglish';

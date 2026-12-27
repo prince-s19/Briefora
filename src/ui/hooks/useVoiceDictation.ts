@@ -204,7 +204,9 @@ export function useVoiceDictation({
   volumeRef,
   onError,
 }: UseVoiceDictationOptions): UseSpeechRecognitionReturn {
-  const [isSupported, setIsSupported] = useState<boolean>(() => getSpeechRecognitionCtor() !== null);
+  const [isSupported, setIsSupported] = useState<boolean>(
+    () => getSpeechRecognitionCtor() !== null,
+  );
   const [isListening, setIsListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [volume, setVolume] = useState(0);
@@ -317,112 +319,113 @@ export function useVoiceDictation({
       if (meterRef.current || typeof navigator === 'undefined') {
         return;
       }
-    const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
-    if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
-      return;
-    }
-    void mediaDevices
-      .getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      })
-      .then((stream) => {
-        if (!wantsListeningRef.current || activeRunIdRef.current !== runId) {
-          for (const track of stream.getTracks()) {
-            track.stop();
-          }
-          return;
-        }
-        const win = window as unknown as {
-          AudioContext?: typeof AudioContext;
-          webkitAudioContext?: typeof AudioContext;
-        };
-        const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
-        if (!AudioCtx) {
-          for (const track of stream.getTracks()) {
-            track.stop();
-          }
-          return;
-        }
-        const ctx = new AudioCtx();
-        if (ctx.state === 'suspended') {
-          void ctx.resume();
-        }
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.65;
-        source.connect(analyser);
-
-        const freqData = new Uint8Array(analyser.frequencyBinCount);
-        const timeData = new Uint8Array(analyser.frequencyBinCount);
-
-        const tick = (now: number) => {
+      const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
+      if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+        return;
+      }
+      void mediaDevices
+        .getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        })
+        .then((stream) => {
           if (!wantsListeningRef.current || activeRunIdRef.current !== runId) {
-            return;
-          }
-          analyser.getByteTimeDomainData(timeData);
-          analyser.getByteFrequencyData(freqData);
-
-          let sumSq = 0;
-          for (let i = 0; i < timeData.length; i++) {
-            const centered = ((timeData[i] ?? 128) - 128) / 128;
-            sumSq += centered * centered;
-          }
-          const rms = Math.sqrt(sumSq / timeData.length);
-          const boosted = Math.min(1, rms * 3.8);
-          const prev = smoothLevelRef.current;
-          const smoothed = boosted > prev ? prev + (boosted - prev) * 0.45 : prev + (boosted - prev) * 0.16;
-          smoothLevelRef.current = smoothed;
-
-          if (callbacksRef.current.volumeRef) {
-            callbacksRef.current.volumeRef.current = smoothed;
-          }
-
-          if (now - lastBandCommitRef.current >= BAND_UPDATE_INTERVAL_MS) {
-            lastBandCommitRef.current = now;
-            const splits = [3, 6, 12, 22, freqData.length];
-            const nextBands: number[] = [];
-            let startIdx = 1;
-            for (const endIdx of splits) {
-              let bandSum = 0;
-              const count = Math.max(1, endIdx - startIdx);
-              for (let j = startIdx; j < endIdx; j++) {
-                bandSum += (freqData[j] ?? 0) / 255;
-              }
-              nextBands.push(Math.min(1, (bandSum / count) * 1.4));
-              startIdx = endIdx;
-            }
-            setVolume(smoothed);
-            setBands(nextBands);
-            setRawBands(nextBands);
-          }
-
-          rafRef.current = requestAnimationFrame(tick);
-        };
-
-        meterRef.current = {
-          cleanup: () => {
-            source.disconnect();
             for (const track of stream.getTracks()) {
               track.stop();
             }
-            void ctx.close().catch(() => {
-              // Best-effort AudioContext shutdown.
-            });
-          },
-        };
-        rafRef.current = requestAnimationFrame(tick);
-      })
-      .catch(() => {
-        // Meter is strictly visual; fall back to lightweight pulse so SpeechRecognition continues uninterrupted.
-        if (wantsListeningRef.current && activeRunIdRef.current === runId) {
-          startMobilePulse(runId);
-        }
-      });
+            return;
+          }
+          const win = window as unknown as {
+            AudioContext?: typeof AudioContext;
+            webkitAudioContext?: typeof AudioContext;
+          };
+          const AudioCtx = win.AudioContext ?? win.webkitAudioContext;
+          if (!AudioCtx) {
+            for (const track of stream.getTracks()) {
+              track.stop();
+            }
+            return;
+          }
+          const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            void ctx.resume();
+          }
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.65;
+          source.connect(analyser);
+
+          const freqData = new Uint8Array(analyser.frequencyBinCount);
+          const timeData = new Uint8Array(analyser.frequencyBinCount);
+
+          const tick = (now: number) => {
+            if (!wantsListeningRef.current || activeRunIdRef.current !== runId) {
+              return;
+            }
+            analyser.getByteTimeDomainData(timeData);
+            analyser.getByteFrequencyData(freqData);
+
+            let sumSq = 0;
+            for (let i = 0; i < timeData.length; i++) {
+              const centered = ((timeData[i] ?? 128) - 128) / 128;
+              sumSq += centered * centered;
+            }
+            const rms = Math.sqrt(sumSq / timeData.length);
+            const boosted = Math.min(1, rms * 3.8);
+            const prev = smoothLevelRef.current;
+            const smoothed =
+              boosted > prev ? prev + (boosted - prev) * 0.45 : prev + (boosted - prev) * 0.16;
+            smoothLevelRef.current = smoothed;
+
+            if (callbacksRef.current.volumeRef) {
+              callbacksRef.current.volumeRef.current = smoothed;
+            }
+
+            if (now - lastBandCommitRef.current >= BAND_UPDATE_INTERVAL_MS) {
+              lastBandCommitRef.current = now;
+              const splits = [3, 6, 12, 22, freqData.length];
+              const nextBands: number[] = [];
+              let startIdx = 1;
+              for (const endIdx of splits) {
+                let bandSum = 0;
+                const count = Math.max(1, endIdx - startIdx);
+                for (let j = startIdx; j < endIdx; j++) {
+                  bandSum += (freqData[j] ?? 0) / 255;
+                }
+                nextBands.push(Math.min(1, (bandSum / count) * 1.4));
+                startIdx = endIdx;
+              }
+              setVolume(smoothed);
+              setBands(nextBands);
+              setRawBands(nextBands);
+            }
+
+            rafRef.current = requestAnimationFrame(tick);
+          };
+
+          meterRef.current = {
+            cleanup: () => {
+              source.disconnect();
+              for (const track of stream.getTracks()) {
+                track.stop();
+              }
+              void ctx.close().catch(() => {
+                // Best-effort AudioContext shutdown.
+              });
+            },
+          };
+          rafRef.current = requestAnimationFrame(tick);
+        })
+        .catch(() => {
+          // Meter is strictly visual; fall back to lightweight pulse so SpeechRecognition continues uninterrupted.
+          if (wantsListeningRef.current && activeRunIdRef.current === runId) {
+            startMobilePulse(runId);
+          }
+        });
     },
     [startMobilePulse],
   );
@@ -531,11 +534,7 @@ export function useVoiceDictation({
           return;
         }
 
-        const msg = formatSpeechErrorMessage(
-          event.error,
-          callbacksRef.current.lang,
-          event.message,
-        );
+        const msg = formatSpeechErrorMessage(event.error, callbacksRef.current.lang, event.message);
         if (msg !== null) {
           callbacksRef.current.onError?.(msg);
         }

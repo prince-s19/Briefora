@@ -1,18 +1,24 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Copy,
+  FileText,
+  FolderKanban,
+  FolderPlus,
+  Plus,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { Item } from '@astryxdesign/core/Item';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
 import { reconstructAnalysisResult, type AnalyzeRequestResult } from '@/services/analysis';
 import { loadProjectHistory, type ProjectHistoryData } from '@/services/project';
@@ -22,7 +28,8 @@ import {
   type DecryptedProject,
   type DecryptedRequest,
 } from '@/services/runtime';
-import { PlusIcon } from '@/ui/components/NavIcons';
+import { BentoPageHeader } from '@/ui/components/BentoKit';
+import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 
 export interface ChatHistoryScreenProps {
   store: BrieforaStore;
@@ -46,10 +53,26 @@ function formatDate(timestamp: number): string {
   });
 }
 
+function getSourceLabel(sourceType: string): string {
+  switch (sourceType.toLowerCase()) {
+    case 'whatsapp':
+      return 'WhatsApp';
+    case 'pdf':
+      return 'PDF';
+    case 'docx':
+      return 'DOCX';
+    case 'paste':
+      return 'Pasted text';
+    default:
+      return sourceType;
+  }
+}
+
 /**
  * Encrypted Chat History archive (works for both independent General Chats and
- * project-scoped Chat History). Includes an Astryx DropdownMenu to copy/add any
- * saved chat into any user project at any time (BP §15.1, §15.2; Fig 8, Fig 9).
+ * project-scoped Chat History). Includes an Astryx DropdownMenu to attach/copy any
+ * saved chat into any user project at any time.
+ * Governing spec: docs/ui-redesign-brief.md; BP §15.1, §15.2, §20.1; Fig 8, Fig 9, Fig 10.
  */
 export function ChatHistoryScreen({
   store,
@@ -62,7 +85,6 @@ export function ChatHistoryScreen({
   onAddToProject,
   onCreateProjectForChat,
 }: ChatHistoryScreenProps) {
-  const sectionId = useId();
   const [history, setHistory] = useState<ProjectHistoryData | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +144,7 @@ export function ChatHistoryScreen({
       id: target.id,
       label: target.name,
       description: target.client_label,
-      icon: <Icon icon="viewColumns" size="sm" />,
+      icon: <FolderKanban size={15} aria-hidden="true" />,
       onClick: () => {
         if (!onAddToProject) {
           return;
@@ -151,7 +173,7 @@ export function ChatHistoryScreen({
         id: 'create-new-project',
         label: 'New Project',
         description: 'Create a project and copy this chat into it',
-        icon: <Icon icon={PlusIcon} size="sm" />,
+        icon: <Plus size={15} aria-hidden="true" />,
         onClick: () => {
           onCreateProjectForChat(req);
         },
@@ -165,58 +187,96 @@ export function ChatHistoryScreen({
     (onAddToProject !== undefined && targetProjects.length > 0) ||
     onCreateProjectForChat !== undefined;
 
-  return (
-    <VStack
-      as="section"
-      gap={5}
-      maxWidth={960}
-      width="100%"
-      className="mx-auto"
-      aria-labelledby={`${sectionId}-heading`}
-    >
-      <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
-        <VStack gap={0.5}>
-          <HStack gap={2} vAlign="center">
-            <Heading level={2} id={`${sectionId}-heading`}>
-              {isGeneral ? 'Chat History' : `Chat History — ${project.name}`}
-            </Heading>
-            <Badge label={history?.requests.length ?? 0} variant="info" />
-          </HStack>
-          <Text type="supporting" color="secondary">
-            {isGeneral
-              ? 'Independent chats saved privately on this device. Add any chat to a project anytime using "Add to project".'
-              : 'Every client message, PDF, DOCX, and WhatsApp chat saved strictly inside this project.'}
-          </Text>
-        </VStack>
+  const totalCount = history?.requests.length ?? 0;
 
-        <Button
-          label="New Chat"
-          variant="primary"
-          icon={<Icon icon={PlusIcon} size="sm" />}
-          onClick={onStartNewChat}
-        />
-      </HStack>
+  return (
+    <section
+      className="bento-page"
+      aria-label={isGeneral ? 'Independent Chats' : `Chat History for ${project.name}`}
+    >
+      <BentoPageHeader
+        eyebrow={isGeneral ? 'General Workspace' : 'Project Archive'}
+        title={isGeneral ? 'Independent Chats' : project.name}
+        badge={<Badge label={totalCount} variant="info" />}
+        subtitle={
+          isGeneral
+            ? 'Independent chats saved privately on this device. Attach any chat to a project anytime.'
+            : 'Every client message, PDF, DOCX, and WhatsApp chat saved strictly inside this project.'
+        }
+        actions={
+          <Button
+            type="button"
+            label="New Chat"
+            variant="primary"
+            icon={<Plus size={16} aria-hidden="true" />}
+            onClick={onStartNewChat}
+          />
+        }
+      />
 
       {error ? <Banner status="error" role="alert" title={error} collapsible={false} /> : null}
       {notice ? <Banner status="success" role="status" title={notice} collapsible={false} /> : null}
 
-      <TextInput
-        label={isGeneral ? 'Search chats' : 'Search project chats'}
-        value={searchQuery}
-        width="100%"
-        placeholder="Filter by message text or source (pdf, docx, whatsapp, paste)…"
-        onChange={setSearchQuery}
-      />
+      {history !== null && (totalCount > 0 || searchQuery.trim().length > 0) ? (
+        <div
+          className="bento-card bento-tone-neutral"
+          style={{
+            padding: '12px 16px',
+            borderTopWidth: 1.5,
+          }}
+        >
+          <HStack gap={2} vAlign="end" wrap="nowrap" width="100%">
+            <span
+              className="bento-icon-chip"
+              aria-hidden="true"
+              style={{ width: 36, height: 36, marginBottom: 1 }}
+            >
+              <Search size={16} />
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <TextInput
+                label={isGeneral ? 'Search chats' : 'Search project chats'}
+                value={searchQuery}
+                width="100%"
+                placeholder="Filter by message text or source (pdf, docx, whatsapp, paste)…"
+                onChange={setSearchQuery}
+              />
+            </div>
+            {searchQuery.trim().length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                icon={<X size={15} aria-hidden="true" />}
+                label="Clear"
+                onClick={() => {
+                  setSearchQuery('');
+                }}
+              />
+            ) : null}
+          </HStack>
+        </div>
+      ) : null}
 
       {history === null ? (
-        <VStack gap={3} aria-label="Loading chat history">
-          <Skeleton height={88} width="100%" radius={2} index={0} />
-          <Skeleton height={88} width="100%" radius={2} index={1} />
-          <Skeleton height={88} width="100%" radius={2} index={2} />
+        <VStack gap={3} role="status" aria-label="Loading chat history">
+          <div className="bento-card bento-tone-neutral">
+            <Skeleton height={104} width="100%" radius={2} index={0} />
+          </div>
+          <div className="bento-card bento-tone-neutral">
+            <Skeleton height={104} width="100%" radius={2} index={1} />
+          </div>
+          <div className="bento-card bento-tone-neutral">
+            <Skeleton height={104} width="100%" radius={2} index={2} />
+          </div>
         </VStack>
       ) : filteredRequests.length === 0 ? (
-        <Card padding={6}>
+        <div
+          className={`bento-card ${searchQuery.trim().length > 0 ? 'bento-tone-neutral' : 'bento-tone-blue'}`}
+          style={{ padding: '28px 24px' }}
+        >
           <EmptyState
+            icon={searchQuery.trim().length === 0 ? <BrieforaSymbol size={40} alt="" /> : undefined}
             title={
               searchQuery.trim().length > 0
                 ? 'No chats match your search'
@@ -228,64 +288,117 @@ export function ChatHistoryScreen({
               searchQuery.trim().length > 0
                 ? 'Try clearing the search box to see all saved chats.'
                 : isGeneral
-                  ? 'Start a chat to analyze any client request without picking a project. You can organize it into a project anytime.'
+                  ? 'Start a chat to analyze any client request without picking a project. You can attach it to a project anytime.'
                   : 'Start a chat to analyze a client request. Each run is encrypted and stored here automatically.'
             }
             actions={
-              <Button
-                label="New Chat"
-                variant="primary"
-                icon={<Icon icon={PlusIcon} size="sm" />}
-                onClick={onStartNewChat}
-              />
+              searchQuery.trim().length > 0 ? (
+                <Button
+                  type="button"
+                  label="Clear search"
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery('');
+                  }}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  label="Start New Chat"
+                  variant="primary"
+                  icon={<Plus size={16} aria-hidden="true" />}
+                  onClick={onStartNewChat}
+                />
+              )
             }
           />
-        </Card>
+        </div>
       ) : (
-        <VStack gap={3}>
+        <VStack gap={3} width="100%">
           {filteredRequests.map((req) => {
             const claims = history.claimsByRequest[req.id] ?? [];
             const confirmed = claims.filter((c) => c.label === 'Confirmed').length;
             const unclear = claims.filter((c) => c.label === 'Unclear').length;
             const missing = claims.filter((c) => c.label === 'Missing').length;
             const displayText = (req.original_text ?? req.masked_text).trim();
-            const preview =
-              displayText.length > 220 ? `${displayText.slice(0, 217)}…` : displayText;
             const isAssigning = assigningRequestId === req.id;
 
             return (
-              <Card key={req.id} padding={4}>
-                <VStack gap={3}>
-                  <Item
-                    label={preview}
-                    description={`${formatDate(req.created_at)} · Source: ${req.source_type}`}
-                    descriptionLines={2}
-                    labelLines={3}
-                    startContent={<Icon icon="upload" size="md" />}
-                    endContent={
-                      <HStack gap={1.5} wrap="wrap" vAlign="center">
-                        <Token size="sm" color="green" label={`${String(confirmed)} Confirmed`} />
-                        <Token size="sm" color="yellow" label={`${String(unclear)} Unclear`} />
-                        <Token size="sm" color="red" label={`${String(missing)} Missing`} />
-                      </HStack>
-                    }
-                  />
+              <Card key={req.id} variant="default" padding={3}>
+                <VStack gap={2} width="100%">
+                  <HStack hAlign="between" vAlign="center" gap={2} wrap="nowrap" width="100%">
+                    <Text type="supporting" color="secondary" className="min-w-0 truncate">
+                      {getSourceLabel(req.source_type)} · {formatDate(req.created_at)}
+                    </Text>
 
-                  <HStack gap={2} wrap="wrap" vAlign="center">
+                    <HStack gap={2} vAlign="center" wrap="nowrap" className="shrink-0">
+                      <HStack gap={1} vAlign="center" aria-label={`${String(confirmed)} Confirmed`}>
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: '#16a34a' }}
+                        />
+                        <Text type="supporting" color="secondary">
+                          {confirmed}
+                        </Text>
+                      </HStack>
+                      <HStack gap={1} vAlign="center" aria-label={`${String(unclear)} Unclear`}>
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: '#d97706' }}
+                        />
+                        <Text type="supporting" color="secondary">
+                          {unclear}
+                        </Text>
+                      </HStack>
+                      <HStack gap={1} vAlign="center" aria-label={`${String(missing)} Missing`}>
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: '#dc2626' }}
+                        />
+                        <Text type="supporting" color="secondary">
+                          {missing}
+                        </Text>
+                      </HStack>
+                      <Button
+                        type="button"
+                        label="Copy original text"
+                        isIconOnly
+                        size="sm"
+                        variant="ghost"
+                        icon={<Copy size={14} aria-hidden="true" />}
+                        onClick={() => {
+                          void handleCopyOriginal(req);
+                        }}
+                      />
+                    </HStack>
+                  </HStack>
+
+                  <Text
+                    as="p"
+                    weight="medium"
+                    textWrap="pretty"
+                    className="m-0 line-clamp-2 break-words"
+                  >
+                    {displayText}
+                  </Text>
+
+                  <HStack gap={2} vAlign="center" wrap="wrap">
                     <Button
-                      label="Open Review"
+                      type="button"
+                      label="Review"
                       size="sm"
                       variant="primary"
-                      icon={<Icon icon="search" size="sm" />}
+                      icon={<ShieldCheck size={14} aria-hidden="true" />}
                       onClick={() => {
                         onOpenReview(buildAnalysis(req));
                       }}
                     />
                     <Button
-                      label="Open Brief"
+                      type="button"
+                      label="Brief"
                       size="sm"
                       variant="secondary"
-                      icon={<Icon icon="copy" size="sm" />}
+                      icon={<FileText size={14} aria-hidden="true" />}
                       onClick={() => {
                         onOpenBrief(buildAnalysis(req));
                       }}
@@ -293,10 +406,10 @@ export function ChatHistoryScreen({
                     {showProjectMenu ? (
                       <DropdownMenu
                         button={{
-                          label: isGeneral ? 'Add to project' : 'Copy to project',
+                          label: isGeneral ? 'Attach' : 'Copy to',
                           variant: 'secondary',
                           size: 'sm',
-                          icon: <Icon icon={PlusIcon} size="sm" />,
+                          icon: <FolderPlus size={14} aria-hidden="true" />,
                           isLoading: isAssigning,
                           isDisabled: isAssigning,
                         }}
@@ -306,15 +419,6 @@ export function ChatHistoryScreen({
                         items={buildProjectMenuItems(req)}
                       />
                     ) : null}
-                    <Button
-                      label="Copy original"
-                      size="sm"
-                      variant="ghost"
-                      icon={<Icon icon="copy" size="sm" />}
-                      onClick={() => {
-                        void handleCopyOriginal(req);
-                      }}
-                    />
                   </HStack>
                 </VStack>
               </Card>
@@ -322,6 +426,6 @@ export function ChatHistoryScreen({
           })}
         </VStack>
       )}
-    </VStack>
+    </section>
   );
 }

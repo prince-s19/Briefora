@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { BorderBeam } from 'border-beam';
 import { VoiceBeam } from 'voice-glow';
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -22,6 +21,8 @@ import {
   type ChatToolCallItem,
 } from '@astryxdesign/core/Chat';
 import { useVoiceDictation } from '@/ui/hooks/useVoiceDictation';
+import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
+import { EditPromptBubble } from '@/components/ui/edit-prompt-bubble';
 import { Citation } from '@astryxdesign/core/Citation';
 import { Divider } from '@astryxdesign/core/Divider';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
@@ -55,8 +56,13 @@ export interface RequestScreenProps {
   onAnalysisComplete: (result: AnalyzeRequestResult) => void;
   onOpenReview?: () => void;
   onOpenBrief?: () => void;
-  onAddAnalysisToProject?: (analysis: AnalyzeRequestResult, targetProjectId: string) => Promise<void>;
+  onAddAnalysisToProject?: (
+    analysis: AnalyzeRequestResult,
+    targetProjectId: string,
+  ) => Promise<void>;
   onCreateProjectFromChat?: (analysis: AnalyzeRequestResult) => void;
+  initialPromptText?: string;
+  autoAnalyzeNonce?: number;
 }
 
 interface ChatTurn {
@@ -64,6 +70,8 @@ interface ChatTurn {
   role: 'user' | 'assistant';
   timestamp: string;
   text: string;
+  versions?: string[];
+  activeVersionIndex?: number;
   attachedFileName?: string;
   sourceType?: ServiceSourceType;
   analysis?: AnalyzeRequestResult;
@@ -232,8 +240,13 @@ interface ChatMessageStreamProps {
   availableProjects: DecryptedProject[];
   onOpenReview?: () => void;
   onOpenBrief?: () => void;
-  onAddAnalysisToProject?: (analysis: AnalyzeRequestResult, targetProjectId: string) => Promise<void>;
+  onAddAnalysisToProject?: (
+    analysis: AnalyzeRequestResult,
+    targetProjectId: string,
+  ) => Promise<void>;
   onCreateProjectFromChat?: (analysis: AnalyzeRequestResult) => void;
+  onEditPrompt?: (turnId: string, newText: string) => void;
+  onSelectPromptVersion?: (turnId: string, versionIndex: number) => void;
 }
 
 /**
@@ -249,6 +262,8 @@ function ChatMessageStream({
   onOpenBrief,
   onAddAnalysisToProject,
   onCreateProjectFromChat,
+  onEditPrompt,
+  onSelectPromptVersion,
 }: ChatMessageStreamProps) {
   const layoutContext = useChatLayoutContext();
   const fallbackScrollRef = useRef<HTMLElement | null>(null);
@@ -280,9 +295,22 @@ function ChatMessageStream({
                       </Text>
                     </HStack>
                   ) : null}
-                  <Text as="p" textWrap="pretty" className="whitespace-pre-wrap">
-                    {turn.text}
-                  </Text>
+                  <EditPromptBubble
+                    text={turn.text}
+                    versions={turn.versions}
+                    activeVersionIndex={turn.activeVersionIndex}
+                    disabled={isStreaming}
+                    onSelectVersion={
+                      onSelectPromptVersion
+                        ? (idx) => {
+                            onSelectPromptVersion(turn.id, idx);
+                          }
+                        : undefined
+                    }
+                    onSaveAndResend={(newText) => {
+                      onEditPrompt?.(turn.id, newText);
+                    }}
+                  />
                 </VStack>
               </ChatMessageBubble>
             </ChatMessage>
@@ -305,7 +333,7 @@ function ChatMessageStream({
             key={turn.id}
             sender="assistant"
             name="Briefora"
-            avatar={<Avatar name="B" size="sm" />}
+            avatar={<BrieforaSymbol size={24} alt="" />}
             metadata={
               <ChatMessageMetadata
                 timestamp={turn.timestamp}
@@ -509,11 +537,16 @@ export function RequestScreen({
   onOpenBrief,
   onAddAnalysisToProject,
   onCreateProjectFromChat,
+  initialPromptText,
+  autoAnalyzeNonce,
 }: RequestScreenProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const runIdRef = useRef(0);
   const dictationVolumeRef = useRef(0);
   const draftRef = useRef('');
+  const lastAutoAnalyzeNonceRef = useRef<number | undefined>(undefined);
+  const lastPrefillTextRef = useRef<string | undefined>(undefined);
+  const handleSendMessageRef = useRef<(rawValue: string) => Promise<void>>(() => Promise.resolve());
   const clientNamesId = useId();
   const freelancerNamesId = useId();
 
@@ -763,6 +796,42 @@ export function RequestScreen({
     }
   }
 
+  useEffect(() => {
+    handleSendMessageRef.current = handleSendMessage;
+  });
+
+  useEffect(() => {
+    const text = initialPromptText?.trim();
+    if (!text) {
+      return undefined;
+    }
+
+    if (autoAnalyzeNonce !== undefined && autoAnalyzeNonce > 0) {
+      if (lastAutoAnalyzeNonceRef.current === autoAnalyzeNonce) {
+        return undefined;
+      }
+      const timer = window.setTimeout(() => {
+        if (lastAutoAnalyzeNonceRef.current === autoAnalyzeNonce) {
+          return;
+        }
+        lastAutoAnalyzeNonceRef.current = autoAnalyzeNonce;
+        draftRef.current = initialPromptText ?? text;
+        setDraft(initialPromptText ?? text);
+        void handleSendMessageRef.current(initialPromptText ?? text);
+      }, 0);
+      return () => {
+        window.clearTimeout(timer);
+      };
+    }
+
+    if (lastPrefillTextRef.current !== text) {
+      lastPrefillTextRef.current = text;
+      draftRef.current = initialPromptText ?? text;
+      setDraft(initialPromptText ?? text);
+    }
+    return undefined;
+  }, [initialPromptText, autoAnalyzeNonce]);
+
   const showDrawer = selectedFile !== null || isSenderFilterOpen;
   const drawerItemCount =
     (selectedFile !== null ? 1 : 0) +
@@ -826,8 +895,8 @@ export function RequestScreen({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.pdf,.docx"
-        aria-label="Upload request file (.txt, .pdf, or .docx)"
+        accept=".txt,.pdf,.docx,.json,.eml,.mbox"
+        aria-label="Upload request file (.txt, .pdf, .docx, .json, .eml, or .mbox)"
         className="hidden"
         onChange={(event) => {
           void handleFileSelection(event);
@@ -1021,7 +1090,8 @@ export function RequestScreen({
       paddingInline={3}
       className="mx-auto"
     >
-      <VStack gap={1} hAlign="center">
+      <VStack gap={2} hAlign="center">
+        <BrieforaSymbol size={36} alt="" />
         <Heading level={2} className="text-center">
           What did the client send?
         </Heading>
@@ -1078,6 +1148,33 @@ export function RequestScreen({
             onOpenBrief={onOpenBrief}
             onAddAnalysisToProject={onAddAnalysisToProject}
             onCreateProjectFromChat={onCreateProjectFromChat}
+            onEditPrompt={(turnId, newText) => {
+              setTurns((prev) =>
+                prev.map((t) => {
+                  if (t.id !== turnId) return t;
+                  const nextVersions = [...(t.versions ?? [t.text]), newText];
+                  return {
+                    ...t,
+                    text: newText,
+                    versions: nextVersions,
+                    activeVersionIndex: nextVersions.length - 1,
+                  };
+                }),
+              );
+              void handleSendMessage(newText);
+            }}
+            onSelectPromptVersion={(turnId, idx) => {
+              setTurns((prev) =>
+                prev.map((t) => {
+                  if (t.id !== turnId || !t.versions || !t.versions[idx]) return t;
+                  return {
+                    ...t,
+                    text: t.versions[idx],
+                    activeVersionIndex: idx,
+                  };
+                }),
+              );
+            }}
           />
         ) : null}
       </ChatLayout>

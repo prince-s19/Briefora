@@ -46,6 +46,7 @@ export interface ProxyEnv {
   GEMINI_MODEL?: string;
   GROQ_API_KEY?: string;
   GROQ_MODEL?: string;
+  ALLOW_CUSTOM_MODEL_IDS?: string;
   LAYA_API_URL?: string;
   LAYA_API_KEY?: string;
   LAYA_MODEL?: string;
@@ -57,6 +58,58 @@ export interface ProxyEnv {
   UPSTASH_REDIS_REST_TOKEN?: string;
   KV_REST_API_URL?: string;
   KV_REST_API_TOKEN?: string;
+}
+
+export const KNOWN_GEMINI_MODELS: ReadonlySet<string> = new Set([
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+]);
+
+export const KNOWN_GROQ_MODELS: ReadonlySet<string> = new Set([
+  'openai/gpt-oss-120b',
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+]);
+
+export function validateModelConfig(env: ProxyEnv): {
+  ok: boolean;
+  geminiModel: string;
+  groqModel: string;
+  error?: string;
+} {
+  const geminiModel = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const groqModel = env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
+  const allowCustom = env.ALLOW_CUSTOM_MODEL_IDS?.trim() === '1';
+
+  if (!allowCustom) {
+    if (env.GEMINI_API_KEY?.trim() && !KNOWN_GEMINI_MODELS.has(geminiModel)) {
+      return {
+        ok: false,
+        geminiModel,
+        groqModel,
+        error: `Unknown GEMINI_MODEL "${geminiModel}". Set a verified model or ALLOW_CUSTOM_MODEL_IDS=1.`,
+      };
+    }
+    if (env.GROQ_API_KEY?.trim() && !KNOWN_GROQ_MODELS.has(groqModel)) {
+      return {
+        ok: false,
+        geminiModel,
+        groqModel,
+        error: `Unknown GROQ_MODEL "${groqModel}". Set a verified model or ALLOW_CUSTOM_MODEL_IDS=1.`,
+      };
+    }
+  }
+
+  return { ok: true, geminiModel, groqModel };
+}
+
+export function isSharedRateLimiterConfigured(env: ProxyEnv): boolean {
+  return Boolean(
+    (env.UPSTASH_REDIS_REST_URL?.trim() && env.UPSTASH_REDIS_REST_TOKEN?.trim()) ||
+    (env.KV_REST_API_URL?.trim() && env.KV_REST_API_TOKEN?.trim()),
+  );
 }
 
 export interface RateLimiter {
@@ -635,14 +688,26 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
       );
     }
 
+    const modelCheck = validateModelConfig(env);
+    if (!modelCheck.ok) {
+      return finish(
+        500,
+        {
+          error: modelCheck.error ?? 'Invalid model configuration',
+          code: 'not_configured',
+        } satisfies ApiError,
+        { task: validatedTask, code: 'not_configured', provider: 'none' },
+      );
+    }
+
+    const rateLimitStoreHeader = isSharedRateLimiterConfigured(env) ? 'shared' : 'memory-fallback';
     const prompts = buildAiPrompts(aiRequest);
 
     if (geminiKey) {
-      const geminiModel = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
       const geminiOutput = await callGeminiOnce({
         fetchFn,
         apiKey: geminiKey,
-        model: geminiModel,
+        model: modelCheck.geminiModel,
         task: validatedTask,
         prompts,
         timeoutMs,
@@ -655,18 +720,20 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
           {
             task: validatedTask,
             provider: 'gemini',
-            headers: { 'X-Briefora-Provider': 'gemini' },
+            headers: {
+              'X-Briefora-Provider': 'gemini',
+              'X-Briefora-Rate-Limit-Store': rateLimitStoreHeader,
+            },
           },
         );
       }
     }
 
     if (groqKey) {
-      const groqModel = env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
       const groqOutput = await callGroqOnce({
         fetchFn,
         apiKey: groqKey,
-        model: groqModel,
+        model: modelCheck.groqModel,
         task: validatedTask,
         prompts,
         timeoutMs,
@@ -679,7 +746,10 @@ export function createAiHandler(deps: AiHandlerDeps = {}): (request: Request) =>
           {
             task: validatedTask,
             provider: 'groq',
-            headers: { 'X-Briefora-Provider': 'groq' },
+            headers: {
+              'X-Briefora-Provider': 'groq',
+              'X-Briefora-Rate-Limit-Store': rateLimitStoreHeader,
+            },
           },
         );
       }

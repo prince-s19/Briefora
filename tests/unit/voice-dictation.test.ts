@@ -49,6 +49,8 @@ describe('useVoiceDictation helpers', () => {
     expect(formatSpeechErrorMessage('audio-capture', 'en-IN', '')).toMatch(/microphone/i);
     expect(formatSpeechErrorMessage('network', 'en-IN', '')).toMatch(/internet connection/i);
     expect(formatSpeechErrorMessage('language-not-supported', 'ta-IN', '')).toMatch(/ta-IN/);
-    expect(formatSpeechErrorMessage('unknown-err', 'en-IN', '')).toBe('Voice input error (unknown-err).');
+    expect(formatSpeechErrorMessage('unknown-err', 'en-IN', '')).toBe(
+      'Voice input error (unknown-err).',
+    );
   });
 });

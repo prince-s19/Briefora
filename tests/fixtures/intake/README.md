@@ -1,0 +1,21 @@
+# Synthetic Intake Fixtures (`tests/fixtures/intake/`)
+
+All files in this directory are **100% synthetic** test fixtures created specifically for Briefora Round 3 Stage 2 (I-3, functions F33–F35). They contain **zero real client data**.
+
+- Domains use reserved example domains (`example.com`, `example.org`, `example.net`).
+- Phone numbers use synthetic placeholder ranges (`+1 555-01xx` and `+91 98765 01001`).
+- Slack user/channel/file IDs use obviously synthetic tags (`C01SYNTH01`, `U01ALEXSYN`, `F01NOISE01`).
+
+## Fixture inventory
+
+| File                         | Format                                                      | Purpose / Acceptance Test                                                                                                                                                    | How created                                                          |
+| ---------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `slack-sample-1.json`        | Slack JSON export array                                     | C1, C5: 3-message website scope thread with `reactions`, `files`, and `edited` noise fields plus synthetic email/phone                                                       | Hand-authored JSON                                                   |
+| `slack-sample-2.json`        | Slack JSON export array                                     | C1, C5: 3-message change-request thread with `reactions`, `files`, and `edited` noise plus synthetic email/phone                                                             | Hand-authored JSON                                                   |
+| `slack-sample-3.json`        | Slack JSON export array                                     | C1, C5: 2-message bilingual (English + Tanglish) thread with `reactions`, `files`, and `edited` noise plus synthetic email/phone                                             | Hand-authored JSON                                                   |
+| `email-sample-1.eml`         | RFC 5322 plain-text `.eml`                                  | C2, C5: `7bit` plain text with `> ` quoted reply lines to strip and synthetic email/phone                                                                                    | Hand-authored `.eml`                                                 |
+| `email-sample-2.eml`         | RFC 5322 quoted-printable `.eml`                            | C2, C5: `quoted-printable` body (`=3D`, soft line break `=`) with `> ` quoted reply lines and synthetic contact info                                                         | Hand-authored `.eml`                                                 |
+| `email-sample-3.eml`         | RFC 5322 `multipart/mixed` + `multipart/alternative` `.eml` | C2, C5: `base64` `text/plain` part (with `> ` quote), ignored `text/html` part, and `scope-notes-synthetic.pdf` attachment metadata entry (dummy base64 bytes, never parsed) | Generated with Node.js `Buffer.from(..., 'utf8').toString('base64')` |
+| `email-archive-5.mbox`       | Standard mbox archive                                       | C2, C5: Exactly 5 valid messages separated by RFC-style `From ` envelope lines; includes a quoted reply and synthetic email/phone                                            | Hand-authored `.mbox`                                                |
+| `email-archive-corrupt.mbox` | Corrupt mbox archive                                        | C2: Intentionally missing valid leading `From ` separator and containing a broken divider; must be refused with zero partial messages                                        | Hand-authored invalid `.mbox`                                        |
+| `unknown-format.xyz`         | Unknown binary bytes                                        | C3: 32 bytes of non-UTF-8 magic/garbage bytes; must be refused cleanly with zero partial import                                                                              | Generated with Node.js `Buffer.from([...])`                          |

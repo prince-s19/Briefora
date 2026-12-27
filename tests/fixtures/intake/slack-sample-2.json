@@ -1,0 +1,41 @@
+[
+  {
+    "channel": "C02SYNTH02",
+    "user": "U03PRISYN",
+    "ts": "1735130001.000100",
+    "thread_ts": "1735130001.000100",
+    "text": "Quick scope change request: can we also add an online cake customizer and WhatsApp order button?",
+    "files": [
+      {
+        "id": "F02NOISE02",
+        "name": "ignored-cake-reference.pdf",
+        "mimetype": "application/pdf"
+      }
+    ]
+  },
+  {
+    "channel": "C02SYNTH02",
+    "user": "U04DEVSYN",
+    "ts": "1735130090.000200",
+    "thread_ts": "1735130001.000100",
+    "text": "That is outside the original 5-page brochure snapshot. I can estimate hours and draft a change order.",
+    "reactions": [
+      {
+        "name": "white_check_mark",
+        "users": ["U03PRISYN"],
+        "count": 1
+      }
+    ],
+    "edited": {
+      "user": "U04DEVSYN",
+      "ts": "1735130102.000300"
+    }
+  },
+  {
+    "channel": "C02SYNTH02",
+    "user": "U03PRISYN",
+    "ts": "1735130180.000400",
+    "thread_ts": "1735130001.000100",
+    "text": "Thanks! Please send the quote summary to ops.synthetic@example.org or reach +1 555-0142."
+  }
+]

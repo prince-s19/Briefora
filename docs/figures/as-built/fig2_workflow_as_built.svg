@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420">
+  <rect width="960" height="420" fill="#ffffff" />
+  
+  <style>
+    text { font-family: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace; fill: #000000; }
+    .title { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 11px; fill: #333333; }
+    .box-t { font-size: 12px; font-weight: 700; }
+    .box-s { font-size: 10px; fill: #222222; }
+    .lbl { font-size: 10px; font-weight: 700; }
+    .rect { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+    .rect-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group { fill: #fafafa; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 7 4; }
+    .arrow { stroke: #000000; stroke-width: 1.5; fill: none; }
+    .diamond { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000" />
+    </marker>
+  </defs>
+
+  <text x="24" y="30" class="title">AS-BUILT FIG 2: End-to-End User Workflow (Independent Chats &amp; Scoped Projects)</text>
+  <text x="24" y="48" class="sub">Generated from src/ui/App.tsx, src/ui/state/app-state.tsx, and src/ui/screens/*</text>
+
+  <!-- Row 1 -->
+  <rect x="24" y="88" width="136" height="64" class="rect" />
+  <text x="92" y="114" text-anchor="middle" class="box-t">1. Landing</text>
+  <text x="92" y="132" text-anchor="middle" class="box-s">Get Started CTA</text>
+
+  <rect x="192" y="88" width="160" height="64" class="rect" />
+  <text x="272" y="114" text-anchor="middle" class="box-t">2. Global Chat</text>
+  <text x="272" y="132" text-anchor="middle" class="box-s">__general_chats__</text>
+
+  <polygon points="444,74 514,120 444,166 374,120" class="diamond" />
+  <text x="444" y="116" text-anchor="middle" class="box-s">Add/copy</text>
+  <text x="444" y="130" text-anchor="middle" class="box-s">to project?</text>
+
+  <rect x="548" y="88" width="164" height="64" class="rect" />
+  <text x="630" y="114" text-anchor="middle" class="box-t">3. All / New Project</text>
+  <text x="630" y="132" text-anchor="middle" class="box-s">MoreMenu Delete</text>
+
+  <rect x="748" y="88" width="184" height="64" class="rect" />
+  <text x="840" y="114" text-anchor="middle" class="box-t">4. Project Home</text>
+  <text x="840" y="132" text-anchor="middle" class="box-s">Bars, Cards, History</text>
+
+  <line x1="160" y1="120" x2="192" y2="120" class="arrow" marker-end="url(#arr)" />
+  <line x1="352" y1="120" x2="374" y2="120" class="arrow" marker-end="url(#arr)" />
+  <line x1="514" y1="120" x2="548" y2="120" class="arrow" marker-end="url(#arr)" />
+  <text x="530" y="112" text-anchor="middle" class="lbl">Yes</text>
+  <line x1="712" y1="120" x2="748" y2="120" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Row 2 (Inside Project) -->
+  <rect x="24" y="214" width="908" height="174" class="group" />
+  <text x="40" y="236" class="lbl">SCOPED PROJECT WORKSPACE (WorkflowGuideBar + SideNav Switcher DropdownMenu)</text>
+
+  <rect x="44" y="258" width="150" height="66" class="rect" />
+  <text x="119" y="284" text-anchor="middle" class="box-t">Chat / History</text>
+  <text x="119" y="302" text-anchor="middle" class="box-s">Paste, File, Voice</text>
+
+  <rect x="224" y="258" width="150" height="66" class="rect" />
+  <text x="299" y="284" text-anchor="middle" class="box-t">Review</text>
+  <text x="299" y="302" text-anchor="middle" class="box-s">Quotes &amp; Gates</text>
+
+  <rect x="404" y="258" width="150" height="66" class="rect" />
+  <text x="479" y="284" text-anchor="middle" class="box-t">Brief</text>
+  <text x="479" y="302" text-anchor="middle" class="box-s">Copy, PDF/DOCX/MD</text>
+
+  <rect x="584" y="258" width="156" height="66" class="rect" />
+  <text x="662" y="284" text-anchor="middle" class="box-t">Client Form (#q=)</text>
+  <text x="662" y="302" text-anchor="middle" class="box-s">BR1: Reply -> v(n+1)</text>
+
+  <rect x="770" y="258" width="144" height="66" class="rect" />
+  <text x="842" y="284" text-anchor="middle" class="box-t">Changes</text>
+  <text x="842" y="302" text-anchor="middle" class="box-s">Order &amp; Evidence PDF</text>
+
+  <line x1="194" y1="291" x2="224" y2="291" class="arrow" marker-end="url(#arr)" />
+  <line x1="374" y1="291" x2="404" y2="291" class="arrow" marker-end="url(#arr)" />
+  <line x1="554" y1="291" x2="584" y2="291" class="arrow" marker-end="url(#arr)" />
+  <line x1="740" y1="291" x2="770" y2="291" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Connecting arrow from Project Home down into scoped workspace -->
+  <path d="M 840 152 L 840 190 L 119 190 L 119 258" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Direct No branch from diamond to standalone Review/Brief -->
+  <path d="M 444 166 L 444 182 L 272 182 L 272 152" class="arrow" stroke-dasharray="4 3" marker-end="url(#arr)" />
+  <text x="358" y="177" text-anchor="middle" class="box-s">No: Review/Brief standalone</text>
+
+  <!-- Utility bar -->
+  <rect x="44" y="340" width="870" height="34" class="rect-dash" />
+  <text x="479" y="361" text-anchor="middle" class="box-s">Global Utilities: Client Link (#q=) | Share &amp; Import (#share=) | Settings (Theme, Butter, Language, Style) | Overview</text>
+</svg>

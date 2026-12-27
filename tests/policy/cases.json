@@ -1,0 +1,422 @@
+[
+  {
+    "id": "POL-01",
+    "description": "Tool refused halts low-risk within-limit run (Rule 1)",
+    "input": {
+      "toolRefused": true,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 100,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-02",
+    "description": "Budget exhausted halts low-risk within-limit run (Rule 1)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": true,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 100,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-03",
+    "description": "Both tool refused and budget exhausted halt run (Rule 1)",
+    "input": {
+      "toolRefused": true,
+      "budgetExhausted": true,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 0,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-04",
+    "description": "Tool refused overrides high risk (Rule 1 beats Rule 2)",
+    "input": {
+      "toolRefused": true,
+      "budgetExhausted": false,
+      "risk": "high",
+      "droppedConfirmedCount": 0,
+      "amount": 1000,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-05",
+    "description": "Budget exhausted overrides high risk and dropped claims (Rule 1 beats Rule 2 and Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": true,
+      "risk": "high",
+      "droppedConfirmedCount": 3,
+      "amount": 2000,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-06",
+    "description": "Tool refused overrides medium risk (Rule 1 beats Rule 3)",
+    "input": {
+      "toolRefused": true,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 0,
+      "amount": 200,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-07",
+    "description": "Budget exhausted overrides verifier-dropped Confirmed claim (Rule 1 beats Rule 2)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": true,
+      "risk": "low",
+      "droppedConfirmedCount": 1,
+      "amount": 500,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-08",
+    "description": "All stop, escalate, and queue triggers active simultaneously (Rule 1 wins)",
+    "input": {
+      "toolRefused": true,
+      "budgetExhausted": true,
+      "risk": "high",
+      "droppedConfirmedCount": 5,
+      "amount": 99999,
+      "autoDraftLimit": 1000
+    },
+    "expectedDecision": "stop",
+    "expectedRule": 1
+  },
+  {
+    "id": "POL-09",
+    "description": "High risk with all claims verified and amount within limit escalates (Rule 2)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "high",
+      "droppedConfirmedCount": 0,
+      "amount": 100,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-10",
+    "description": "Single Confirmed claim dropped by verifier escalates low-risk run (Rule 2)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 1,
+      "amount": 100,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-11",
+    "description": "Multiple Confirmed claims dropped escalates zero-amount low-risk run (Rule 2)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 3,
+      "amount": 0,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-12",
+    "description": "Dropped Confirmed claim overrides medium risk (Rule 2 beats Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 1,
+      "amount": 100,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-13",
+    "description": "High risk overrides amount above autoDraftLimit (Rule 2 beats Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "high",
+      "droppedConfirmedCount": 0,
+      "amount": 1500,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-14",
+    "description": "High risk with dropped claims and amount above limit escalates (Rule 2)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "high",
+      "droppedConfirmedCount": 2,
+      "amount": 5000,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-15",
+    "description": "Medium risk with dropped claims and amount above limit escalates (Rule 2 beats Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 2,
+      "amount": 5000,
+      "autoDraftLimit": 1000
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-16",
+    "description": "Low risk with dropped claim and amount just above limit escalates (Rule 2 beats Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 1,
+      "amount": 501,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "escalate_manager",
+    "expectedRule": 2
+  },
+  {
+    "id": "POL-17",
+    "description": "Medium risk with zero amount routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 0,
+      "amount": 0,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-18",
+    "description": "Medium risk within autoDraftLimit routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 0,
+      "amount": 250,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-19",
+    "description": "Medium risk at exact autoDraftLimit boundary routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 0,
+      "amount": 500,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-20",
+    "description": "Medium risk above autoDraftLimit routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "medium",
+      "droppedConfirmedCount": 0,
+      "amount": 501,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-21",
+    "description": "Low risk one unit above autoDraftLimit routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 501,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-22",
+    "description": "Low risk large amount above autoDraftLimit routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 12500,
+      "autoDraftLimit": 10000
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-23",
+    "description": "Zero autoDraftLimit with positive low-risk amount routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 1,
+      "autoDraftLimit": 0
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-24",
+    "description": "Fractional amount 0.01 above autoDraftLimit routes to approval queue (Rule 3)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 500.01,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "approval_queue",
+    "expectedRule": 3
+  },
+  {
+    "id": "POL-25",
+    "description": "Low risk, all claims verified, zero amount auto-drafts (Rule 4)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 0,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "auto_draft",
+    "expectedRule": 4
+  },
+  {
+    "id": "POL-26",
+    "description": "Zero amount with zero autoDraftLimit and low risk auto-drafts (Rule 4)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 0,
+      "autoDraftLimit": 0
+    },
+    "expectedDecision": "auto_draft",
+    "expectedRule": 4
+  },
+  {
+    "id": "POL-27",
+    "description": "Low risk, all claims verified, small amount within limit auto-drafts (Rule 4)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 1,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "auto_draft",
+    "expectedRule": 4
+  },
+  {
+    "id": "POL-28",
+    "description": "Low risk, all claims verified, amount 0.01 below limit auto-drafts (Rule 4)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 499.99,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "auto_draft",
+    "expectedRule": 4
+  },
+  {
+    "id": "POL-29",
+    "description": "Low risk, all claims verified, amount exactly equal to autoDraftLimit auto-drafts (Rule 4)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 500,
+      "autoDraftLimit": 500
+    },
+    "expectedDecision": "auto_draft",
+    "expectedRule": 4
+  },
+  {
+    "id": "POL-30",
+    "description": "Low risk, all claims verified, large amount exactly at limit auto-drafts (Rule 4)",
+    "input": {
+      "toolRefused": false,
+      "budgetExhausted": false,
+      "risk": "low",
+      "droppedConfirmedCount": 0,
+      "amount": 10000,
+      "autoDraftLimit": 10000
+    },
+    "expectedDecision": "auto_draft",
+    "expectedRule": 4
+  }
+]

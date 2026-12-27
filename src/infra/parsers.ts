@@ -1,8 +1,10 @@
+import type { IntakeErrorCode, NormalizedIntakeMessage } from '@/core/intake/types';
 import type { RequestSourceType } from './store';
 
 /**
- * Request input parsers (pasted text, WhatsApp .txt export, and lazy-loaded PDF/DOCX hooks).
- * Governing spec: BP §7 (F03), §19, §21; Fig 10.
+ * Request input parsers (pasted text, WhatsApp .txt export, Slack JSON, .eml/.mbox,
+ * and lazy-loaded PDF/DOCX hooks).
+ * Governing spec: BP §7 (F03), §19, §21; Round 3 Stage 2 (F33, F34); Fig 10.
  * Heavy PDF/DOCX libraries are lazy-loaded via registered/injected adapters to keep initial bundle < 250 KB gzipped.
  */
 
@@ -28,6 +30,19 @@ export interface ImportedRequestPayload {
   sourceType: RequestSourceType;
   plainText: string;
   whatsapp?: WhatsAppParseResult;
+  intakeChannel?: 'slack' | 'email';
+  intakeMessages?: NormalizedIntakeMessage[];
+  ignoredFieldsCount?: number;
+}
+
+export class IntakeImportError extends Error {
+  readonly code: IntakeErrorCode;
+
+  constructor(code: IntakeErrorCode, message: string) {
+    super(message);
+    this.name = 'IntakeImportError';
+    this.code = code;
+  }
 }
 
 export interface BinaryFileLike {
@@ -194,10 +209,82 @@ export async function parseRequestInput(
   const lowerName = input.name.toLowerCase();
   const hooks = options?.hooks ?? registeredHooks;
 
+  if (lowerName.endsWith('.json')) {
+    const [{ parseSlackExport }, buffer] = await Promise.all([
+      import('@/core/intake/slack'),
+      input.arrayBuffer(),
+    ]);
+    const bytes = new Uint8Array(buffer);
+    const result = parseSlackExport(bytes);
+    if (!result.ok) {
+      throw new IntakeImportError(result.error.code, result.error.message);
+    }
+    return {
+      sourceType: options?.sourceType ?? 'txt',
+      plainText: result.messages.map((m) => m.text).join('\n\n'),
+      intakeChannel: 'slack',
+      intakeMessages: result.messages,
+      ignoredFieldsCount: result.ignoredFieldsCount,
+    };
+  }
+
+  if (lowerName.endsWith('.eml')) {
+    const [{ parseEml }, buffer] = await Promise.all([
+      import('@/core/intake/email'),
+      input.arrayBuffer(),
+    ]);
+    const bytes = new Uint8Array(buffer);
+    const result = parseEml(bytes);
+    if (!result.ok) {
+      throw new IntakeImportError(result.error.code, result.error.message);
+    }
+    return {
+      sourceType: options?.sourceType ?? 'txt',
+      plainText: result.messages.map((m) => m.text).join('\n\n'),
+      intakeChannel: 'email',
+      intakeMessages: result.messages,
+      ignoredFieldsCount: result.ignoredFieldsCount,
+    };
+  }
+
+  if (lowerName.endsWith('.mbox')) {
+    const [{ parseMbox }, buffer] = await Promise.all([
+      import('@/core/intake/email'),
+      input.arrayBuffer(),
+    ]);
+    const bytes = new Uint8Array(buffer);
+    const result = parseMbox(bytes);
+    if (!result.ok) {
+      throw new IntakeImportError(result.error.code, result.error.message);
+    }
+    return {
+      sourceType: options?.sourceType ?? 'txt',
+      plainText: result.messages.map((m) => m.text).join('\n\n'),
+      intakeChannel: 'email',
+      intakeMessages: result.messages,
+      ignoredFieldsCount: result.ignoredFieldsCount,
+    };
+  }
+
   if (lowerName.endsWith('.txt')) {
-    const textContent = input.text
-      ? await input.text()
-      : new TextDecoder().decode(await input.arrayBuffer());
+    const [{ isBinaryPayload }, buffer] = await Promise.all([
+      import('@/core/intake/types'),
+      input.arrayBuffer(),
+    ]);
+    const bytes = new Uint8Array(buffer);
+    if (isBinaryPayload(bytes)) {
+      throw new IntakeImportError(
+        'binary_input',
+        `Unsupported binary file "${input.name}". Expected UTF-8 text content.`,
+      );
+    }
+    const textContent = input.text ? await input.text() : new TextDecoder().decode(bytes);
+    if (isBinaryPayload(textContent)) {
+      throw new IntakeImportError(
+        'binary_input',
+        `Unsupported binary file "${input.name}". Expected UTF-8 text content.`,
+      );
+    }
     return parseRequestInput(textContent, {
       ...options,
       sourceType: options?.sourceType ?? 'txt',
@@ -224,5 +311,25 @@ export async function parseRequestInput(
     return { sourceType: 'docx', plainText };
   }
 
-  throw new Error(`Unsupported file type for "${input.name}". Expected .txt, .pdf, or .docx.`);
+  const [{ isBinaryPayload }, buffer] = await Promise.all([
+    import('@/core/intake/types'),
+    input.arrayBuffer(),
+  ]);
+  const probeBytes = new Uint8Array(buffer);
+  if (isBinaryPayload(probeBytes)) {
+    throw new IntakeImportError(
+      'binary_input',
+      `Unsupported binary file "${input.name}". Expected .txt, .json (Slack), .eml, .mbox, .pdf, or .docx.`,
+    );
+  }
+
+  throw new IntakeImportError(
+    'unsupported_format',
+    `Unsupported file type for "${input.name}". Expected .txt, .json (Slack), .eml, .mbox, .pdf, or .docx.`,
+  );
 }
+
+/**
+ * Alias for parseRequestInput covering multi-channel intake imports (F03, F33, F34).
+ */
+export const importRequest = parseRequestInput;

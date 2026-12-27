@@ -10,13 +10,42 @@ import {
   CLIENT_LINK_PRIVACY_WARNING,
   decodeClientLink,
   decodeReplyCode,
+  deriveQuestionOptions,
   encodeClientLink,
   encodeReplyCode,
+  generateCompactFormId,
+  getFormSubmissionRecord,
+  hasFormBeenSubmitted,
+  markFormSubmitted,
   MAX_CLIENT_QUESTIONS,
+  type ClientAnswerItem,
   type ClientLinkPayload,
+  type ClientQuestionItem,
   type ClientReplyPayload,
   type DecodeResult,
+  type EncodeClientLinkParams,
+  type FormSubmissionRecord,
 } from '@/infra/client-link';
+import {
+  buildEmailShareUrl,
+  buildWhatsAppShareUrl,
+  DEFAULT_BRIEFORA_LOGO_URL,
+  downloadBlobAsFile,
+  generateQrDataUrl,
+  QR_POSTER_HEIGHT,
+  QR_POSTER_WIDTH,
+  renderQrPosterPng,
+  sharePosterOrLink,
+  shareViaEmailWithPoster,
+  shareViaWhatsAppWithPoster,
+  tryCopyPosterImageToClipboard,
+  type QrPosterInput,
+  type QrPosterResult,
+  type SharePosterChannelInput,
+  type SharePosterChannelResult,
+  type SharePosterOrLinkInput,
+  type SharePosterOutcome,
+} from '@/infra/qr-poster';
 import { exportWithShareKey, importWithShareKey, type EncryptedPayload } from '@/infra/crypto';
 import type {
   BrieforaStore,
@@ -35,8 +64,42 @@ import { logAuditEvent } from './change';
  * Governing spec: BP §7 (F19, F20, F26), §13.2, §13.3, §15.3; Fig 7, Fig 9, Fig 10.
  */
 
-export { CLIENT_LINK_PRIVACY_WARNING, MAX_CLIENT_QUESTIONS };
-export type { ClientLinkPayload, ClientReplyPayload, DecodeResult };
+export {
+  buildEmailShareUrl,
+  buildWhatsAppShareUrl,
+  CLIENT_LINK_PRIVACY_WARNING,
+  DEFAULT_BRIEFORA_LOGO_URL,
+  deriveQuestionOptions,
+  downloadBlobAsFile,
+  generateCompactFormId,
+  generateQrDataUrl,
+  getFormSubmissionRecord,
+  hasFormBeenSubmitted,
+  markFormSubmitted,
+  MAX_CLIENT_QUESTIONS,
+  QR_POSTER_HEIGHT,
+  QR_POSTER_WIDTH,
+  renderQrPosterPng,
+  sharePosterOrLink,
+  shareViaEmailWithPoster,
+  shareViaWhatsAppWithPoster,
+  tryCopyPosterImageToClipboard,
+};
+export type {
+  ClientAnswerItem,
+  ClientLinkPayload,
+  ClientQuestionItem,
+  ClientReplyPayload,
+  DecodeResult,
+  EncodeClientLinkParams,
+  FormSubmissionRecord,
+  QrPosterInput,
+  QrPosterResult,
+  SharePosterChannelInput,
+  SharePosterChannelResult,
+  SharePosterOrLinkInput,
+  SharePosterOutcome,
+};
 export type { EncryptedPayload };
 export type { BrieforaStore, DecryptedProject };
 
@@ -149,37 +212,191 @@ function generateId(): string {
   return `shr_${String(Date.now())}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+export interface CreateClientLinkParams {
+  projectId: string;
+  baseUrl: string;
+  formId?: string;
+  revision?: number;
+  clientName?: string;
+  freelancerName?: string;
+  companyName?: string;
+  projectSummary?: string;
+  confirmedScope?: string[];
+  timeline?: string;
+  paymentNotes?: string;
+  createdAtIso?: string;
+  questions: Array<{
+    id: string;
+    text: string;
+    slot?: string;
+    doubtPhrase?: string;
+    doubtReason?: string;
+    options?: string[];
+  }>;
+}
+
+export interface CreateClientLinkResult {
+  url: string;
+  fragment: string;
+  privacyWarning: string;
+  questionCount: number;
+  payload: ClientLinkPayload;
+  formId: string;
+  revision: number;
+  createdAtIso: string;
+}
+
 /**
- * F19: createClientLink — Encodes up to 20 questions into the URL `#` fragment with zero server storage.
+ * F19: createClientLink — Encodes up to 20 questions and optional prefilled context into the
+ * URL `#` fragment with zero server storage.
  */
 export async function createClientLink(
   store: BrieforaStore,
-  params: {
-    projectId: string;
-    baseUrl: string;
-    questions: Array<{ id: string; text: string; slot?: string }>;
-  },
-): Promise<{ url: string; fragment: string; privacyWarning: string; questionCount: number }> {
+  params: CreateClientLinkParams,
+): Promise<CreateClientLinkResult> {
   const project = await store.getProject(params.projectId);
   if (!project) {
     throw new Error(`Project "${params.projectId}" not found.`);
   }
 
+  const formId = params.formId?.trim() || generateCompactFormId();
+  const revision = params.revision ?? 1;
+  const createdAtIso = params.createdAtIso?.trim() || new Date().toISOString();
+  const clientName = params.clientName?.trim() || project.client_label;
+
   const encoded = encodeClientLink({
     baseUrl: params.baseUrl,
     projectId: project.id,
     projectTitle: project.name,
+    formId,
+    revision,
+    clientName,
+    ...(params.freelancerName !== undefined ? { freelancerName: params.freelancerName } : {}),
+    ...(params.companyName !== undefined ? { companyName: params.companyName } : {}),
+    ...(params.projectSummary !== undefined ? { projectSummary: params.projectSummary } : {}),
+    ...(params.confirmedScope !== undefined ? { confirmedScope: params.confirmedScope } : {}),
+    ...(params.timeline !== undefined ? { timeline: params.timeline } : {}),
+    ...(params.paymentNotes !== undefined ? { paymentNotes: params.paymentNotes } : {}),
+    createdAtIso,
     questions: params.questions,
   });
 
   await logAuditEvent(store, project.id, 'client_link_created', {
     question_count: params.questions.length,
+    form_id: formId,
+    revision,
   });
 
   return {
     ...encoded,
     questionCount: params.questions.length,
+    formId,
+    revision,
+    createdAtIso,
   };
+}
+
+/**
+ * F19: reopenClientLink — Creates an unlocked updated client link keeping the same `formId`
+ * and bumping `revision` so a client who already submitted can edit and resubmit.
+ */
+export function reopenClientLink(
+  previousLinkPayloadOrUrl: string | ClientLinkPayload,
+  baseUrl?: string,
+): Omit<CreateClientLinkResult, 'questionCount'> & { questionCount: number } {
+  let previousPayload: ClientLinkPayload;
+  let inferredBaseUrl = 'https://briefora.app/client';
+
+  if (typeof previousLinkPayloadOrUrl === 'string') {
+    const decoded = decodeClientLink(previousLinkPayloadOrUrl);
+    if (!decoded.ok) {
+      throw new Error(decoded.error);
+    }
+    previousPayload = decoded.data;
+    const hashIdx = previousLinkPayloadOrUrl.indexOf('#');
+    const candidateBase =
+      hashIdx >= 0
+        ? previousLinkPayloadOrUrl.slice(0, hashIdx).trim()
+        : previousLinkPayloadOrUrl.trim();
+    if (/^https?:\/\//i.test(candidateBase)) {
+      inferredBaseUrl = candidateBase;
+    }
+  } else {
+    previousPayload = previousLinkPayloadOrUrl;
+  }
+
+  const targetBaseUrl = baseUrl?.trim() || inferredBaseUrl;
+  const formId = previousPayload.formId?.trim() || previousPayload.projectId;
+  const revision = (previousPayload.revision ?? 1) + 1;
+  const createdAtIso = new Date().toISOString();
+
+  const encoded = encodeClientLink({
+    baseUrl: targetBaseUrl,
+    projectId: previousPayload.projectId,
+    ...(previousPayload.projectTitle !== undefined
+      ? { projectTitle: previousPayload.projectTitle }
+      : {}),
+    formId,
+    revision,
+    ...(previousPayload.clientName !== undefined ? { clientName: previousPayload.clientName } : {}),
+    ...(previousPayload.freelancerName !== undefined
+      ? { freelancerName: previousPayload.freelancerName }
+      : {}),
+    ...(previousPayload.companyName !== undefined
+      ? { companyName: previousPayload.companyName }
+      : {}),
+    ...(previousPayload.projectSummary !== undefined
+      ? { projectSummary: previousPayload.projectSummary }
+      : {}),
+    ...(previousPayload.confirmedScope !== undefined
+      ? { confirmedScope: previousPayload.confirmedScope }
+      : {}),
+    ...(previousPayload.timeline !== undefined ? { timeline: previousPayload.timeline } : {}),
+    ...(previousPayload.paymentNotes !== undefined
+      ? { paymentNotes: previousPayload.paymentNotes }
+      : {}),
+    createdAtIso,
+    questions: previousPayload.questions,
+  });
+
+  return {
+    ...encoded,
+    questionCount: previousPayload.questions.length,
+    formId,
+    revision,
+    createdAtIso,
+  };
+}
+
+/**
+ * Formats decoded client clarification answers into a clean structured follow-up message
+ * ready for AI re-analysis inside the project's Chat (`request`) screen.
+ */
+export function formatClientReplyForAiAnalysis(
+  projectName: string,
+  clientName: string,
+  answers: Array<{ question: string; answer: string; slot?: string }>,
+): string {
+  const cleanProject = projectName.trim() || 'Project';
+  const cleanClient = clientName.trim() || 'Client';
+
+  const lines: string[] = [
+    `Client clarification update for "${cleanProject}" (from ${cleanClient}):`,
+    '',
+  ];
+
+  answers.forEach((item, index) => {
+    const slotTag = item.slot?.trim() ? ` [${item.slot.trim()}]` : '';
+    lines.push(`${String(index + 1)}. Q${slotTag}: ${item.question.trim()}`);
+    lines.push(`   A: ${item.answer.trim()}`);
+    lines.push('');
+  });
+
+  lines.push(
+    'Please analyse these client answers against the existing brief: update confirmed items, flag anything still unclear or missing, and note any potential scope changes.',
+  );
+
+  return lines.join('\n').trim();
 }
 
 /**

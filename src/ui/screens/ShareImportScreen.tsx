@@ -1,12 +1,20 @@
 import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import {
+  AlertTriangle,
+  Copy,
+  Download,
+  DownloadCloud,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  UploadCloud,
+} from 'lucide-react';
+import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { FileInput } from '@astryxdesign/core/FileInput';
-import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
@@ -22,6 +30,7 @@ import {
   type ExportShareBundleResult,
 } from '@/services/share';
 import type { UiLanguage } from '@/shared/schemas';
+import { BentoPageHeader, BentoSectionCard } from '@/ui/components/BentoKit';
 
 export interface ShareImportScreenProps {
   store: BrieforaStore;
@@ -71,6 +80,12 @@ function getExportBaseUrl(): string {
   return 'https://briefora.app/import';
 }
 
+/**
+ * Encrypted Share Export & Import Screen (Bento redesign).
+ * Zero-server AES-256-GCM project transfer using `#share=` fragment keys.
+ *
+ * Governing spec: docs/ui-redesign-brief.md; BP §7 (F26), §13.3, §15, §20.1; Fig 9, Fig 10.
+ */
 export function ShareImportScreen({
   store,
   project,
@@ -215,42 +230,53 @@ export function ShareImportScreen({
     : '';
 
   return (
-    <VStack as="section" gap={5} aria-labelledby={`${baseId}-title`}>
-      <VStack as="header" gap={2}>
-        <Heading level={2} id={`${baseId}-title`}>
-          {tr('shareImport.title')}
-        </Heading>
-      </VStack>
+    <section className="bento-page" aria-labelledby={`${baseId}-title`}>
+      <div id={`${baseId}-title`} className="sr-only">
+        Share &amp; Import
+      </div>
 
-      <VStack as="aside" aria-labelledby={`${baseId}-warning-heading`}>
-        <Banner
-          status="warning"
-          title={tr('shareImport.warningHeading')}
-          description={SHARE_EXPORT_WARNING}
-          collapsible={false}
-        />
-      </VStack>
+      <BentoPageHeader
+        eyebrow="Zero-Server Transfer"
+        title="Share & Import"
+        subtitle="Move or back up encrypted projects across devices with client-side #share= links — no server storage, no login required."
+        badge={project ? <Badge label={project.name} variant="info" /> : undefined}
+      />
 
-      <Card padding={4} aria-labelledby={`${baseId}-export-heading`}>
-        <VStack gap={3}>
-          <Heading level={3} id={`${baseId}-export-heading`}>
-            {tr('shareImport.exportSectionTitle')}
-          </Heading>
+      <div className="bento-grid-2">
+        {/* Left: Export / Back Up Project (Blue) */}
+        <BentoSectionCard
+          tone="blue"
+          title="Export / Back Up Project"
+          description={
+            project
+              ? tr('shareImport.exportingProject', { name: project.name })
+              : 'Select an active project to generate an encrypted backup and share link.'
+          }
+          icon={<UploadCloud size={18} aria-hidden="true" />}
+          headerRight={project ? <Badge label="AES-256-GCM" variant="info" /> : undefined}
+        >
+          <aside aria-label={tr('shareImport.warningHeading')}>
+            <Banner
+              status="warning"
+              title="Anyone with this link can read the project"
+              description={SHARE_EXPORT_WARNING}
+              collapsible={false}
+            />
+          </aside>
+
           {project ? (
-            <VStack gap={3}>
-              <Text>{tr('shareImport.exportingProject', { name: project.name })}</Text>
-              <HStack gap={2}>
-                <Button
-                  variant="primary"
-                  label={tr('shareImport.exportButton')}
-                  isDisabled={isExporting}
-                  isLoading={isExporting}
-                  onClick={() => {
-                    void handleExport();
-                  }}
-                />
-              </HStack>
-            </VStack>
+            <HStack gap={2} wrap="wrap">
+              <Button
+                variant="primary"
+                icon={<KeyRound size={16} aria-hidden="true" />}
+                label="Create Encrypted Share Link"
+                isDisabled={isExporting}
+                isLoading={isExporting}
+                onClick={() => {
+                  void handleExport();
+                }}
+              />
+            </HStack>
           ) : (
             <Banner status="info" title={tr('shareImport.exportNoProject')} collapsible={false} />
           )}
@@ -277,11 +303,11 @@ export function ShareImportScreen({
                     width="100%"
                     value={exportResult.shareUrl}
                   />
-                  <HStack gap={2}>
+                  <HStack gap={2} wrap="wrap">
                     <Button
                       variant="secondary"
-                      icon={<Icon icon="copy" size="sm" />}
-                      label={tr('shareImport.copyShareLink')}
+                      icon={<Copy size={15} aria-hidden="true" />}
+                      label="Copy Link"
                       onClick={() => {
                         void handleCopyText(exportResult.shareUrl);
                       }}
@@ -300,7 +326,7 @@ export function ShareImportScreen({
                   <HStack gap={2} wrap="wrap">
                     <Button
                       variant="secondary"
-                      icon={<Icon icon="copy" size="sm" />}
+                      icon={<Copy size={15} aria-hidden="true" />}
                       label={tr('shareImport.copyBundleJson')}
                       onClick={() => {
                         void handleCopyText(exportBundleJson);
@@ -308,6 +334,7 @@ export function ShareImportScreen({
                     />
                     <Button
                       variant="secondary"
+                      icon={<Download size={15} aria-hidden="true" />}
                       label={tr('shareImport.downloadBundle')}
                       onClick={handleDownloadBundle}
                     />
@@ -320,14 +347,16 @@ export function ShareImportScreen({
               </VStack>
             </Card>
           ) : null}
-        </VStack>
-      </Card>
+        </BentoSectionCard>
 
-      <Card padding={4} aria-labelledby={`${baseId}-import-heading`}>
-        <VStack gap={3}>
-          <Heading level={3} id={`${baseId}-import-heading`}>
-            {tr('shareImport.importSectionTitle')}
-          </Heading>
+        {/* Right: Import Project from Link (Green) */}
+        <BentoSectionCard
+          tone="green"
+          title="Import Project from Link"
+          description="Paste a #share= link and upload or paste its encrypted JSON bundle to restore a project on this device."
+          icon={<DownloadCloud size={18} aria-hidden="true" />}
+          headerRight={<Badge label="Local Only" variant="success" />}
+        >
           <form
             onSubmit={(event) => {
               void handleImport(event);
@@ -359,11 +388,12 @@ export function ShareImportScreen({
                 placeholder='{"iv":"...","ciphertext":"..."}'
               />
 
-              <HStack gap={2}>
+              <HStack gap={2} wrap="wrap">
                 <Button
                   type="submit"
                   variant="primary"
-                  label={tr('shareImport.importButton')}
+                  icon={<DownloadCloud size={16} aria-hidden="true" />}
+                  label="Import Project"
                   isDisabled={isImporting}
                   isLoading={isImporting}
                 />
@@ -377,8 +407,51 @@ export function ShareImportScreen({
           {importStatus ? (
             <Banner status="success" role="status" title={importStatus} collapsible={false} />
           ) : null}
-        </VStack>
-      </Card>
-    </VStack>
+        </BentoSectionCard>
+      </div>
+
+      {/* How zero-server encrypted transfer protects your project */}
+      <div className="bento-grid-3">
+        <div className="bento-card bento-tone-blue">
+          <div className="bento-action-top">
+            <span className="bento-icon-chip">
+              <Lock size={17} aria-hidden="true" />
+            </span>
+            <span className="bento-pill">URL Fragment</span>
+          </div>
+          <div className="bento-action-title">Key stays after #</div>
+          <div className="bento-action-desc">
+            Browsers never send the #share= fragment to any server — only the recipient opens it
+            locally.
+          </div>
+        </div>
+
+        <div className="bento-card bento-tone-green">
+          <div className="bento-action-top">
+            <span className="bento-icon-chip">
+              <ShieldCheck size={17} aria-hidden="true" />
+            </span>
+            <span className="bento-pill">Encrypted</span>
+          </div>
+          <div className="bento-action-title">AES-256-GCM bundle</div>
+          <div className="bento-action-desc">
+            A fresh random key encrypts your project rows and creates an independent key on import.
+          </div>
+        </div>
+
+        <div className="bento-card bento-tone-amber">
+          <div className="bento-action-top">
+            <span className="bento-icon-chip">
+              <AlertTriangle size={17} aria-hidden="true" />
+            </span>
+            <span className="bento-pill">Warning</span>
+          </div>
+          <div className="bento-action-title">Share links carefully</div>
+          <div className="bento-action-desc">
+            Anyone holding both the encrypted bundle and the #share= link can read the full project.
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

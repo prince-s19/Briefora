@@ -14,6 +14,7 @@ import {
   taStrings,
   TODO_I18N_PREFIX,
 } from '@/i18n';
+import reviewStatus from '@/i18n/review-status.json';
 import { createStore, type BrieforaStore } from '@/infra/store';
 import { createProject } from '@/services/project';
 import {
@@ -51,41 +52,59 @@ function readRawCatalogValue(catalog: Record<string, unknown>, dotKey: string): 
   return typeof current === 'string' ? current : undefined;
 }
 
-describe('i18n dictionaries and fallback (BP §10; AGENTS.md §2.4)', () => {
-  it('maintains key parity across en, ta, and hi and marks missing translations with TODO(i18n)', () => {
+describe('i18n dictionaries and fallback (BP §10; AGENTS.md §2.4; Round 3 WP-1)', () => {
+  it('maintains exact key & placeholder parity across en, ta, and hi with zero TODO(i18n) markers', () => {
     expect(SUPPORTED_UI_LANGUAGES).toEqual(['en', 'ta', 'hi']);
     const keys = getAllI18nKeys();
     expect(keys.length).toBeGreaterThan(20);
 
+    const extractPlaceholders = (s: string) =>
+      [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+
     for (const key of keys) {
-      const enVal = readRawCatalogValue(enStrings, key);
-      const taVal = readRawCatalogValue(taStrings, key);
-      const hiVal = readRawCatalogValue(hiStrings, key);
+      const enVal = readRawCatalogValue(enStrings, key) ?? '';
+      const taVal = readRawCatalogValue(taStrings, key) ?? '';
+      const hiVal = readRawCatalogValue(hiStrings, key) ?? '';
 
-      expect(typeof enVal).toBe('string');
-      expect(enVal?.trim().length).toBeGreaterThan(0);
+      expect(enVal.trim().length, `en:${key}`).toBeGreaterThan(0);
+      expect(taVal.trim().length, `ta:${key}`).toBeGreaterThan(0);
+      expect(hiVal.trim().length, `hi:${key}`).toBeGreaterThan(0);
 
-      expect(taVal?.startsWith(TODO_I18N_PREFIX)).toBe(true);
-      expect(hiVal?.startsWith(TODO_I18N_PREFIX)).toBe(true);
+      expect(taVal.startsWith(TODO_I18N_PREFIX), `ta:${key}`).toBe(false);
+      expect(hiVal.startsWith(TODO_I18N_PREFIX), `hi:${key}`).toBe(false);
+
+      expect(extractPlaceholders(taVal), `ta placeholders:${key}`).toEqual(
+        extractPlaceholders(enVal),
+      );
+      expect(extractPlaceholders(hiVal), `hi placeholders:${key}`).toEqual(
+        extractPlaceholders(enVal),
+      );
 
       expect(isTranslationPending('en', key)).toBe(false);
-      expect(isTranslationPending('ta', key)).toBe(true);
-      expect(isTranslationPending('hi', key)).toBe(true);
+      expect(isTranslationPending('ta', key)).toBe(false);
+      expect(isTranslationPending('hi', key)).toBe(false);
     }
 
     expect(getPendingTranslationKeys('en')).toEqual([]);
-    expect(getPendingTranslationKeys('ta').length).toBe(keys.length);
-    expect(getPendingTranslationKeys('hi').length).toBe(keys.length);
+    expect(getPendingTranslationKeys('ta')).toEqual([]);
+    expect(getPendingTranslationKeys('hi')).toEqual([]);
+    expect(reviewStatus.languages.ta.status).toBe('needs-native-review');
+    expect(reviewStatus.languages.hi.status).toBe('needs-native-review');
+    expect(reviewStatus.languages.ta.keysCount).toBe(keys.length);
+    expect(reviewStatus.languages.hi.keysCount).toBe(keys.length);
   });
 
-  it('falls back cleanly to English with interpolation for ta and hi', () => {
+  it('interpolates translated Tamil and Hindi strings cleanly', () => {
     const trTa = createTranslator('ta');
     const trHi = createTranslator('hi');
 
-    const enMsg = t('en', 'clientLink.applyReplySuccess', { count: 3, version: 2 });
-    expect(enMsg).toBe('Applied 3 answer(s). Saved Scope Snapshot v2.');
-    expect(trTa('clientLink.applyReplySuccess', { count: 3, version: 2 })).toBe(enMsg);
-    expect(trHi('clientLink.applyReplySuccess', { count: 3, version: 2 })).toBe(enMsg);
+    expect(t('en', 'clientLink.applyReplySuccess', { count: 3, version: 2 })).toBe(
+      'Applied 3 answer(s). Saved Scope Snapshot v2.',
+    );
+    expect(trTa('clientLink.applyReplySuccess', { count: 3, version: 2 })).toContain('3');
+    expect(trTa('clientLink.applyReplySuccess', { count: 3, version: 2 })).toContain('v2');
+    expect(trHi('clientLink.applyReplySuccess', { count: 3, version: 2 })).toContain('3');
+    expect(trHi('clientLink.applyReplySuccess', { count: 3, version: 2 })).toContain('v2');
   });
 });
 

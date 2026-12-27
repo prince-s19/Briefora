@@ -9,7 +9,6 @@ import {
 import {
   createSharedIpRateLimiter,
   defaultProxyLogger,
-  DEFAULT_UPSTREAM_TIMEOUT_MS,
   extractClientIp,
   jsonResponse,
   MAX_BODY_BYTES,
@@ -24,16 +23,65 @@ import {
 
 /**
  * Edge confidence adapter for POST /api/confidence (Laya Studio primary, TypeSafe Jev rollback).
- * Governing spec: BP §11, §11.1, §17, §17.1, §18; Fig 1, Fig 3.
+ * Governing spec: BP §11, §11.1, §17, §17.1, §18; Fig 1, Fig 3; Round 3 WP-7.
  * Reference: https://laya.studio/docs/jev-migration
+ *
+ * NOTE: Confidence thresholds (0.80 / 0.50) remain uncalibrated defaults until WP-6 dual
+ * human-labelled data completes. When upstream errors or the circuit breaker is open,
+ * clients degrade safely to "Unscored" local verification.
  */
 
 export const DEFAULT_LAYA_API_URL = 'https://api.laya.studio/v1/systemone';
+export const DEFAULT_CONFIDENCE_TIMEOUT_MS = 4_500;
+export const DEFAULT_MAX_ATTEMPTS = 2;
+export const DEFAULT_RETRY_DELAY_MS = 200;
+export const DEFAULT_CIRCUIT_FAILURE_THRESHOLD = 3;
+export const DEFAULT_CIRCUIT_COOLDOWN_MS = 30_000;
 const DEFAULT_SYSTEM_ONE_MODEL = 'jev-latest';
 const SYSTEM_ONE_QUESTION_KEY = 'quote_backs_claim';
 // Laya reads the first 512 (English) / 1,024 (multilingual) tokens per question;
 // put decisive fields first and cap surrounding client context so quotes never truncate.
 const MAX_SYSTEM_ONE_CONTEXT_CHARS = 1_600;
+
+export interface CircuitBreaker {
+  canAttempt(nowMs: number): boolean;
+  recordSuccess(): void;
+  recordFailure(nowMs: number): void;
+  state(nowMs: number): 'closed' | 'open' | 'half-open';
+}
+
+export function createCircuitBreaker(
+  failureThreshold: number = DEFAULT_CIRCUIT_FAILURE_THRESHOLD,
+  cooldownMs: number = DEFAULT_CIRCUIT_COOLDOWN_MS,
+): CircuitBreaker {
+  let consecutiveFailures = 0;
+  let openUntilMs = 0;
+
+  return {
+    state(nowMs: number): 'closed' | 'open' | 'half-open' {
+      if (openUntilMs === 0) {
+        return 'closed';
+      }
+      if (nowMs < openUntilMs) {
+        return 'open';
+      }
+      return 'half-open';
+    },
+    canAttempt(nowMs: number): boolean {
+      return this.state(nowMs) !== 'open';
+    },
+    recordSuccess(): void {
+      consecutiveFailures = 0;
+      openUntilMs = 0;
+    },
+    recordFailure(nowMs: number): void {
+      consecutiveFailures += 1;
+      if (consecutiveFailures >= failureThreshold) {
+        openUntilMs = nowMs + cooldownMs;
+      }
+    },
+  };
+}
 
 export interface JevTransportConfig {
   url: string;
@@ -50,10 +98,20 @@ export interface ConfidenceHandlerDeps {
   fetch?: typeof globalThis.fetch;
   transport?: JevTransport;
   now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
   logger?: ProxyLogger;
   env?: ProxyEnv;
   rateLimiter?: RateLimiter;
+  circuitBreaker?: CircuitBreaker;
   timeoutMs?: number;
+  maxAttempts?: number;
+  retryDelayMs?: number;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 function isValidHttpUrl(rawUrl: string): boolean {
@@ -73,6 +131,10 @@ function isSystemOneEndpoint(rawUrl: string): boolean {
   }
 }
 
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status === 502 || status === 503 || status === 504;
+}
+
 function buildSystemOnePayload(request: ConfidenceRequest, model: string): Record<string, unknown> {
   const trimmedContext =
     request.text.length > MAX_SYSTEM_ONE_CONTEXT_CHARS
@@ -80,9 +142,6 @@ function buildSystemOnePayload(request: ConfidenceRequest, model: string): Recor
       : request.text;
 
   // Order decisive fields first per Laya Studio migration guide checklist #4.
-  // Use `noul` (yes/no probability 0..1) because Laya's 3-way `choice` entropy confidence
-  // compresses strong supported quotes below 0.50; reading `noul` directly also guarantees
-  // a confident "NO" (low noul) gates into manual review instead of auto-applying.
   return {
     model,
     state: `Claim (${request.label}): ${request.point}\nQuote: "${request.quote}"\nClient text: ${trimmedContext}`,
@@ -112,62 +171,103 @@ function extractSystemOneConfidence(raw: unknown): unknown {
   return raw;
 }
 
+class NonRetryableUpstreamError extends Error {
+  constructor(status: number) {
+    super(`Non-retryable upstream HTTP ${String(status)}`);
+  }
+}
+
 /**
  * Default HTTP transport adapter for Laya Studio (`https://api.laya.studio/v1/systemone`)
- * and TypeSafe Jev rollback (`https://api.typesafe.ai/v1/systemone`), sharing the exact
- * `/v1/systemone` wire protocol. Direct `{ score }` responses remain supported for tests.
+ * and TypeSafe Jev rollback (`https://api.typesafe.ai/v1/systemone`).
+ * Implements bounded retry with exponential backoff on transient failures (502/503/504/network).
  */
 export function createHttpJevTransport(
   fetchFn: typeof globalThis.fetch = globalThis.fetch,
+  options?: {
+    maxAttempts?: number;
+    retryDelayMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+  },
 ): JevTransport {
+  const maxAttempts = Math.max(1, options?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
+  const retryDelayMs = Math.max(0, options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
+  const sleepFn = options?.sleep ?? defaultSleep;
+
   return {
     async score(request: ConfidenceRequest, config: JevTransportConfig): Promise<unknown> {
-      const controller = new AbortController();
-      const timer = setTimeout(() => {
-        controller.abort();
-      }, config.timeoutMs);
-
       const useSystemOne = isSystemOneEndpoint(config.url);
       const bodyPayload = useSystemOne
         ? buildSystemOnePayload(request, config.model ?? DEFAULT_SYSTEM_ONE_MODEL)
         : request;
 
-      try {
-        const response = await fetchFn(config.url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${config.apiKey}`,
-          },
-          body: JSON.stringify(bodyPayload),
-          signal: controller.signal,
-        });
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+          controller.abort();
+        }, config.timeoutMs);
 
-        if (!response.ok) {
+        try {
+          const response = await fetchFn(config.url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${config.apiKey}`,
+            },
+            body: JSON.stringify(bodyPayload),
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            if (!isRetryableStatus(response.status)) {
+              throw new NonRetryableUpstreamError(response.status);
+            }
+            if (attempt < maxAttempts) {
+              await sleepFn(retryDelayMs * 2 ** (attempt - 1));
+              continue;
+            }
+            return null;
+          }
+
+          const data: unknown = await response.json();
+          return useSystemOne ? extractSystemOneConfidence(data) : data;
+        } catch (err) {
+          if (err instanceof NonRetryableUpstreamError) {
+            return null;
+          }
+          if (attempt < maxAttempts) {
+            await sleepFn(retryDelayMs * 2 ** (attempt - 1));
+            continue;
+          }
           return null;
+        } finally {
+          clearTimeout(timer);
         }
-
-        const data: unknown = await response.json();
-        return useSystemOne ? extractSystemOneConfidence(data) : data;
-      } catch {
-        return null;
-      } finally {
-        clearTimeout(timer);
       }
+
+      return null;
     },
   };
 }
 
 /**
- * Creates a testable POST /api/confidence handler with injectable transport, fetch, clock, logger, env, and rate limiter.
+ * Creates a testable POST /api/confidence handler with retry/backoff, circuit breaker,
+ * injectable transport, fetch, clock, logger, env, and rate limiter.
  */
 export function createConfidenceHandler(
   deps: ConfidenceHandlerDeps = {},
 ): (request: Request) => Promise<Response> {
   const fetchFn = deps.fetch ?? globalThis.fetch;
-  const transport = deps.transport ?? createHttpJevTransport(fetchFn);
+  const transport =
+    deps.transport ??
+    createHttpJevTransport(fetchFn, {
+      ...(deps.maxAttempts !== undefined ? { maxAttempts: deps.maxAttempts } : {}),
+      ...(deps.retryDelayMs !== undefined ? { retryDelayMs: deps.retryDelayMs } : {}),
+      ...(deps.sleep !== undefined ? { sleep: deps.sleep } : {}),
+    });
   const now = deps.now ?? (() => Date.now());
   const logger = deps.logger ?? defaultProxyLogger;
+  const circuitBreaker = deps.circuitBreaker ?? createCircuitBreaker();
   const rateLimiter =
     deps.rateLimiter ??
     createSharedIpRateLimiter({
@@ -175,7 +275,7 @@ export function createConfidenceHandler(
       keyPrefix: 'confidence',
       getEnv: () => deps.env ?? readProcessEnv(),
     });
-  const timeoutMs = deps.timeoutMs ?? DEFAULT_UPSTREAM_TIMEOUT_MS;
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_CONFIDENCE_TIMEOUT_MS;
 
   return async (request: Request): Promise<Response> => {
     const startMs = now();
@@ -268,6 +368,18 @@ export function createConfidenceHandler(
       );
     }
 
+    const callNowMs = now();
+    if (!circuitBreaker.canAttempt(callNowMs)) {
+      return finish(
+        503,
+        {
+          error: 'Confidence scorer temporarily paused after repeated failures',
+          code: 'upstream_failed',
+        } satisfies ApiError,
+        { code: 'upstream_failed', headers: { 'X-Briefora-Circuit': 'open' } },
+      );
+    }
+
     let rawResponse: unknown;
     try {
       rawResponse = await transport.score(parsedRequest.data, {
@@ -277,6 +389,7 @@ export function createConfidenceHandler(
         ...(isSystemOneEndpoint(activeUrl) ? { model: activeModel } : {}),
       });
     } catch {
+      circuitBreaker.recordFailure(now());
       return finish(
         502,
         { error: 'Confidence provider failed', code: 'upstream_failed' } satisfies ApiError,
@@ -286,6 +399,7 @@ export function createConfidenceHandler(
 
     const parsedResponse = ConfidenceResponseSchema.safeParse(rawResponse);
     if (!parsedResponse.success) {
+      circuitBreaker.recordFailure(now());
       return finish(
         502,
         {
@@ -296,8 +410,14 @@ export function createConfidenceHandler(
       );
     }
 
+    circuitBreaker.recordSuccess();
     const result: ConfidenceResponse = { score: parsedResponse.data.score };
-    return finish(200, result);
+    return finish(200, result, {
+      headers: {
+        'X-Briefora-Circuit': 'closed',
+        'X-Briefora-Thresholds': 'uncalibrated',
+      },
+    });
   };
 }
 

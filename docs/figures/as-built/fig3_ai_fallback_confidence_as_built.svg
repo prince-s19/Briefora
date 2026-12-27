@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470">
+  <rect width="960" height="470" fill="#ffffff" />
+  
+  <style>
+    text { font-family: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace; fill: #000000; }
+    .title { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 11px; fill: #333333; }
+    .box-t { font-size: 12px; font-weight: 700; }
+    .box-s { font-size: 10px; fill: #222222; }
+    .lbl { font-size: 10px; font-weight: 700; }
+    .rect { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+    .rect-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group { fill: #fafafa; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 7 4; }
+    .arrow { stroke: #000000; stroke-width: 1.5; fill: none; }
+    .diamond { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000" />
+    </marker>
+  </defs>
+
+  <text x="24" y="30" class="title">AS-BUILT FIG 3: AI Call Order, Fallback, and Confidence Gating</text>
+  <text x="24" y="48" class="sub">Generated from api/ai.ts, api/confidence.ts, and src/services/analysis.ts</text>
+
+  <!-- Top row: Mask -> AI enabled? -> Gemini -> Groq -> Rule-only -->
+  <rect x="24" y="96" width="128" height="58" class="rect" />
+  <text x="88" y="120" text-anchor="middle" class="box-t">Mask PII</text>
+  <text x="88" y="136" text-anchor="middle" class="box-s">On device (F04)</text>
+
+  <polygon points="236,80 302,125 236,170 170,125" class="diamond" />
+  <text x="236" y="122" text-anchor="middle" class="box-s">AI on &amp;</text>
+  <text x="236" y="136" text-anchor="middle" class="box-s">online?</text>
+
+  <rect x="336" y="92" width="166" height="66" class="rect" />
+  <text x="419" y="114" text-anchor="middle" class="box-t">1. Gemini (1 try)</text>
+  <text x="419" y="130" text-anchor="middle" class="box-s">gemini-3-flash-preview</text>
+  <text x="419" y="146" text-anchor="middle" class="box-s">Zod check, 20s timeout</text>
+
+  <rect x="546" y="92" width="166" height="66" class="rect" />
+  <text x="629" y="114" text-anchor="middle" class="box-t">2. Groq (1 try)</text>
+  <text x="629" y="130" text-anchor="middle" class="box-s">openai/gpt-oss-120b</text>
+  <text x="629" y="146" text-anchor="middle" class="box-s">Zod check, 20s timeout</text>
+
+  <rect x="756" y="92" width="176" height="66" class="rect" />
+  <text x="844" y="114" text-anchor="middle" class="box-t">3. Local Rule Engine</text>
+  <text x="844" y="130" text-anchor="middle" class="box-s">src/core/extract + label</text>
+  <text x="844" y="146" text-anchor="middle" class="box-s">+ AI unavailable notice</text>
+
+  <line x1="152" y1="125" x2="170" y2="125" class="arrow" marker-end="url(#arr)" />
+  <line x1="302" y1="125" x2="336" y2="125" class="arrow" marker-end="url(#arr)" />
+  <text x="319" y="118" text-anchor="middle" class="lbl">Yes</text>
+  <line x1="502" y1="125" x2="546" y2="125" class="arrow" marker-end="url(#arr)" />
+  <text x="524" y="118" text-anchor="middle" class="box-s">Fail</text>
+  <line x1="712" y1="125" x2="756" y2="125" class="arrow" marker-end="url(#arr)" />
+  <text x="734" y="118" text-anchor="middle" class="box-s">Fail</text>
+  <path d="M 236 80 L 236 66 L 844 66 L 844 92" class="arrow" marker-end="url(#arr)" />
+  <text x="540" y="61" text-anchor="middle" class="box-s">No (AI off or offline)</text>
+
+  <!-- Verifier -->
+  <rect x="290" y="198" width="468" height="58" class="rect" />
+  <text x="524" y="222" text-anchor="middle" class="box-t">On-Device Quote-or-Drop Verifier (F08)</text>
+  <text x="524" y="240" text-anchor="middle" class="box-s">Exact or &gt;=95% fuzzy span; downgrades vague Confirmed; never upgrades</text>
+
+  <line x1="419" y1="158" x2="419" y2="198" class="arrow" marker-end="url(#arr)" />
+  <line x1="629" y1="158" x2="629" y2="198" class="arrow" marker-end="url(#arr)" />
+  <path d="M 844 158 L 844 227 L 758 227" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Skip Missing diamond -->
+  <polygon points="150,282 238,334 150,386 62,334" class="diamond" />
+  <text x="150" y="328" text-anchor="middle" class="box-s">Missing or</text>
+  <text x="150" y="342" text-anchor="middle" class="box-s">empty quote?</text>
+
+  <path d="M 290 227 L 150 227 L 150 282" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Laya call -->
+  <rect x="284" y="298" width="218" height="72" class="rect" />
+  <text x="393" y="320" text-anchor="middle" class="box-t">POST /api/confidence</text>
+  <text x="393" y="336" text-anchor="middle" class="box-s">Laya Studio /v1/systemone</text>
+  <text x="393" y="352" text-anchor="middle" class="box-s">type: noul -&gt; score 0..1</text>
+  <text x="393" y="366" text-anchor="middle" class="box-s">(JEV_* rollback if unset)</text>
+
+  <line x1="238" y1="334" x2="284" y2="334" class="arrow" marker-end="url(#arr)" />
+  <text x="260" y="326" text-anchor="middle" class="lbl">No</text>
+
+  <!-- Gate Outcomes -->
+  <rect x="556" y="276" width="376" height="36" class="rect" />
+  <text x="744" y="298" text-anchor="middle" class="box-s">score &gt;= 0.80 : auto_apply (included in brief)</text>
+
+  <rect x="556" y="322" width="376" height="36" class="rect" />
+  <text x="744" y="344" text-anchor="middle" class="box-s">0.50 .. 0.79 : quick_check (one-tap review)</text>
+
+  <rect x="556" y="368" width="376" height="36" class="rect" />
+  <text x="744" y="390" text-anchor="middle" class="box-s">score &lt; 0.50 : manual_decision (blocked from brief)</text>
+
+  <rect x="556" y="414" width="376" height="36" class="rect-dash" />
+  <text x="744" y="436" text-anchor="middle" class="box-s">null / skipped / error : unscored (local only)</text>
+
+  <line x1="502" y1="316" x2="556" y2="294" class="arrow" marker-end="url(#arr)" />
+  <line x1="502" y1="334" x2="556" y2="340" class="arrow" marker-end="url(#arr)" />
+  <line x1="502" y1="352" x2="556" y2="386" class="arrow" marker-end="url(#arr)" />
+  <path d="M 502 364 L 528 364 L 528 432 L 556 432" class="arrow" marker-end="url(#arr)" />
+  <path d="M 150 386 L 150 432 L 556 432" class="arrow" stroke-dasharray="4 3" marker-end="url(#arr)" />
+  <text x="348" y="426" text-anchor="middle" class="box-s">Yes (skip Laya API call)</text>
+</svg>

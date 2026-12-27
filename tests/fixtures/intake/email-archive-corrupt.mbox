@@ -1,0 +1,14 @@
+NOT-A-VALID-MBOX-SEPARATOR client1@example.com Mon Dec 25 08:00:00 2026
+From: Broken Sample <broken@example.com>
+Date: Mon, 25 Dec 2026 08:00:00 +0000
+Subject: Corrupt archive entry
+Message-ID: <corrupt-001@example.com>
+
+This file intentionally lacks a valid leading "From " mbox separator line.
+
+=== BROKEN SEPARATOR ===
+From: Broken Sample Two <broken2@example.com>
+Date: Mon, 25 Dec 2026 09:00:00 +0000
+Subject: Second corrupt entry
+
+Parsers must refuse this archive with zero partial messages.

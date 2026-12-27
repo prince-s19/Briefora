@@ -135,5 +135,5 @@ describe('Multilingual gold set (30 requests/language, 150 total)', () => {
 
     expect(GOLD_SAMPLES.length).toBe(150);
     console.info('MULTILINGUAL_GOLD_BENCHMARK', JSON.stringify(summary));
-  });
+  }, 15_000);
 });

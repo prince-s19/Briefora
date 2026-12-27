@@ -1,0 +1,37 @@
+From: Arun Synthetic <arun.demo@example.net>
+To: Studio Intake <intake@example.com>
+Date: Mon, 25 Dec 2026 11:45:00 +0000
+Subject: Multilingual FAQ Scope Update
+Message-ID: <synth-eml-003@example.net>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIXED_BOUNDARY_003"
+
+--MIXED_BOUNDARY_003
+Content-Type: multipart/alternative; boundary="ALT_BOUNDARY_003"
+
+--ALT_BOUNDARY_003
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: base64
+
+SGVsbG8gdGVhbSwNCg0KV2UgYXBwcm92ZSBhZGRpbmcgdGhlIG11bHRpbGluZ3VhbCBGQVEgcGFn
+ZSAoRW5nbGlzaCBhbmQgVGFtaWwpLg0KUGxlYXNlIHNlbmQgdGhlIHVwZGF0ZWQgcXVvdGUgdG8g
+YXJ1bi5kZW1vQGV4YW1wbGUubmV0IG9yICsxIDU1NS0wMTk5Lg0KDQpUaGFua3MsDQpBcnVuDQoN
+Cj4gUHJldmlvdXMgbWVzc2FnZTogUGxlYXNlIGNvbmZpcm0gaWYgRkFRIG5lZWRzIGJvdGggbGFu
+Z3VhZ2VzLg==
+
+--ALT_BOUNDARY_003
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+<html><body><p><strong>Ignored HTML layout</strong> should not be parsed.</p><table class="ignore"><tr><td>Noise</td></tr></table></body></html>
+
+--ALT_BOUNDARY_003--
+
+--MIXED_BOUNDARY_003
+Content-Type: application/pdf; name="scope-notes-synthetic.pdf"
+Content-Disposition: attachment; filename="scope-notes-synthetic.pdf"
+Content-Transfer-Encoding: base64
+
+U1lOVEhFVElDLUFUVEFDSE1FTlQtQllURVMtRE8tTk9ULVBBUlNF
+
+--MIXED_BOUNDARY_003--

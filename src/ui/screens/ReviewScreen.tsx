@@ -1,16 +1,25 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FileText,
+  Info,
+  MessageSquare,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Grid } from '@astryxdesign/core/Grid';
-import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
-import { Tab, TabList } from '@astryxdesign/core/TabList';
-import { Heading, Text } from '@astryxdesign/core/Text';
+import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import {
   applyConfidenceGate,
@@ -21,6 +30,14 @@ import {
 } from '@/services/analysis';
 import type { switchProject } from '@/services/project';
 import type { ClaimLabel } from '@/shared/schemas';
+import { AnalysisInsightsCard } from '@/ui/components/AnalysisInsightsCard';
+import {
+  BentoPageHeader,
+  BentoSectionCard,
+  BentoStatTile,
+  ScopeHealthBar,
+  type BentoTone,
+} from '@/ui/components/BentoKit';
 import { LabelBadge } from '@/ui/components/LabelBadge';
 import { QuoteBlock } from '@/ui/components/QuoteBlock';
 
@@ -229,6 +246,35 @@ const CONFIDENCE_BUCKET_LABEL: Record<ConfidenceGateDecision, string> = {
   unscored: 'Confidence unscored (local verification only)',
 };
 
+const LABEL_TONE: Record<ClaimLabel, BentoTone> = {
+  Confirmed: 'green',
+  Unclear: 'amber',
+  Missing: 'red',
+};
+
+function ClaimStatusIcon({ label }: { label: ClaimLabel }) {
+  if (label === 'Confirmed') {
+    return <CheckCircle2 size={18} aria-hidden="true" />;
+  }
+  if (label === 'Unclear') {
+    return <AlertTriangle size={18} aria-hidden="true" />;
+  }
+  return <AlertCircle size={18} aria-hidden="true" />;
+}
+
+function ConfidenceIcon({ bucket }: { bucket: ConfidenceGateDecision }) {
+  if (bucket === 'auto_apply') {
+    return <ShieldCheck size={15} aria-hidden="true" />;
+  }
+  if (bucket === 'quick_check') {
+    return <AlertTriangle size={15} aria-hidden="true" />;
+  }
+  if (bucket === 'manual_decision') {
+    return <ShieldAlert size={15} aria-hidden="true" />;
+  }
+  return <Info size={15} aria-hidden="true" />;
+}
+
 function hasVerifiedQuote(
   claim: Pick<GatedClaim, 'match_type' | 'quote' | 'span_start' | 'span_end'>,
 ): boolean {
@@ -240,14 +286,13 @@ function hasVerifiedQuote(
   );
 }
 
-function isLabelFilter(value: string): value is LabelFilter {
-  return value === 'all' || value === 'Confirmed' || value === 'Unclear' || value === 'Missing';
-}
-
 /**
- * Accessible Astryx Review screen showing original request text alongside extracted claims,
- * label filter tabs, active quote `<mark>` highlighting, vague-term flags, and confidence gating controls.
- * Governing spec: BP §7 (F07-F10), §8.2, §9, §9.1, §11.1, §19, §20.1, §20.2; Fig 4, Fig 5, Fig 10; docs/ui-brief.md.
+ * Calm, color-coded Claim Review workspace using BentoKit semantic cards, interactive
+ * KPI filter tiles, ScopeHealthBar, active quote `<mark>` highlighting, vague-term
+ * flags, and confidence gating controls.
+ *
+ * Governing spec: docs/ui-redesign-brief.md; BP §7 (F07-F10), §8.2, §9, §9.1, §11.1,
+ * §19, §20.1, §20.2; Fig 4, Fig 5, Fig 10.
  */
 export function ReviewScreen({
   project,
@@ -262,6 +307,7 @@ export function ReviewScreen({
   const activeMarkRef = useRef<HTMLElement | null>(null);
 
   const [labelFilter, setLabelFilter] = useState<LabelFilter>('all');
+  const [showOriginalPanel, setShowOriginalPanel] = useState<boolean>(true);
   const [activeSpan, setActiveSpan] = useState<{ start: number; end: number } | null>(null);
   const [localResolvedClaimIds, setLocalResolvedClaimIds] = useState<Set<string>>(() => new Set());
   const [localLabelOverrides, setLocalLabelOverrides] = useState<Record<string, ClaimLabel>>({});
@@ -271,6 +317,7 @@ export function ReviewScreen({
 
   useEffect(() => {
     setLabelFilter('all');
+    setShowOriginalPanel(true);
     setActiveSpan(null);
     setLocalResolvedClaimIds(new Set());
     setLocalLabelOverrides({});
@@ -279,31 +326,42 @@ export function ReviewScreen({
 
   if (analysis === null) {
     return (
-      <section aria-labelledby="review-screen-heading">
-        <VStack gap={4}>
-          <Heading level={2} id="review-screen-heading">
-            Review Extracted Points — {project.name}
-          </Heading>
-          <Card>
-            <EmptyState
-              title="No request analyzed yet"
-              description="Go to Chat to paste, dictate, or upload a client request. Every confirmed point will be backed by a quote here."
-              actions={
-                onOpenChat ? (
-                  <Button
-                    type="button"
-                    variant="primary"
-                    icon={<Icon icon="upload" size="sm" />}
-                    label="Go to Chat"
-                    onClick={onOpenChat}
-                  />
-                ) : (
-                  <Button type="button" isDisabled label="Proceed to brief" />
-                )
-              }
-            />
-          </Card>
-        </VStack>
+      <section className="bento-page" aria-label={`Review Extracted Points — ${project.name}`}>
+        <BentoPageHeader
+          eyebrow="Quote-or-Drop Verification"
+          title={`Review Extracted Points — ${project.name}`}
+          subtitle="Every Confirmed point is backed by an exact quote from the client's original message."
+          actions={
+            onOpenChat ? (
+              <Button
+                type="button"
+                variant="primary"
+                icon={<MessageSquare size={16} aria-hidden="true" />}
+                label="Go to Chat"
+                onClick={onOpenChat}
+              />
+            ) : (
+              <Button type="button" isDisabled label="Proceed to brief" />
+            )
+          }
+        />
+        <BentoSectionCard tone="neutral">
+          <EmptyState
+            title="No request analyzed yet"
+            description="Go to Chat to paste, dictate, or upload a client request. Every confirmed point will be backed by a quote here."
+            actions={
+              onOpenChat ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  icon={<MessageSquare size={16} aria-hidden="true" />}
+                  label="Open AI Chat"
+                  onClick={onOpenChat}
+                />
+              ) : undefined
+            }
+          />
+        </BentoSectionCard>
       </section>
     );
   }
@@ -336,7 +394,12 @@ export function ReviewScreen({
     activeSpan?.end ?? null,
   );
 
+  function toggleFilter(target: ClaimLabel) {
+    setLabelFilter((prev) => (prev === target ? 'all' : target));
+  }
+
   function handleJumpToSpan(spanStart: number, spanEnd: number) {
+    setShowOriginalPanel(true);
     setActiveSpan({ start: spanStart, end: spanEnd });
     setJumpAnnouncement(
       `Highlighted quote in request from character ${String(spanStart)} to ${String(spanEnd)}.`,
@@ -364,347 +427,443 @@ export function ReviewScreen({
   }
 
   return (
-    <section aria-labelledby="review-screen-heading">
-      <VStack gap={5}>
-        <Heading level={2} id="review-screen-heading">
-          Review Extracted Points — {project.name}
-        </Heading>
+    <section className="bento-page" aria-label={`Review Extracted Points — ${project.name}`}>
+      <BentoPageHeader
+        eyebrow="Quote-or-Drop Verification"
+        title={`Review Extracted Points — ${project.name}`}
+        subtitle={
+          analysis.aiUsed
+            ? 'Reviewed with AI on masked text and verified on device with Quote-or-Drop.'
+            : (analysis.aiNotice ?? 'Reviewed locally in rule-only mode with Quote-or-Drop.')
+        }
+        badge={
+          <Token
+            size="sm"
+            color={analysis.aiUsed ? 'blue' : 'yellow'}
+            label={analysis.aiUsed ? 'AI Masked + Verified' : 'Rule-Only Local'}
+          />
+        }
+        actions={
+          <HStack gap={2} wrap="wrap">
+            <Button
+              type="button"
+              variant="secondary"
+              aria-pressed={showOriginalPanel}
+              icon={
+                showOriginalPanel ? (
+                  <EyeOff size={16} aria-hidden="true" />
+                ) : (
+                  <Eye size={16} aria-hidden="true" />
+                )
+              }
+              label={showOriginalPanel ? 'Hide Original Request' : 'Original Request'}
+              onClick={() => {
+                setShowOriginalPanel((prev) => !prev);
+              }}
+            />
+            <Button
+              type="button"
+              variant="primary"
+              isDisabled={!canProceed}
+              aria-describedby={!canProceed ? manualNoticeId : undefined}
+              icon={<ArrowRight size={16} aria-hidden="true" />}
+              label="Proceed to brief"
+              onClick={onProceedToBrief}
+            />
+          </HStack>
+        }
+      />
 
-        <Banner
-          status={analysis.aiUsed ? 'info' : 'warning'}
-          role="status"
-          aria-live="polite"
-          title={
-            analysis.aiUsed
-              ? 'Reviewed with AI on masked text and verified on device with Quote-or-Drop.'
-              : (analysis.aiNotice ?? 'Reviewed locally in rule-only mode with Quote-or-Drop.')
+      <div className="bento-grid-3" role="group" aria-label="Filter claims by label">
+        <div
+          className={
+            labelFilter === 'Confirmed'
+              ? 'rounded-2xl ring-2 ring-emerald-600 ring-offset-2 dark:ring-emerald-400 dark:ring-offset-zinc-950'
+              : ''
           }
-        />
-
-        <section aria-labelledby="confidence-summary-heading">
-          <VStack gap={2}>
-            <Heading level={3} id="confidence-summary-heading">
-              Confidence gating summary
-            </Heading>
-            <Grid columns={{ minWidth: 180, max: 4 }} gap={3}>
-              <Card variant="green" padding={3}>
-                <HStack justify="between" align="center" gap={2}>
-                  <Text type="supporting" weight="medium">
-                    Applied (&gt;= 0.80)
-                  </Text>
-                  <Badge variant="success" label={bucketGroups.auto_apply.length} />
-                </HStack>
-              </Card>
-              <Card variant="yellow" padding={3}>
-                <HStack justify="between" align="center" gap={2}>
-                  <Text type="supporting" weight="medium">
-                    Quick check (0.50–0.79)
-                  </Text>
-                  <Badge variant="warning" label={bucketGroups.quick_check.length} />
-                </HStack>
-              </Card>
-              <Card variant={unresolvedManualCount > 0 ? 'red' : 'muted'} padding={3}>
-                <HStack justify="between" align="center" gap={2}>
-                  <Text type="supporting" weight="medium">
-                    Manual (&lt; 0.50, {String(unresolvedManualCount)} left)
-                  </Text>
-                  <Badge variant="error" label={bucketGroups.manual_decision.length} />
-                </HStack>
-              </Card>
-              <Card variant="muted" padding={3}>
-                <HStack justify="between" align="center" gap={2}>
-                  <Text type="supporting" weight="medium">
-                    Unscored (local)
-                  </Text>
-                  <Badge variant="neutral" label={bucketGroups.unscored.length} />
-                </HStack>
-              </Card>
-            </Grid>
-          </VStack>
-        </section>
-
-        <TabList
-          role="tablist"
-          aria-label="Filter claims by label"
-          hasDivider
-          value={labelFilter}
-          onChange={(nextValue) => {
-            if (isLabelFilter(nextValue)) {
-              setLabelFilter(nextValue);
-            }
-          }}
         >
-          <Tab value="all" label="All" endContent={<Badge label={labelCounts.all} />} />
-          <Tab
-            value="Confirmed"
+          <BentoStatTile
+            tone="green"
             label="Confirmed"
-            endContent={<Badge variant="success" label={labelCounts.Confirmed} />}
+            value={labelCounts.Confirmed}
+            hint={
+              labelFilter === 'Confirmed'
+                ? 'Active filter · Click to show all'
+                : 'Verified quote · Click to filter'
+            }
+            icon={<CheckCircle2 size={18} aria-hidden="true" />}
+            onClick={() => {
+              toggleFilter('Confirmed');
+            }}
           />
-          <Tab
-            value="Unclear"
+        </div>
+        <div
+          className={
+            labelFilter === 'Unclear'
+              ? 'rounded-2xl ring-2 ring-amber-600 ring-offset-2 dark:ring-amber-400 dark:ring-offset-zinc-950'
+              : ''
+          }
+        >
+          <BentoStatTile
+            tone="amber"
             label="Unclear"
-            endContent={<Badge variant="warning" label={labelCounts.Unclear} />}
+            value={labelCounts.Unclear}
+            hint={
+              labelFilter === 'Unclear'
+                ? 'Active filter · Click to show all'
+                : 'Needs detail · Click to filter'
+            }
+            icon={<AlertTriangle size={18} aria-hidden="true" />}
+            onClick={() => {
+              toggleFilter('Unclear');
+            }}
           />
-          <Tab
-            value="Missing"
+        </div>
+        <div
+          className={
+            labelFilter === 'Missing'
+              ? 'rounded-2xl ring-2 ring-red-600 ring-offset-2 dark:ring-red-400 dark:ring-offset-zinc-950'
+              : ''
+          }
+        >
+          <BentoStatTile
+            tone="red"
             label="Missing"
-            endContent={<Badge variant="error" label={labelCounts.Missing} />}
+            value={labelCounts.Missing}
+            hint={
+              labelFilter === 'Missing'
+                ? 'Active filter · Click to show all'
+                : 'Not mentioned · Click to filter'
+            }
+            icon={<AlertCircle size={18} aria-hidden="true" />}
+            onClick={() => {
+              toggleFilter('Missing');
+            }}
           />
-        </TabList>
+        </div>
+      </div>
 
-        <Grid columns={{ minWidth: 300, max: 2 }} gap={4} align="start">
-          <section aria-labelledby="original-request-heading">
-            <Card>
-              <VStack gap={3}>
-                <Heading level={3} id="original-request-heading">
-                  Original request text
-                </Heading>
+      <AnalysisInsightsCard
+        compact
+        title="Confidence & Verification Score"
+        subtitle="Live rates based on Confirmed, Unclear, and Missing claims."
+        confirmed={labelCounts.Confirmed}
+        unclear={labelCounts.Unclear}
+        missing={labelCounts.Missing}
+      />
 
-                {jumpAnnouncement !== null ? (
-                  <Banner status="info" role="status" aria-live="polite" title={jumpAnnouncement} />
-                ) : null}
+      <BentoSectionCard tone="neutral" ariaLabel="Scope health and confidence gates">
+        <ScopeHealthBar
+          confirmed={labelCounts.Confirmed}
+          unclear={labelCounts.Unclear}
+          missing={labelCounts.Missing}
+          label="Claim verification ratio"
+        />
+        <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+          <HStack gap={2} wrap="wrap" vAlign="center" aria-label="Confidence gating summary">
+            <Token
+              size="sm"
+              color="green"
+              label={`Applied >=0.80: ${String(bucketGroups.auto_apply.length)}`}
+            />
+            <Token
+              size="sm"
+              color="yellow"
+              label={`Quick check 0.50–0.79: ${String(bucketGroups.quick_check.length)}`}
+            />
+            <Token
+              size="sm"
+              color={unresolvedManualCount > 0 ? 'red' : 'gray'}
+              label={`Manual <0.50: ${String(bucketGroups.manual_decision.length)} (${String(unresolvedManualCount)} left)`}
+            />
+            <Token
+              size="sm"
+              color="gray"
+              label={`Local unscored: ${String(bucketGroups.unscored.length)}`}
+            />
+          </HStack>
 
-                <Card variant="muted" padding={3}>
-                  <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm">
-                    {highlightSegments.map((segment, index) =>
-                      segment.highlighted ? (
-                        <mark
-                          key={`seg-${String(index)}`}
-                          ref={activeMarkRef}
-                          tabIndex={-1}
-                          aria-label="Selected quote span"
-                        >
-                          {segment.text}
-                        </mark>
-                      ) : (
-                        segment.text
-                      ),
-                    )}
-                  </pre>
-                </Card>
+          {labelFilter !== 'all' ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              label={`Show all (${String(labelCounts.all)})`}
+              onClick={() => {
+                setLabelFilter('all');
+              }}
+            />
+          ) : null}
+        </HStack>
+      </BentoSectionCard>
 
-                {hasMaskedDiff ? (
-                  <Collapsible
-                    defaultIsOpen={false}
-                    trigger="Masked request text (PII removed before any AI call)"
-                  >
-                    <Card variant="muted" padding={3}>
-                      <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm">
-                        {analysis.maskedText}
-                      </pre>
-                    </Card>
-                  </Collapsible>
-                ) : null}
-              </VStack>
-            </Card>
-          </section>
+      {!canProceed ? (
+        <Banner
+          status="error"
+          role="alert"
+          id={manualNoticeId}
+          title={`${String(unresolvedManualCount)} low-confidence (< 0.50) claim(s) require a manual decision before proceeding to the brief.`}
+        />
+      ) : null}
 
-          <section aria-labelledby="extracted-points-heading">
-            <VStack gap={3}>
-              <HStack gap={2} align="center">
-                <Heading level={3} id="extracted-points-heading">
-                  Extracted points
-                </Heading>
-                <Badge label={filteredClaims.length} />
-              </HStack>
-
-              {filteredClaims.length === 0 ? (
-                <Card>
-                  <EmptyState
-                    isCompact
-                    title="No matching points"
-                    description="No points match the selected label filter."
-                  />
-                </Card>
-              ) : (
-                <VStack gap={3}>
-                  {filteredClaims.map((claim) => {
-                    const bucket = getConfidenceBucket(claim);
-                    const isResolved = effectiveResolvedClaimIds.has(claim.id);
-                    const vagueFlags = extractVagueTermFlags(claim, analysis.dropLog);
-                    const quoteVerified = hasVerifiedQuote(claim);
-                    const isActive =
-                      activeSpan !== null &&
-                      activeSpan.start === claim.span_start &&
-                      activeSpan.end === claim.span_end;
-                    const sentenceNumber =
-                      claim.span_start >= 0
-                        ? computeSentenceNumber(displayText, claim.span_start)
-                        : null;
-
-                    return (
-                      <Card key={claim.id}>
-                        <article aria-label={claim.point}>
-                          <VStack gap={3}>
-                            <HStack gap={2} align="center" wrap="wrap">
-                              <LabelBadge label={claim.label} />
-                              <Text weight="semibold">{claim.point}</Text>
-                              {claim.slot !== undefined ? (
-                                <Token size="sm" color="gray" label={`Slot: ${claim.slot}`} />
-                              ) : null}
-                            </HStack>
-
-                            <HStack gap={2} align="center" wrap="wrap">
-                              <Icon
-                                icon={
-                                  bucket === 'auto_apply'
-                                    ? 'check'
-                                    : bucket === 'quick_check'
-                                      ? 'warning'
-                                      : bucket === 'manual_decision'
-                                        ? 'error'
-                                        : 'info'
-                                }
-                                color={
-                                  bucket === 'auto_apply'
-                                    ? 'green'
-                                    : bucket === 'quick_check'
-                                      ? 'warning'
-                                      : bucket === 'manual_decision'
-                                        ? 'error'
-                                        : 'secondary'
-                                }
-                                size="xsm"
-                              />
-                              <Text type="supporting" color="secondary">
-                                {CONFIDENCE_BUCKET_LABEL[bucket]}
-                                {claim.confidence !== null
-                                  ? ` (score: ${claim.confidence.toFixed(2)})`
-                                  : ''}
-                                {bucket === 'manual_decision' || bucket === 'quick_check'
-                                  ? ` · ${isResolved ? 'Decision recorded' : 'Needs your review'}`
-                                  : ''}
-                              </Text>
-                            </HStack>
-
-                            <Text>Reason: {claim.reason}</Text>
-
-                            {vagueFlags.length > 0 ? (
-                              <Banner
-                                status="warning"
-                                role="note"
-                                title="Vague or relative terms flagged"
-                                description={vagueFlags.join(', ')}
-                              />
-                            ) : null}
-
-                            <QuoteBlock
-                              quote={claim.quote}
-                              matchType={claim.match_type}
-                              spanStart={claim.span_start}
-                              spanEnd={claim.span_end}
-                              sentenceNumber={sentenceNumber}
-                              isActive={isActive}
-                              onJumpToSpan={handleJumpToSpan}
-                            />
-
-                            <HStack
-                              role="group"
-                              aria-label={`Review actions for ${claim.point}`}
-                              gap={2}
-                              wrap="wrap"
-                            >
-                              {bucket === 'quick_check' || bucket === 'manual_decision' ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="primary"
-                                  isDisabled={claim.label === 'Confirmed' && !quoteVerified}
-                                  label={`Accept as ${claim.label}`}
-                                  onClick={() => {
-                                    handleDecision(claim, claim.label);
-                                  }}
-                                />
-                              ) : null}
-
-                              {quoteVerified ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant={claim.label === 'Confirmed' ? 'primary' : 'secondary'}
-                                  aria-pressed={claim.label === 'Confirmed'}
-                                  label="Set Confirmed"
-                                  onClick={() => {
-                                    handleDecision(claim, 'Confirmed');
-                                  }}
-                                />
-                              ) : null}
-
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={claim.label === 'Unclear' ? 'primary' : 'secondary'}
-                                aria-pressed={claim.label === 'Unclear'}
-                                label="Set Unclear"
-                                onClick={() => {
-                                  handleDecision(claim, 'Unclear');
-                                }}
-                              />
-
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant={claim.label === 'Missing' ? 'primary' : 'secondary'}
-                                aria-pressed={claim.label === 'Missing'}
-                                label="Set Missing"
-                                onClick={() => {
-                                  handleDecision(claim, 'Missing');
-                                }}
-                              />
-                            </HStack>
-                          </VStack>
-                        </article>
-                      </Card>
-                    );
-                  })}
-                </VStack>
-              )}
-            </VStack>
-          </section>
-        </Grid>
-
-        {analysis.dropLog.length > 0 ? (
-          <Card>
-            <Collapsible
-              defaultIsOpen={false}
-              trigger={`Quote-or-Drop verifier log (${String(analysis.dropLog.length)} entries)`}
+      <div
+        className={
+          showOriginalPanel
+            ? 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]'
+            : 'grid grid-cols-1 gap-5'
+        }
+      >
+        {showOriginalPanel ? (
+          <div className="lg:sticky lg:top-4">
+            <BentoSectionCard
+              tone="neutral"
+              title="Original request text"
+              description="Click “Jump to quote” on any claim card to highlight its exact source span."
+              icon={<FileText size={18} aria-hidden="true" />}
             >
-              <List hasDividers edge="flush">
-                {analysis.dropLog.map((entry, idx) => (
-                  <ListItem
-                    key={`drop-${String(idx)}`}
-                    label={entry.point}
-                    description={`${entry.originalLabel} -> ${entry.resultingLabel} (${entry.reason})`}
-                  />
-                ))}
-              </List>
-            </Collapsible>
-          </Card>
+              {jumpAnnouncement !== null ? (
+                <Banner status="info" role="status" aria-live="polite" title={jumpAnnouncement} />
+              ) : null}
+
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900/70">
+                <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-zinc-900 dark:text-zinc-100">
+                  {highlightSegments.map((segment, index) =>
+                    segment.highlighted ? (
+                      <mark
+                        key={`seg-${String(index)}`}
+                        ref={activeMarkRef}
+                        tabIndex={-1}
+                        aria-label="Selected quote span"
+                        className="rounded bg-amber-200 px-1 py-0.5 text-amber-950 ring-1 ring-amber-500/70 dark:bg-amber-500/35 dark:text-amber-100 dark:ring-amber-400/70"
+                      >
+                        {segment.text}
+                      </mark>
+                    ) : (
+                      segment.text
+                    ),
+                  )}
+                </pre>
+              </div>
+
+              {hasMaskedDiff ? (
+                <Collapsible
+                  defaultIsOpen={false}
+                  trigger="Masked request text (PII removed before any AI call)"
+                >
+                  <div className="mt-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
+                    <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                      {analysis.maskedText}
+                    </pre>
+                  </div>
+                </Collapsible>
+              ) : null}
+            </BentoSectionCard>
+          </div>
         ) : null}
 
-        <footer>
+        <section aria-labelledby="extracted-points-heading" className="min-w-0">
           <VStack gap={3}>
-            {!canProceed ? (
-              <Banner
-                status="error"
-                role="alert"
-                id={manualNoticeId}
-                title={`${String(unresolvedManualCount)} low-confidence (< 0.50) claim(s) require a manual decision before proceeding to the brief.`}
-              />
-            ) : null}
-            <HStack>
-              <Button
-                type="button"
-                variant="primary"
-                isDisabled={!canProceed}
-                aria-describedby={!canProceed ? manualNoticeId : undefined}
-                label="Proceed to brief"
-                onClick={onProceedToBrief}
-              />
+            <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+              <HStack gap={2} vAlign="center">
+                <h2 id="extracted-points-heading" className="bento-section-title m-0">
+                  Extracted points
+                </h2>
+                <Badge label={filteredClaims.length} />
+              </HStack>
+              {labelFilter !== 'all' ? (
+                <Token size="sm" color="gray" label={`Filtered: ${labelFilter}`} />
+              ) : null}
             </HStack>
+
+            {filteredClaims.length === 0 ? (
+              <BentoSectionCard tone="neutral">
+                <EmptyState
+                  isCompact
+                  title="No matching points"
+                  description="No points match the selected label filter."
+                  actions={
+                    labelFilter !== 'all' ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        label="Show all points"
+                        onClick={() => {
+                          setLabelFilter('all');
+                        }}
+                      />
+                    ) : undefined
+                  }
+                />
+              </BentoSectionCard>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {filteredClaims.map((claim) => {
+                  const bucket = getConfidenceBucket(claim);
+                  const isResolved = effectiveResolvedClaimIds.has(claim.id);
+                  const vagueFlags = extractVagueTermFlags(claim, analysis.dropLog);
+                  const quoteVerified = hasVerifiedQuote(claim);
+                  const isActive =
+                    activeSpan !== null &&
+                    activeSpan.start === claim.span_start &&
+                    activeSpan.end === claim.span_end;
+                  const sentenceNumber =
+                    claim.span_start >= 0
+                      ? computeSentenceNumber(displayText, claim.span_start)
+                      : null;
+
+                  return (
+                    <article
+                      key={claim.id}
+                      aria-label={claim.point}
+                      className={`bento-card bento-tone-${LABEL_TONE[claim.label]}`}
+                    >
+                      <HStack hAlign="between" vAlign="start" gap={2} wrap="wrap">
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <span className="bento-icon-chip">
+                            <ClaimStatusIcon label={claim.label} />
+                          </span>
+                          <LabelBadge label={claim.label} />
+                          <h3 className="m-0 text-base font-bold leading-snug">{claim.point}</h3>
+                        </HStack>
+                        {claim.slot !== undefined ? (
+                          <Token size="sm" color="gray" label={`Slot: ${claim.slot}`} />
+                        ) : null}
+                      </HStack>
+
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <ConfidenceIcon bucket={bucket} />
+                        <Text type="supporting" color="secondary">
+                          {CONFIDENCE_BUCKET_LABEL[bucket]}
+                          {claim.confidence !== null
+                            ? ` (score: ${claim.confidence.toFixed(2)})`
+                            : ''}
+                          {bucket === 'manual_decision' || bucket === 'quick_check'
+                            ? ` · ${isResolved ? 'Decision recorded' : 'Needs your review'}`
+                            : ''}
+                        </Text>
+                      </HStack>
+
+                      <p className="m-0 text-sm leading-relaxed">
+                        <strong className="font-semibold">Reason:</strong> {claim.reason}
+                      </p>
+
+                      {vagueFlags.length > 0 ? (
+                        <Banner
+                          status="warning"
+                          role="note"
+                          title="Vague or relative terms flagged"
+                          description={vagueFlags.join(', ')}
+                        />
+                      ) : null}
+
+                      <QuoteBlock
+                        quote={claim.quote}
+                        matchType={claim.match_type}
+                        spanStart={claim.span_start}
+                        spanEnd={claim.span_end}
+                        sentenceNumber={sentenceNumber}
+                        isActive={isActive}
+                        onJumpToSpan={handleJumpToSpan}
+                      />
+
+                      <HStack
+                        role="group"
+                        aria-label={`Review actions for ${claim.point}`}
+                        gap={2}
+                        wrap="wrap"
+                      >
+                        {bucket === 'quick_check' || bucket === 'manual_decision' ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            isDisabled={claim.label === 'Confirmed' && !quoteVerified}
+                            label={`Accept as ${claim.label}`}
+                            onClick={() => {
+                              handleDecision(claim, claim.label);
+                            }}
+                          />
+                        ) : null}
+
+                        {quoteVerified ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={claim.label === 'Confirmed' ? 'primary' : 'secondary'}
+                            aria-pressed={claim.label === 'Confirmed'}
+                            label="Set Confirmed"
+                            onClick={() => {
+                              handleDecision(claim, 'Confirmed');
+                            }}
+                          />
+                        ) : null}
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={claim.label === 'Unclear' ? 'primary' : 'secondary'}
+                          aria-pressed={claim.label === 'Unclear'}
+                          label="Set Unclear"
+                          onClick={() => {
+                            handleDecision(claim, 'Unclear');
+                          }}
+                        />
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={claim.label === 'Missing' ? 'primary' : 'secondary'}
+                          aria-pressed={claim.label === 'Missing'}
+                          label="Set Missing"
+                          onClick={() => {
+                            handleDecision(claim, 'Missing');
+                          }}
+                        />
+                      </HStack>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </VStack>
-        </footer>
-      </VStack>
+        </section>
+      </div>
+
+      {analysis.dropLog.length > 0 ? (
+        <BentoSectionCard tone="neutral" ariaLabel="Quote-or-Drop verifier log">
+          <Collapsible
+            defaultIsOpen={false}
+            trigger={`Quote-or-Drop verifier log (${String(analysis.dropLog.length)} entries)`}
+          >
+            <List hasDividers edge="flush">
+              {analysis.dropLog.map((entry, idx) => (
+                <ListItem
+                  key={`drop-${String(idx)}`}
+                  label={entry.point}
+                  description={`${entry.originalLabel} -> ${entry.resultingLabel} (${entry.reason})`}
+                />
+              ))}
+            </List>
+          </Collapsible>
+        </BentoSectionCard>
+      ) : null}
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <Text type="supporting" color="secondary">
+          {canProceed
+            ? `${String(labelCounts.Confirmed)} confirmed · ${String(labelCounts.Unclear)} unclear · ${String(labelCounts.Missing)} missing`
+            : `${String(unresolvedManualCount)} manual decision(s) remaining before brief.`}
+        </Text>
+        <Button
+          type="button"
+          variant="primary"
+          isDisabled={!canProceed}
+          icon={<ArrowRight size={16} aria-hidden="true" />}
+          label="Continue to brief"
+          onClick={onProceedToBrief}
+        />
+      </footer>
     </section>
   );
 }

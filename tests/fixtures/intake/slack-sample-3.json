@@ -1,0 +1,34 @@
+[
+  {
+    "channel": "C03SYNTH03",
+    "user": "U05MEERASYN",
+    "ts": "1735140001.000100",
+    "thread_ts": "1735140001.000100",
+    "text": "Mobile responsive layout confirmed for Home and Menu pages. Payment trigger is 50% advance before start.",
+    "reactions": [
+      {
+        "name": "rocket",
+        "users": ["U06RAJUSYN", "U05MEERASYN"],
+        "count": 2
+      }
+    ]
+  },
+  {
+    "channel": "C03SYNTH03",
+    "user": "U06RAJUSYN",
+    "ts": "1735140120.000200",
+    "thread_ts": "1735140001.000100",
+    "text": "Extra pages aprom discuss pannalam. Billing contact: accounts.demo@example.net, phone +91 98765 01001.",
+    "files": [
+      {
+        "id": "F03NOISE03",
+        "name": "ignored-brand-palette.zip",
+        "mimetype": "application/zip"
+      }
+    ],
+    "edited": {
+      "user": "U06RAJUSYN",
+      "ts": "1735140145.000300"
+    }
+  }
+]

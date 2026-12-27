@@ -1,24 +1,36 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  GitPullRequest,
+  History,
+  Link2,
+  MessageSquare,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
-import { Carousel } from '@astryxdesign/core/Carousel';
-import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { Grid } from '@astryxdesign/core/Grid';
-import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Icon, type IconProps } from '@astryxdesign/core/Icon';
-import { PlusIcon } from '@/ui/components/NavIcons';
 import { Item } from '@astryxdesign/core/Item';
 import { List } from '@astryxdesign/core/List';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
 import { VStack } from '@astryxdesign/core/VStack';
+import { AnalysisInsightsCard } from '@/ui/components/AnalysisInsightsCard';
+import {
+  BentoActionTile,
+  BentoPageHeader,
+  BentoSectionCard,
+  BentoStatTile,
+  ScopeHealthBar,
+  type BentoTone,
+} from '@/ui/components/BentoKit';
+import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 import { reconstructAnalysisResult, type AnalyzeRequestResult } from '@/services/analysis';
 import { loadProjectHistory, type ProjectHistoryData } from '@/services/project';
 import type { BrieforaStore, DecryptedProject, DecryptedRequest } from '@/services/runtime';
@@ -34,16 +46,6 @@ export interface ProjectHomeScreenProps {
   onOpenChanges: () => void;
   onOpenClientLink: () => void;
   onNewProject: () => void;
-}
-
-interface WorkspaceShortcut {
-  id: string;
-  title: string;
-  subtitle: string;
-  count: number;
-  icon: IconProps['icon'];
-  variant: 'default' | 'green' | 'yellow' | 'blue' | 'purple' | 'muted';
-  onOpen: () => void;
 }
 
 function formatDate(timestamp: number): string {
@@ -64,11 +66,12 @@ function summarizeRequestPreview(req: DecryptedRequest): string {
 }
 
 /**
- * Isolated per-project Home overview displaying ONLY this project's encrypted chats,
- * quote-verified claims breakdown, brief readiness visualization, scope snapshots,
- * change requests, and Grill-Me client link launcher.
+ * Isolated per-project Bento Dashboard overview displaying ONLY this project's
+ * encrypted chats, quote-verified claims breakdown, scope health bar, 5-step
+ * project journey, and 6 quick-action tiles.
  *
- * Governing spec: BP §7 (F01, F11, F15-F20), §15.1, §15.2, §20.1; Fig 8, Fig 9, Fig 10.
+ * Governing spec: docs/ui-redesign-brief.md; BP §7 (F01, F11, F15-F20), §15.1, §15.2, §20.1;
+ * Fig 8, Fig 9, Fig 10.
  */
 export function ProjectHomeScreen({
   store,
@@ -85,7 +88,6 @@ export function ProjectHomeScreen({
   const sectionId = useId();
   const [history, setHistory] = useState<ProjectHistoryData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedModuleId, setSelectedModuleId] = useState<string>('chat');
 
   const refresh = useCallback(async () => {
     try {
@@ -145,68 +147,18 @@ export function ProjectHomeScreen({
   const snapshotCount = history?.snapshots.length ?? 0;
   const changeCount = history?.changeRequests.length ?? 0;
   const questionCount = activeAnalysis?.brief.questions.length ?? 0;
+  const checklistCount = activeAnalysis?.brief.checklist.length ?? 0;
   const latestSnapshotVersion = history?.snapshots[0]?.version ?? 0;
+  const isReadyToQuote = activeAnalysis?.brief.readiness === 'ready_to_quote';
 
-  const shortcuts: WorkspaceShortcut[] = [
-    {
-      id: 'chat',
-      title: 'Chat',
-      subtitle: 'Paste, dictate, or upload PDF/DOCX/WhatsApp',
-      count: requestCount,
-      icon: 'upload',
-      variant: 'default',
-      onOpen: onOpenChat,
-    },
-    {
-      id: 'history',
-      title: 'Chat History',
-      subtitle: 'Saved encrypted chats for this project',
-      count: requestCount,
-      icon: 'clock',
-      variant: 'blue',
-      onOpen: onOpenChatHistory,
-    },
-    {
-      id: 'review',
-      title: 'Review',
-      subtitle: 'Verified quotes & confidence gates',
-      count: latestCounts.total,
-      icon: 'search',
-      variant: 'green',
-      onOpen: () => {
-        onOpenReview();
-      },
-    },
-    {
-      id: 'brief',
-      title: 'Brief & Exports',
-      subtitle: 'Editable brief, PDF, DOCX, Markdown',
-      count: activeAnalysis?.brief.checklist.length ?? 0,
-      icon: 'copy',
-      variant: 'muted',
-      onOpen: () => {
-        onOpenBrief();
-      },
-    },
-    {
-      id: 'changes',
-      title: 'Changes & Evidence',
-      subtitle: `${String(unpaidHours)} unpaid unplanned hr(s)`,
-      count: changeCount,
-      icon: 'arrowsUpDown',
-      variant: 'yellow',
-      onOpen: onOpenChanges,
-    },
-    {
-      id: 'client_link',
-      title: 'Client Grill-Me Form',
-      subtitle: 'Share questions via zero-server #q= link',
-      count: questionCount,
-      icon: 'externalLink',
-      variant: 'purple',
-      onOpen: onOpenClientLink,
-    },
-  ];
+  const healthTone: BentoTone =
+    requestCount === 0
+      ? 'blue'
+      : isReadyToQuote
+        ? 'green'
+        : latestCounts.missing > 0
+          ? 'red'
+          : 'amber';
 
   const handleOpenSavedChat = (req: DecryptedRequest) => {
     const claims = history?.claimsByRequest[req.id] ?? [];
@@ -217,225 +169,253 @@ export function ProjectHomeScreen({
 
   if (history === null && error === null) {
     return (
-      <VStack gap={4} maxWidth={1040} width="100%" className="mx-auto">
-        <Skeleton height={36} width="40%" radius={2} index={0} />
-        <Skeleton height={72} width="100%" radius={2} index={1} />
-        <Grid columns={{ minWidth: 200, max: 3 }} gap={3} width="100%">
-          <Skeleton height={112} width="100%" radius={2} index={2} />
-          <Skeleton height={112} width="100%" radius={2} index={3} />
-          <Skeleton height={112} width="100%" radius={2} index={4} />
-        </Grid>
-      </VStack>
+      <div className="bento-page" aria-busy="true">
+        <Skeleton height={44} width="45%" radius={2} index={0} />
+        <Skeleton height={42} width="100%" radius={2} index={1} />
+        <div className="bento-grid-4">
+          <Skeleton height={126} width="100%" radius={2} index={2} />
+          <Skeleton height={126} width="100%" radius={2} index={3} />
+          <Skeleton height={126} width="100%" radius={2} index={4} />
+          <Skeleton height={126} width="100%" radius={2} index={5} />
+        </div>
+        <div className="bento-grid-3">
+          <Skeleton height={164} width="100%" radius={2} index={6} />
+          <Skeleton height={164} width="100%" radius={2} index={7} />
+          <Skeleton height={164} width="100%" radius={2} index={8} />
+        </div>
+      </div>
     );
   }
 
   return (
-    <VStack
-      as="section"
-      gap={5}
-      maxWidth={1040}
-      width="100%"
-      className="mx-auto"
-      aria-labelledby={`${sectionId}-heading`}
-    >
-      <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
-        <VStack gap={0.5}>
-          <Heading level={2} id={`${sectionId}-heading`}>
-            {project.name}
-          </Heading>
-          <Text type="supporting" color="secondary">
-            Client: {project.client_label} · Language: {project.language} · Rate: {project.currency}{' '}
-            {String(project.hourly_rate)}/hr · {String(project.revision_rounds)} revision round(s)
-          </Text>
-        </VStack>
+    <section className="bento-page" aria-labelledby={sectionId}>
+      <div id={sectionId} className="sr-only">
+        {project.name} dashboard
+      </div>
 
-        <HStack gap={2} wrap="wrap">
-          <Button
-            label="Start Chat"
-            variant="primary"
-            icon={<Icon icon="upload" size="sm" />}
-            onClick={onOpenChat}
-          />
-          <Button
-            label="New Project"
-            variant="secondary"
-            icon={<Icon icon={PlusIcon} size="sm" />}
-            onClick={onNewProject}
-          />
-        </HStack>
-      </HStack>
-
-      {error ? <Banner status="error" role="alert" title={error} collapsible={false} /> : null}
-
-      <Banner
-        status={
-          requestCount === 0
-            ? 'info'
-            : activeAnalysis?.brief.readiness === 'ready_to_quote'
-              ? 'success'
-              : 'warning'
+      <BentoPageHeader
+        eyebrow="Project Dashboard · Encrypted on device"
+        title={project.name}
+        subtitle={`Client: ${project.client_label} · ${String(project.revision_rounds)} revision round(s) · Snapshot v${String(latestSnapshotVersion)}`}
+        badge={
+          <HStack gap={2} wrap="wrap" vAlign="center">
+            <Token
+              size="sm"
+              color="gray"
+              label={`${project.language} · ${project.currency} ${String(project.hourly_rate)}/hr`}
+            />
+            {requestCount > 0 ? (
+              <Token
+                size="sm"
+                color={isReadyToQuote ? 'green' : latestCounts.missing > 0 ? 'red' : 'yellow'}
+                label={isReadyToQuote ? 'Ready to quote' : 'Needs clarification'}
+              />
+            ) : null}
+          </HStack>
         }
-        collapsible={false}
-        title={
-          requestCount === 0
-            ? 'No client requests analyzed in this project yet'
-            : activeAnalysis?.brief.readiness === 'ready_to_quote'
-              ? 'Project is ready to quote'
-              : `${String(latestCounts.unclear)} unclear and ${String(latestCounts.missing)} missing point(s) to confirm`
-        }
-        description={
-          requestCount === 0
-            ? 'Step 1: Open Chat and paste, dictate, or upload a client message. Step 2: Check quotes in Review. Step 3: Export Brief or Share backup link to save a copy.'
-            : `Latest scope snapshot v${String(latestSnapshotVersion)} · ${String(requestCount)} saved chat(s) · ${String(questionCount)} ranked client question(s). Auto-saved on this device.`
+        actions={
+          <HStack gap={2} wrap="wrap">
+            <Button
+              label="Open AI Chat"
+              variant="primary"
+              icon={<MessageSquare size={16} aria-hidden="true" />}
+              onClick={onOpenChat}
+            />
+            <Button
+              label="New Project"
+              variant="secondary"
+              icon={<Plus size={16} aria-hidden="true" />}
+              onClick={onNewProject}
+            />
+          </HStack>
         }
       />
 
-      <VStack gap={2}>
-        <HStack hAlign="between" vAlign="center">
-          <Heading level={3}>Workspace</Heading>
-          <Text type="supporting" color="secondary">
-            Isolated to {project.name}
-          </Text>
-        </HStack>
+      {error ? <Banner status="error" role="alert" title={error} collapsible={false} /> : null}
 
-        <Carousel label={`${project.name} workspace modules`} gap={3} hasSnap hasButtons>
-          {shortcuts.map((card) => (
-            <SelectableCard
-              key={card.id}
-              label={card.title}
-              isSelected={selectedModuleId === card.id}
-              variant={card.variant}
-              width={230}
-              padding={4}
-              onChange={() => {
-                setSelectedModuleId(card.id);
-                card.onOpen();
-              }}
-            >
-              <VStack gap={2} width="100%">
-                <HStack hAlign="between" vAlign="center" width="100%">
-                  <Icon icon={card.icon} size="md" />
-                  <Badge label={card.count} variant="neutral" />
-                </HStack>
-                <VStack gap={0.5}>
-                  <Text weight="semibold">{card.title}</Text>
-                  <Text type="supporting" color="secondary" maxLines={2}>
-                    {card.subtitle}
-                  </Text>
-                </VStack>
-              </VStack>
-            </SelectableCard>
-          ))}
-        </Carousel>
-      </VStack>
+      {/* Journey progress is shown in the top WorkflowGuideBar */}
 
-      <Grid columns={{ minWidth: 280, max: 2 }} gap={4} width="100%">
-        <Card padding={4}>
-          <VStack gap={3}>
-            <HStack hAlign="between" vAlign="center">
-              <Heading level={3}>Analysis Visualization</Heading>
-              <Badge label={latestCounts.total} variant="info" />
-            </HStack>
+      <div className="bento-grid-4">
+        <BentoStatTile
+          tone="green"
+          label="Confirmed"
+          value={latestCounts.confirmed}
+          hint="Backed by verified quotes"
+          icon={<CheckCircle2 size={18} aria-hidden="true" />}
+          onClick={() => {
+            onOpenReview();
+          }}
+        />
+        <BentoStatTile
+          tone="amber"
+          label="Unclear"
+          value={latestCounts.unclear}
+          hint="Needs client clarification"
+          icon={<AlertTriangle size={18} aria-hidden="true" />}
+          onClick={() => {
+            onOpenReview();
+          }}
+        />
+        <BentoStatTile
+          tone="red"
+          label="Missing"
+          value={latestCounts.missing}
+          hint="Not stated in request yet"
+          icon={<AlertCircle size={18} aria-hidden="true" />}
+          onClick={() => {
+            onOpenReview();
+          }}
+        />
+        <BentoStatTile
+          tone="violet"
+          label="Change Orders"
+          value={changeCount}
+          hint={`${String(requestCount)} saved chat(s) · ${String(unpaidHours)} unpaid hr(s)`}
+          icon={<GitPullRequest size={18} aria-hidden="true" />}
+          onClick={onOpenChanges}
+        />
+      </div>
 
-            {latestCounts.total === 0 ? (
-              <EmptyState
-                isCompact
-                title="No analysis yet"
-                description="Send a client message in Chat to visualize Confirmed, Unclear, and Missing points."
-              />
-            ) : (
-              <VStack gap={3}>
-                <ProgressBar
-                  label="Quote readiness (confirmed checklist items)"
-                  value={readinessPercent}
-                  max={100}
-                  variant="accent"
-                  hasValueLabel
-                />
-                <ProgressBar
-                  label={`Confirmed (${String(latestCounts.confirmed)}) — backed by verified quote`}
-                  value={latestCounts.confirmed}
-                  max={Math.max(1, latestCounts.total)}
-                  variant="success"
-                  hasValueLabel
-                />
-                <ProgressBar
-                  label={`Unclear (${String(latestCounts.unclear)}) — needs client detail`}
-                  value={latestCounts.unclear}
-                  max={Math.max(1, latestCounts.total)}
-                  variant="warning"
-                  hasValueLabel
-                />
-                <ProgressBar
-                  label={`Missing (${String(latestCounts.missing)}) — not mentioned yet`}
-                  value={latestCounts.missing}
-                  max={Math.max(1, latestCounts.total)}
-                  variant="error"
-                  hasValueLabel
-                />
-              </VStack>
-            )}
-          </VStack>
-        </Card>
-
-        <Card padding={4}>
-          <VStack gap={3}>
-            <Heading level={3}>Project Snapshot &amp; Forms</Heading>
-            <VStack gap={1}>
-              <Item
-                label="Latest scope snapshot"
-                description={
-                  snapshotCount > 0
-                    ? `Version v${String(latestSnapshotVersion)} saved securely on device`
-                    : 'No snapshots yet — analyze a request first'
-                }
-                startContent={<Icon icon="check" size="sm" />}
-                endContent={<Badge label={snapshotCount} variant="neutral" />}
-                onClick={onOpenChanges}
-              />
-              <Divider />
-              <Item
-                label="Change requests & unplanned work"
-                description={`${String(changeCount)} recorded item(s) · ${String(unpaidHours)} unpaid hr(s)`}
-                startContent={<Icon icon="arrowsUpDown" size="sm" />}
-                endContent={<Badge label={changeCount} variant="neutral" />}
-                onClick={onOpenChanges}
-              />
-              <Divider />
-              <Item
-                label="Client Grill-Me Form (#q= link)"
-                description="Send ranked questions with zero server storage"
-                startContent={<Icon icon="externalLink" size="sm" />}
-                endContent={<Badge label={questionCount} variant="info" />}
-                onClick={onOpenClientLink}
-              />
-            </VStack>
-          </VStack>
-        </Card>
-      </Grid>
-
-      <Card padding={4}>
-        <VStack gap={3}>
-          <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
-            <HStack gap={2} vAlign="center">
-              <Heading level={3}>Recent Chats</Heading>
-              <Badge label={requestCount} variant="neutral" />
-            </HStack>
+      <BentoSectionCard
+        tone={healthTone}
+        title={
+          requestCount === 0
+            ? 'Ready for your first client message'
+            : isReadyToQuote
+              ? 'Scope health: Ready to quote'
+              : `${String(latestCounts.unclear)} unclear & ${String(latestCounts.missing)} missing point(s) to confirm`
+        }
+        description={
+          requestCount === 0
+            ? 'Open AI Chat and paste, dictate, or upload a client request. Every Confirmed label is backed by a verified quote.'
+            : `${String(readinessPercent)}% of checklist items confirmed · ${String(snapshotCount)} scope snapshot(s) · ${String(questionCount)} ranked question(s).`
+        }
+        icon={<ShieldCheck size={18} aria-hidden="true" />}
+        headerRight={
+          requestCount === 0 ? (
             <Button
-              label="View all Chat History"
-              variant="ghost"
+              label="Open AI Chat"
+              variant="primary"
               size="sm"
-              onClick={onOpenChatHistory}
-            />
-          </HStack>
-
-          {requestCount === 0 ? (
-            <EmptyState
-              isCompact
-              title="No chats saved for this project"
-              description="Start a chat to paste a message, dictate by voice, or upload a PDF, DOCX, or WhatsApp export."
+              icon={<MessageSquare size={15} aria-hidden="true" />}
+              onClick={onOpenChat}
             />
           ) : (
+            <span className="bento-pill tabular-nums">{String(readinessPercent)}% Ready</span>
+          )
+        }
+      >
+        <ScopeHealthBar
+          confirmed={latestCounts.confirmed}
+          unclear={latestCounts.unclear}
+          missing={latestCounts.missing}
+          label="Scope health ratio"
+        />
+      </BentoSectionCard>
+
+      <AnalysisInsightsCard
+        title="Confidence & Scope Breakdown"
+        subtitle="Real percentages from your extracted points — hover the donut chart to inspect counts."
+        confirmed={latestCounts.confirmed}
+        unclear={latestCounts.unclear}
+        missing={latestCounts.missing}
+      />
+
+      <div className="bento-grid-3">
+        <BentoActionTile
+          tone="blue"
+          title="Open AI Chat"
+          description="Paste text, dictate by voice, or upload PDF, DOCX, or WhatsApp exports."
+          icon={<MessageSquare size={22} aria-hidden="true" />}
+          badgeText={requestCount === 1 ? '1 chat' : `${String(requestCount)} chats`}
+          ctaLabel="Start or continue chat"
+          onClick={onOpenChat}
+        />
+        <BentoActionTile
+          tone="neutral"
+          title="Chat History"
+          description="Browse and reopen every encrypted chat saved inside this project."
+          icon={<History size={22} aria-hidden="true" />}
+          badgeText={String(requestCount)}
+          ctaLabel="View saved chats"
+          onClick={onOpenChatHistory}
+        />
+        <BentoActionTile
+          tone="green"
+          title="Review Claims"
+          description="Inspect verified quotes, vague wording warnings, and confidence gates."
+          icon={<ShieldCheck size={22} aria-hidden="true" />}
+          badgeText={`${String(latestCounts.total)} points`}
+          ctaLabel="Review quotes"
+          onClick={() => {
+            onOpenReview();
+          }}
+        />
+        <BentoActionTile
+          tone="blue"
+          title="Brief & Downloads"
+          description="Edit scope details and export PDF, DOCX, Markdown, or WhatsApp text."
+          icon={<FileText size={22} aria-hidden="true" />}
+          badgeText={`${String(checklistCount)} items`}
+          ctaLabel="Open brief"
+          onClick={() => {
+            onOpenBrief();
+          }}
+        />
+        <BentoActionTile
+          tone="blue"
+          title="Client Link & QR"
+          description="Share ranked questions using a zero-server #q= link and QR poster."
+          icon={<Link2 size={22} aria-hidden="true" />}
+          badgeText={`${String(questionCount)} Qs`}
+          ctaLabel="Create client link"
+          onClick={onOpenClientLink}
+        />
+        <BentoActionTile
+          tone="violet"
+          title="Changes & Evidence"
+          description={
+            unpaidHours > 0
+              ? `${String(unpaidHours)} unpaid unplanned hr(s) tracked. Check new scope changes.`
+              : 'Compare later messages against your snapshot and export evidence PDFs.'
+          }
+          icon={<GitPullRequest size={22} aria-hidden="true" />}
+          badgeText={`${String(changeCount)} logged`}
+          ctaLabel="Open changes"
+          onClick={onOpenChanges}
+        />
+      </div>
+
+      <BentoSectionCard
+        tone="neutral"
+        title="Recent Chats"
+        description={`Latest encrypted messages stored strictly inside ${project.name}.`}
+        icon={<History size={18} aria-hidden="true" />}
+        headerRight={
+          <HStack gap={2} vAlign="center">
+            <Badge label={requestCount} variant="neutral" />
+            <Button label="View all" variant="ghost" size="sm" onClick={onOpenChatHistory} />
+          </HStack>
+        }
+      >
+        {requestCount === 0 ? (
+          <EmptyState
+            isCompact
+            icon={<BrieforaSymbol size={28} alt="" />}
+            title="No chats saved for this project"
+            description="Open AI Chat to analyze your first client request, document, or WhatsApp export."
+            actions={
+              <Button
+                label="Open AI Chat"
+                variant="primary"
+                size="sm"
+                icon={<MessageSquare size={15} aria-hidden="true" />}
+                onClick={onOpenChat}
+              />
+            }
+          />
+        ) : (
+          <VStack gap={1}>
             <List hasDividers edge="flush">
               {(history?.requests ?? []).slice(0, 4).map((req) => {
                 const reqClaims = history?.claimsByRequest[req.id] ?? [];
@@ -447,7 +427,7 @@ export function ProjectHomeScreen({
                     key={req.id}
                     label={summarizeRequestPreview(req)}
                     description={`${formatDate(req.created_at)} · Source: ${req.source_type}`}
-                    startContent={<Icon icon="upload" size="sm" />}
+                    startContent={<MessageSquare size={16} aria-hidden="true" />}
                     endContent={
                       <HStack gap={1.5} wrap="wrap" vAlign="center">
                         <Token size="sm" color="green" label={String(confirmed)} />
@@ -462,9 +442,9 @@ export function ProjectHomeScreen({
                 );
               })}
             </List>
-          )}
-        </VStack>
-      </Card>
-    </VStack>
+          </VStack>
+        )}
+      </BentoSectionCard>
+    </section>
   );
 }

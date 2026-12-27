@@ -1,0 +1,131 @@
+/* Adapted from pinui.xyz Edit Prompt — scoped strictly to sent user message bubbles */
+
+.pedit-inline {
+  --pedit-fg: var(--color-text-primary, #09090b);
+  --pedit-card: var(--color-background-surface, #ffffff);
+  --pedit-primary: var(--color-text-primary, #09090b);
+  --pedit-on-primary: var(--color-background-surface, #ffffff);
+  --pedit-quiet: var(--color-text-secondary, #52525b);
+  --pedit-accent: var(--color-background-muted, #f4f4f5);
+  --pedit-border: var(--color-border-default, #e4e4e7);
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: 100%;
+}
+
+.pedit-inline__editor {
+  width: 100%;
+  min-width: min(360px, 78vw);
+  border-radius: 14px;
+  border: 1px solid var(--pedit-border);
+  background: var(--pedit-card);
+  padding: 10px 12px;
+  color: var(--pedit-fg);
+}
+
+.pedit-inline__field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--pedit-fg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pedit-inline__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.pedit-inline__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pedit-quiet);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.pedit-inline__btn:hover:not(:disabled) {
+  background: var(--pedit-accent);
+  color: var(--pedit-fg);
+}
+
+.pedit-inline__btn--primary {
+  background: var(--pedit-primary);
+  color: var(--pedit-on-primary);
+}
+
+.pedit-inline__btn--primary:hover:not(:disabled) {
+  opacity: 0.9;
+  background: var(--pedit-primary);
+  color: var(--pedit-on-primary);
+}
+
+.pedit-inline__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pedit-inline__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pedit-inline__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--pedit-quiet);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pedit-inline__icon:hover:not(:disabled) {
+  background: var(--pedit-accent);
+  color: var(--pedit-fg);
+}
+
+.pedit-inline__icon:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.pedit-inline__count {
+  min-width: 30px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pedit-quiet);
+  text-align: center;
+}

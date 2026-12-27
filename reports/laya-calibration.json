@@ -1,0 +1,178 @@
+{
+  "endpoint": "https://usebriefora.vercel.app/api/confidence",
+  "pairsScored": 5,
+  "pairsTotal": 20,
+  "positiveScores": [0.8212, 0.9108, 0.8319, 0.3078, 0.7981],
+  "negativeScores": [],
+  "recommended": {
+    "autoApplyThreshold": 0.3,
+    "autoApplyStats": {
+      "threshold": 0.3,
+      "tp": 5,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpr": 0
+    },
+    "quickCheckThreshold": 0.35,
+    "bestF1Stats": {
+      "threshold": 0.3,
+      "tp": 5,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpr": 0
+    }
+  },
+  "sweep": [
+    {
+      "threshold": 0.3,
+      "tp": 5,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.35,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.4,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.45,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.5,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.55,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.6,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.65,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.7,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.75,
+      "tp": 4,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1,
+      "precision": 1,
+      "recall": 0.8,
+      "f1": 0.889,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.8,
+      "tp": 3,
+      "fp": 0,
+      "tn": 0,
+      "fn": 2,
+      "precision": 1,
+      "recall": 0.6,
+      "f1": 0.75,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.85,
+      "tp": 1,
+      "fp": 0,
+      "tn": 0,
+      "fn": 4,
+      "precision": 1,
+      "recall": 0.2,
+      "f1": 0.333,
+      "fpr": 0
+    },
+    {
+      "threshold": 0.9,
+      "tp": 1,
+      "fp": 0,
+      "tn": 0,
+      "fn": 4,
+      "precision": 1,
+      "recall": 0.2,
+      "f1": 0.333,
+      "fpr": 0
+    }
+  ]
+}

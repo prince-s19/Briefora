@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://briefora.local/schemas/ticket-pack-v1.schema.json",
+  "title": "Briefora Ticket Export Pack v1",
+  "description": "Schema for deterministic, PII-masked change-order ticket export packs (Round 3 Stage 2, F35).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "packVersion",
+    "maskedProjectLabel",
+    "changeOrderId",
+    "state",
+    "approvedText",
+    "amount",
+    "hours",
+    "rate",
+    "approvers",
+    "auditChainHead",
+    "sourceMessageRefs"
+  ],
+  "properties": {
+    "packVersion": {
+      "const": "1",
+      "description": "Fixed schema version identifier."
+    },
+    "maskedProjectLabel": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Project label after on-device PII masking."
+    },
+    "changeOrderId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier of the governed change order."
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "pending_approval",
+        "approved",
+        "sent_to_client",
+        "accepted",
+        "rejected",
+        "withdrawn"
+      ],
+      "description": "Current change-order FSM state (F28)."
+    },
+    "approvedText": {
+      "type": "string",
+      "description": "Frozen approved change-order text (empty string permitted only before approval if applicable; masked before export)."
+    },
+    "amount": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Computed deterministically as hours * rate (+ optional extra-round fee)."
+    },
+    "hours": {
+      "type": "number",
+      "minimum": 0,
+      "description": "User-supplied estimated hours."
+    },
+    "rate": {
+      "type": "number",
+      "minimum": 0,
+      "description": "User-supplied hourly rate."
+    },
+    "approvers": {
+      "type": "array",
+      "description": "Named local approvers recorded for the change order (not identity-verified on a single device).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "role", "approvedAt"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approvedAt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ISO 8601 UTC timestamp of approval."
+          }
+        }
+      }
+    },
+    "auditChainHead": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase hex SHA-256 head hash of the tamper-evident audit chain (F29/F30)."
+    },
+    "sourceMessageRefs": {
+      "type": "array",
+      "description": "Traceable references back to intake messages without raw unmasked attachments.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["channel", "sender", "timestamp", "refId"],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": ["slack", "email", "whatsapp", "paste"]
+          },
+          "sender": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timestamp": {
+            "type": "string",
+            "minLength": 1
+          },
+          "refId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

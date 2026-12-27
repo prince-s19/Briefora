@@ -1,0 +1,24 @@
+{
+  "standalone": {
+    "hasSidebar": false,
+    "hasVerified": true,
+    "hasProject": true,
+    "overflow": false
+  },
+  "checks": [
+    {
+      "name": "project-home-mobile-390.png",
+      "overflow": false,
+      "sw": 390,
+      "cw": 390
+    },
+    {
+      "name": "brief-downloads-mobile-390.png",
+      "overflow": false,
+      "sw": 390,
+      "cw": 390
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": []
+}

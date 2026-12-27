@@ -1,0 +1,49 @@
+{
+  "results": {
+    "linkUrlRev1HasQ": true,
+    "sharePanel": {
+      "openNewTab": true,
+      "copyLink": true,
+      "qrPreview": true,
+      "whatsapp": true,
+      "email": true,
+      "downloadPoster": true,
+      "sharePoster": true,
+      "reopenForm": true,
+      "replyCodeInput": true
+    },
+    "sharePanelOverflow1280": false,
+    "qrPosterFilename": "sunrise-bakery-client-form-qr.png",
+    "standalone1280": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "hasSidebar": false,
+      "hasVerifiedBadge": true,
+      "hasProjectName": true,
+      "hasClientName": true,
+      "hasWhyAsking": true,
+      "overflow": false,
+      "visibleImgs": [
+        {
+          "src": "/assets/brand/briefora_combination_transparent.png",
+          "natW": 4968,
+          "natH": 1044,
+          "drift": 0.0001
+        }
+      ]
+    },
+    "submitPopup": {
+      "hasResponseSubmitted": true,
+      "hasCopyReplyCode": false,
+      "hasWhatsApp": true,
+      "hasEmail": true,
+      "hasTickSvg": true
+    },
+    "capturedReplyCodePrefix": "",
+    "alreadySubmittedScreen": true,
+    "standalone390Overflow": false,
+    "rev2Changed": true,
+    "rev2Unlocked": true
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

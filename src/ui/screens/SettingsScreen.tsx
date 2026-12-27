@@ -1,22 +1,76 @@
-import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type SyntheticEvent,
+} from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  Activity,
+  Briefcase,
+  CheckCircle2,
+  Coins,
+  FileText,
+  FolderKanban,
+  Globe,
+  HardDrive,
+  Languages,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Palette,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Smile,
+  Sparkles,
+  Stamp,
+  Trash2,
+  Upload,
+  XCircle,
+} from 'lucide-react';
+import { useImperativeAlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { useImperativeDialog } from '@astryxdesign/core/Dialog';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
-import { List, ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
+import { Switch } from '@astryxdesign/core/Switch';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import {
+  BentoPageHeader,
+  BentoSectionCard,
+  BentoStatTile,
+  BentoTabs,
+  type BentoTabItem,
+} from '@/ui/components/BentoKit';
+import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 import { ThemePresetToggle, type ThemePreset } from '@/ui/components/ThemeToggle';
 import { revisionPolicy } from '@/services/change';
-import { updateProject } from '@/services/project';
+import {
+  clearCoBrandingConfig,
+  MAX_STUDIO_LOGO_BYTES,
+  MAX_STUDIO_NAME_LENGTH,
+  readCoBrandingConfig,
+  validateStudioLogoFile,
+  writeCoBrandingConfig,
+  type CoBrandingConfig,
+} from '@/services/co-branding';
+import { deleteAllLocalData, updateProject } from '@/services/project';
 import type { BrieforaStore, DecryptedProject, DeviceStyleProfileRow } from '@/services/runtime';
 import {
   getStyleProfile,
@@ -35,9 +89,10 @@ import {
 import { getPendingStyleProposals } from '@/ui/state/app-state';
 
 /**
- * Settings Screen — Project rate/language/revision policy (F25), device-wide StyleProfile (F22),
- * and explicit user approval/rejection of style proposals.
- * Governing spec: BP §7 (F01, F22, F25), §8.2, §12, §12.2, §12.3, §20.1, §20.2; Fig 8; docs/ui-brief.md.
+ * Settings Screen — Calm 5-tab Bento workspace for appearance, project rates & revision policy
+ * (F25), device-wide StyleProfile (F22), studio co-branding, and crypto-shredded local data wipe.
+ * Governing spec: BP §7 (F01, F22, F25), §8.2, §12, §12.2, §12.3, §20.1, §20.2; Fig 8, Fig 9;
+ * docs/ui-redesign-brief.md.
  */
 
 export interface SettingsScreenProps {
@@ -49,7 +104,10 @@ export interface SettingsScreenProps {
   onOpenShareExport: () => void;
   themePreset?: ThemePreset;
   onThemePresetChange?: (preset: ThemePreset) => void;
+  onAllDataDeleted?: () => void;
 }
+
+type SettingsTab = 'appearance' | 'project' | 'style' | 'cobranding' | 'danger';
 
 const UI_LANGUAGE_LABELS: Record<UiLanguage, string> = {
   en: 'English (en)',
@@ -93,6 +151,81 @@ const ROUNDING_OPTIONS = [
   { value: '500', label: 'Nearest 500' },
 ];
 
+interface DeleteAllDataDialogContentProps {
+  onConfirm: () => Promise<void>;
+  onCancel: () => void;
+}
+
+function DeleteAllDataDialogContent({ onConfirm, onCancel }: DeleteAllDataDialogContentProps) {
+  const [confirmed, setConfirmed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleConfirm = async () => {
+    setSubmitting(true);
+    try {
+      await onConfirm();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <VStack gap={4} padding={4}>
+      <VStack gap={1}>
+        <Heading level={3}>Delete all local data?</Heading>
+        <Text type="supporting" color="secondary">
+          This permanently removes all Briefora data stored in this browser. It cannot be recovered.
+        </Text>
+      </VStack>
+
+      <div className="briefora-danger-dialog-card">
+        <VStack gap={1.5}>
+          <p className="briefora-danger-dialog-title">The following will be wiped permanently:</p>
+          <p className="briefora-danger-dialog-item">
+            • All projects, chats, briefs, and scope snapshots
+          </p>
+          <p className="briefora-danger-dialog-item">
+            • All change orders, audit history, and scope traces
+          </p>
+          <p className="briefora-danger-dialog-item">
+            • Every per-project encryption key (crypto-shredded first)
+          </p>
+          <p className="briefora-danger-dialog-item">
+            • Saved preferences, studio co-branding, and tour status
+          </p>
+        </VStack>
+      </div>
+
+      <CheckboxInput
+        label="I understand this cannot be undone or recovered."
+        value={confirmed}
+        onChange={setConfirmed}
+      />
+
+      <HStack gap={2} hAlign="end" wrap="wrap">
+        <button
+          type="button"
+          className="briefora-danger-cancel-btn"
+          disabled={submitting}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="briefora-danger-btn"
+          disabled={!confirmed || submitting}
+          onClick={() => {
+            void handleConfirm();
+          }}
+        >
+          {submitting ? 'Deleting all data...' : 'Delete my data permanently'}
+        </button>
+      </HStack>
+    </VStack>
+  );
+}
+
 export function SettingsScreen({
   store,
   project,
@@ -102,8 +235,14 @@ export function SettingsScreen({
   onOpenShareExport,
   themePreset = 'default',
   onThemePresetChange,
+  onAllDataDeleted,
 }: SettingsScreenProps) {
   const sectionId = useId();
+  const reduceMotion = useReducedMotion();
+  const alertDialog = useImperativeAlertDialog();
+  const deleteDataDialog = useImperativeDialog({ purpose: 'form', width: 460 });
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -123,6 +262,12 @@ export function SettingsScreen({
   const [revisionText, setRevisionText] = useState('');
   const [savingStyle, setSavingStyle] = useState(false);
   const [resolvingProposal, setResolvingProposal] = useState(false);
+
+  // Device-wide Studio Co-Branding (#12 — localStorage only, never linked to a project)
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const [coBranding, setCoBranding] = useState<CoBrandingConfig>(() => readCoBrandingConfig());
+  const [coBrandStatus, setCoBrandStatus] = useState<string | null>(null);
+  const [coBrandError, setCoBrandError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!project) {
@@ -237,6 +382,121 @@ export function SettingsScreen({
     }
   };
 
+  const handleLogoFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setCoBrandError(null);
+    setCoBrandStatus(null);
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    const validation = validateStudioLogoFile({
+      type: file.type,
+      size: file.size,
+      name: file.name,
+    });
+    if (!validation.ok) {
+      setCoBrandError(validation.error);
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== 'string') {
+        setCoBrandError('Unable to read the selected PNG logo.');
+        return;
+      }
+      setCoBranding((prev) => ({ ...prev, logoDataUrl: result }));
+      setCoBrandStatus('Logo loaded. Click "Save co-branding" to apply it on exported documents.');
+    };
+    reader.onerror = () => {
+      setCoBrandError('Failed to read the selected PNG file.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveCoBranding = (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCoBrandError(null);
+    setCoBrandStatus(null);
+    try {
+      const saved = writeCoBrandingConfig(coBranding);
+      setCoBranding(saved);
+      setCoBrandStatus('Saved studio co-branding preferences locally on this device.');
+    } catch (err) {
+      setCoBrandError(err instanceof Error ? err.message : 'Could not save co-branding settings.');
+    }
+  };
+
+  const handleClearLogo = () => {
+    alertDialog.show({
+      title: 'Clear studio logo?',
+      description: 'This removes the uploaded PNG logo from your co-branding settings.',
+      cancelLabel: 'Cancel',
+      actionLabel: 'Clear logo',
+      actionVariant: 'destructive',
+      onAction: () => {
+        setCoBrandError(null);
+        setCoBrandStatus(null);
+        setCoBranding((prev) => ({ studioName: prev.studioName, enabled: prev.enabled }));
+        if (logoInputRef.current) {
+          logoInputRef.current.value = '';
+        }
+        alertDialog.hide();
+      },
+    });
+  };
+
+  const handleClearAllCoBranding = () => {
+    alertDialog.show({
+      title: 'Clear studio co-branding?',
+      description:
+        'This removes your saved studio name and PNG logo from this device. Your projects are not affected.',
+      cancelLabel: 'Cancel',
+      actionLabel: 'Clear co-branding',
+      actionVariant: 'destructive',
+      onAction: () => {
+        setCoBrandError(null);
+        setCoBrandStatus(null);
+        clearCoBrandingConfig();
+        setCoBranding({ studioName: '', enabled: false });
+        if (logoInputRef.current) {
+          logoInputRef.current.value = '';
+        }
+        setCoBrandStatus('Cleared local studio co-branding settings.');
+        alertDialog.hide();
+      },
+    });
+  };
+
+  const handleDeleteAllLocalData = () => {
+    deleteDataDialog.show(
+      <DeleteAllDataDialogContent
+        onCancel={() => {
+          deleteDataDialog.hide();
+        }}
+        onConfirm={async () => {
+          setErrorMessage(null);
+          setStatusMessage(null);
+          try {
+            await deleteAllLocalData(store);
+            deleteDataDialog.hide();
+            setStatusMessage('All local data has been permanently deleted from this device.');
+            onAllDataDeleted?.();
+          } catch (err) {
+            deleteDataDialog.hide();
+            setErrorMessage(
+              err instanceof Error ? err.message : 'Failed to delete local data. Please try again.',
+            );
+          }
+        }}
+      />,
+      { 'aria-label': 'Delete all local data', purpose: 'form', width: 460 },
+    );
+  };
+
   const parsedRoundsPreview = Math.max(
     0,
     Math.floor(Number.isFinite(revisionRounds) ? revisionRounds : 0),
@@ -250,348 +510,670 @@ export function SettingsScreen({
   );
   const pendingProposals = profile ? getPendingStyleProposals(profile) : [];
 
+  const tabs: readonly BentoTabItem<SettingsTab>[] = [
+    { id: 'appearance', label: 'Appearance', icon: <Palette size={15} aria-hidden="true" /> },
+    { id: 'project', label: 'Project Rates', icon: <Coins size={15} aria-hidden="true" /> },
+    {
+      id: 'style',
+      label: 'AI Style',
+      icon: <Sparkles size={15} aria-hidden="true" />,
+      count: pendingProposals.length > 0 ? pendingProposals.length : undefined,
+    },
+    { id: 'cobranding', label: 'Co-Branding', icon: <Stamp size={15} aria-hidden="true" /> },
+    { id: 'danger', label: 'Delete Data', icon: <Trash2 size={15} aria-hidden="true" /> },
+  ];
+
+  const panelMotionProps = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 6 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.16 },
+      };
+
+  const themePresetLabel = themePreset === 'butter' ? 'Butter Warm' : 'Default Soft';
+
   return (
-    <section aria-labelledby={`${sectionId}-heading`}>
-      <VStack gap={5}>
-        <Heading level={2} id={`${sectionId}-heading`}>
-          Settings
-        </Heading>
+    <section className="bento-page" aria-label="Settings">
+      <BentoPageHeader
+        eyebrow="Workspace Preferences"
+        title="Settings"
+        subtitle="Manage appearance, project rates, AI preferences, report branding, and local privacy."
+        badge={
+          project ? (
+            <span className="bento-tone-green bento-pill" style={{ gap: 6 }}>
+              <FolderKanban size={12} aria-hidden="true" />
+              <span>{project.name}</span>
+            </span>
+          ) : undefined
+        }
+      />
 
-        {errorMessage && (
-          <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />
-        )}
+      {errorMessage ? (
+        <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />
+      ) : null}
 
-        {statusMessage && (
-          <Banner status="success" role="status" aria-live="polite" title={statusMessage} />
-        )}
+      {statusMessage ? (
+        <Banner status="success" role="status" aria-live="polite" title={statusMessage} />
+      ) : null}
 
-        {onThemePresetChange ? (
-          <section aria-labelledby={`${sectionId}-appearance-heading`}>
-            <Card>
-              <VStack gap={3}>
+      <BentoTabs
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Settings sections"
+      />
+
+      {activeTab === 'appearance' ? (
+        <motion.div
+          key="appearance"
+          role="tabpanel"
+          aria-label="Appearance"
+          className="flex flex-col gap-5"
+          {...panelMotionProps}
+        >
+          <div className="bento-grid-2">
+            <BentoSectionCard
+              tone="blue"
+              title="UI Language"
+              description="Choose the language used for buttons, labels, and navigation across the app."
+              icon={<Languages size={18} aria-hidden="true" />}
+            >
+              <Selector
+                id={`${sectionId}-ui-lang`}
+                label="Interface language"
+                options={UI_LANGUAGE_OPTIONS}
+                value={uiLanguage}
+                onChange={(value) => {
+                  const parsed = UiLanguageSchema.safeParse(value);
+                  if (parsed.success) {
+                    onUiLanguageChange(parsed.data);
+                  }
+                }}
+              />
+              <Text type="supporting" color="secondary">
+                Input and output language for a specific project can be changed under Project Rates.
+              </Text>
+            </BentoSectionCard>
+
+            <BentoSectionCard
+              tone="violet"
+              title="Color Theme Preset"
+              description="Default uses soft slate and indigo tints. Switch to Butter for a warm cream palette."
+              icon={<Palette size={18} aria-hidden="true" />}
+              headerRight={<span className="bento-pill">{themePresetLabel}</span>}
+            >
+              {onThemePresetChange ? (
                 <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
-                  <VStack gap={1}>
-                    <Heading level={3} id={`${sectionId}-appearance-heading`}>
-                      Appearance
-                    </Heading>
-                    <Text type="supporting" color="secondary">
-                      Default uses soft slate and indigo tints. Switch to Butter for a warm cream
-                      palette.
-                    </Text>
-                  </VStack>
+                  <Text type="supporting" color="secondary">
+                    Stored only on this device. Works alongside Light, Dark, and System mode.
+                  </Text>
                   <ThemePresetToggle
                     preset={themePreset}
                     onChange={onThemePresetChange}
-                    size="sm"
+                    size="md"
                   />
                 </HStack>
-              </VStack>
-            </Card>
-          </section>
-        ) : null}
-
-        <section aria-labelledby={`${sectionId}-project-heading`}>
-          <Card>
-            <VStack gap={4}>
-              <Heading level={3} id={`${sectionId}-project-heading`}>
-                Active Project Settings (Rate &amp; Revisions)
-              </Heading>
-
-              {!project ? (
-                <EmptyState
-                  isCompact
-                  title="No active project selected"
-                  description="Open or create a project first to edit rate and revision settings."
-                />
               ) : (
-                <>
-                  <Text color="secondary">
-                    Editing settings for <Text weight="semibold">{project.name}</Text> (
-                    {project.client_label}).
-                  </Text>
-
-                  <form
-                    onSubmit={(e) => {
-                      void handleSaveProjectSettings(e);
-                    }}
-                  >
-                    <FormLayout>
-                      <Grid columns={{ minWidth: 180, max: 3 }} gap={3}>
-                        <NumberInput
-                          id={`${sectionId}-hourly-rate`}
-                          label="Hourly rate"
-                          min={0}
-                          step={1}
-                          isRequired
-                          value={hourlyRate}
-                          onChange={setHourlyRate}
-                        />
-                        <TextInput
-                          id={`${sectionId}-currency`}
-                          label="Currency"
-                          isRequired
-                          value={currency}
-                          onChange={setCurrency}
-                        />
-                        <Selector
-                          id={`${sectionId}-project-lang`}
-                          label="Project input/output language"
-                          options={PROJECT_LANGUAGE_OPTIONS}
-                          value={projectLanguage}
-                          onChange={(value) => {
-                            const parsed = SupportedLanguageSchema.safeParse(value);
-                            if (parsed.success) {
-                              setProjectLanguage(parsed.data);
-                            }
-                          }}
-                        />
-                      </Grid>
-
-                      <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
-                        <NumberInput
-                          id={`${sectionId}-rev-rounds`}
-                          label="Included revision rounds"
-                          min={0}
-                          step={1}
-                          isIntegerOnly
-                          isRequired
-                          value={revisionRounds}
-                          onChange={setRevisionRounds}
-                        />
-                        <NumberInput
-                          id={`${sectionId}-extra-fee`}
-                          label="Extra revision round fee"
-                          min={0}
-                          step={1}
-                          isRequired
-                          value={extraRoundFee}
-                          onChange={setExtraRoundFee}
-                        />
-                      </Grid>
-
-                      <Card variant="muted" padding={3}>
-                        <Text aria-live="polite">
-                          <Text weight="semibold">Standard revision text (F25): </Text>
-                          {policyPreview}
-                        </Text>
-                      </Card>
-
-                      <HStack gap={2} wrap="wrap">
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          isLoading={savingProject}
-                          isDisabled={savingProject}
-                          label={
-                            savingProject ? 'Saving project settings...' : 'Save project settings'
-                          }
-                        />
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          label="Open share export / import"
-                          onClick={onOpenShareExport}
-                        />
-                      </HStack>
-                    </FormLayout>
-                  </form>
-                </>
-              )}
-            </VStack>
-          </Card>
-        </section>
-
-        <section aria-labelledby={`${sectionId}-style-heading`}>
-          <Card>
-            <VStack gap={4}>
-              <VStack gap={1}>
-                <Heading level={3} id={`${sectionId}-style-heading`}>
-                  Device-Wide Style &amp; Language Preferences
-                </Heading>
                 <Text type="supporting" color="secondary">
-                  These preferences apply only to reply tone and formatting on this device. They
-                  carry no facts from any project.
+                  Active preset: <Text weight="semibold">{themePresetLabel}</Text>. Theme preset
+                  switching is managed from the top bar in this view.
                 </Text>
-              </VStack>
+              )}
+            </BentoSectionCard>
+          </div>
 
+          <BentoSectionCard
+            tone="neutral"
+            title="Saved Locally on This Device"
+            description="Briefora has no login and no cloud account. Your preferences and encrypted project keys live solely in this browser."
+            icon={<HardDrive size={18} aria-hidden="true" />}
+          >
+            <div className="bento-grid-3">
+              <BentoStatTile
+                tone="green"
+                label="Project Storage"
+                value="On-Device"
+                hint="Per-project AES-256-GCM keys, zero login"
+                icon={<ShieldCheck size={16} aria-hidden="true" />}
+              />
+              <BentoStatTile
+                tone="blue"
+                label="Interface Language"
+                value={uiLanguage.toUpperCase()}
+                hint={UI_LANGUAGE_LABELS[uiLanguage]}
+                icon={<Globe size={16} aria-hidden="true" />}
+              />
+              <BentoStatTile
+                tone={coBranding.enabled ? 'violet' : 'neutral'}
+                label="Studio Branding"
+                value={coBranding.enabled ? 'Enabled' : 'Off'}
+                hint={coBranding.studioName.trim() || 'Briefora default only'}
+                icon={<Stamp size={16} aria-hidden="true" />}
+              />
+            </div>
+
+            <Card variant="muted" padding={3}>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Lock size={15} aria-hidden="true" />
+                <Text type="supporting" color="secondary">
+                  Device preferences store only UI language, theme preset, reply style, and optional
+                  studio branding — never client names, quotes, or facts from any project.
+                </Text>
+              </HStack>
+            </Card>
+          </BentoSectionCard>
+        </motion.div>
+      ) : null}
+
+      {activeTab === 'project' ? (
+        <motion.div
+          key="project"
+          role="tabpanel"
+          aria-label="Project Rates"
+          className="flex flex-col gap-5"
+          {...panelMotionProps}
+        >
+          {!project ? (
+            <BentoSectionCard
+              tone="neutral"
+              title="Active Project Settings (Rate & Revisions)"
+              description="Open or create a project to configure its hourly rate, currency, language, and revision policy."
+              icon={<Coins size={18} aria-hidden="true" />}
+            >
+              <EmptyState
+                isCompact
+                icon={<BrieforaSymbol size={28} alt="" />}
+                title="No active project selected"
+                description="Open or create a project first to edit rate and revision settings."
+              />
+            </BentoSectionCard>
+          ) : (
+            <BentoSectionCard
+              tone="green"
+              title="Active Project Settings (Rate & Revisions)"
+              description={`Editing rates and revision policy for ${project.name} (${project.client_label}).`}
+              icon={<Coins size={18} aria-hidden="true" />}
+              headerRight={
+                <span className="bento-pill">
+                  {currency.trim() || 'INR'}{' '}
+                  {String(Number.isFinite(hourlyRate) && hourlyRate >= 0 ? hourlyRate : 0)}/hr
+                </span>
+              }
+            >
               <form
                 onSubmit={(e) => {
-                  void handleSaveStyleSettings(e);
+                  void handleSaveProjectSettings(e);
                 }}
               >
                 <FormLayout>
-                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
-                    <Selector
-                      id={`${sectionId}-ui-lang`}
-                      label="Interface language"
-                      options={UI_LANGUAGE_OPTIONS}
-                      value={uiLanguage}
-                      onChange={(value) => {
-                        const parsed = UiLanguageSchema.safeParse(value);
-                        if (parsed.success) {
-                          onUiLanguageChange(parsed.data);
-                        }
-                      }}
+                  <Grid columns={{ minWidth: 180, max: 3 }} gap={3}>
+                    <NumberInput
+                      id={`${sectionId}-hourly-rate`}
+                      label="Hourly rate"
+                      min={0}
+                      step={1}
+                      isRequired
+                      value={hourlyRate}
+                      onChange={setHourlyRate}
+                    />
+                    <TextInput
+                      id={`${sectionId}-currency`}
+                      label="Currency"
+                      isRequired
+                      value={currency}
+                      onChange={setCurrency}
                     />
                     <Selector
-                      id={`${sectionId}-tone`}
-                      label="Default reply tone"
-                      options={TONE_OPTIONS}
-                      value={tone}
+                      id={`${sectionId}-project-lang`}
+                      label="Project input/output language"
+                      options={PROJECT_LANGUAGE_OPTIONS}
+                      value={projectLanguage}
                       onChange={(value) => {
-                        const parsed = StyleProfileSchema.shape.tone.safeParse(value);
+                        const parsed = SupportedLanguageSchema.safeParse(value);
                         if (parsed.success) {
-                          setTone(parsed.data);
-                        }
-                      }}
-                    />
-                  </Grid>
-
-                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
-                    <Selector
-                      id={`${sectionId}-reply-length`}
-                      label="Default reply length"
-                      options={REPLY_LENGTH_OPTIONS}
-                      value={replyLength}
-                      onChange={(value) => {
-                        const parsed = StyleProfileSchema.shape.reply_length.safeParse(value);
-                        if (parsed.success) {
-                          setReplyLength(parsed.data);
-                        }
-                      }}
-                    />
-                    <Selector
-                      id={`${sectionId}-rounding`}
-                      label="Amount display rounding"
-                      options={ROUNDING_OPTIONS}
-                      value={rounding}
-                      onChange={(value) => {
-                        const parsed = StyleProfileSchema.shape.rounding.safeParse(value);
-                        if (parsed.success) {
-                          setRounding(parsed.data);
+                          setProjectLanguage(parsed.data);
                         }
                       }}
                     />
                   </Grid>
 
-                  <TextArea
-                    id={`${sectionId}-revision-text`}
-                    label="Default revision note"
-                    maxLength={500}
-                    htmlMaxLength={500}
-                    rows={3}
-                    value={revisionText}
-                    onChange={setRevisionText}
-                  />
+                  <Grid columns={{ minWidth: 200, max: 2 }} gap={3}>
+                    <NumberInput
+                      id={`${sectionId}-rev-rounds`}
+                      label="Included revision rounds"
+                      min={0}
+                      step={1}
+                      isIntegerOnly
+                      isRequired
+                      value={revisionRounds}
+                      onChange={setRevisionRounds}
+                    />
+                    <NumberInput
+                      id={`${sectionId}-extra-fee`}
+                      label="Extra revision round fee"
+                      min={0}
+                      step={1}
+                      isRequired
+                      value={extraRoundFee}
+                      onChange={setExtraRoundFee}
+                    />
+                  </Grid>
 
-                  <HStack>
+                  <div className="bento-card bento-tone-blue" style={{ padding: '14px 16px' }}>
+                    <HStack gap={2} vAlign="center">
+                      <span className="bento-icon-chip" aria-hidden="true">
+                        <FileText size={16} />
+                      </span>
+                      <Text type="label" weight="semibold">
+                        Live Revision Policy Preview (Deterministic · F25)
+                      </Text>
+                    </HStack>
+                    <Text aria-live="polite">
+                      <Text weight="semibold">Standard revision text (F25): </Text>
+                      {policyPreview}
+                    </Text>
+                  </div>
+
+                  <HStack gap={2} wrap="wrap">
                     <Button
                       type="submit"
                       variant="primary"
-                      isLoading={savingStyle}
-                      isDisabled={savingStyle}
-                      label={savingStyle ? 'Saving preferences...' : 'Save style preferences'}
+                      isLoading={savingProject}
+                      isDisabled={savingProject}
+                      label={savingProject ? 'Saving project settings...' : 'Save project settings'}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      icon={<Share2 size={15} aria-hidden="true" />}
+                      label="Open share export / import"
+                      onClick={onOpenShareExport}
                     />
                   </HStack>
                 </FormLayout>
               </form>
-            </VStack>
-          </Card>
-        </section>
+            </BentoSectionCard>
+          )}
+        </motion.div>
+      ) : null}
 
-        <section aria-labelledby={`${sectionId}-proposals-heading`}>
-          <Card>
-            <VStack gap={4}>
-              <HStack gap={2} align="center">
-                <Heading level={3} id={`${sectionId}-proposals-heading`}>
-                  Style Update Proposals
-                </Heading>
-                <Badge label={pendingProposals.length} />
-              </HStack>
-
-              <Text type="supporting" color="secondary">
-                Changes to your style profile are never applied silently. Proposals appear after 5
-                or more edits in the same direction for your explicit approval.
-              </Text>
-
-              {profile === null ? (
-                <VStack gap={2} aria-label="Loading style signals">
-                  <Skeleton height={36} width="100%" radius={2} index={0} />
-                </VStack>
-              ) : (
-                <Card variant="muted" padding={3}>
-                  <HStack gap={3} wrap="wrap" align="center">
-                    <HStack gap={1} align="center">
-                      <Text type="supporting">Shorter:</Text>
-                      <Badge label={profile.edit_signals.shorter} />
-                    </HStack>
-                    <HStack gap={1} align="center">
-                      <Text type="supporting">Longer:</Text>
-                      <Badge label={profile.edit_signals.longer} />
-                    </HStack>
-                    <HStack gap={1} align="center">
-                      <Text type="supporting">More formal:</Text>
-                      <Badge label={profile.edit_signals.more_formal} />
-                    </HStack>
-                    <HStack gap={1} align="center">
-                      <Text type="supporting">More friendly:</Text>
-                      <Badge label={profile.edit_signals.more_friendly} />
-                    </HStack>
-                    <HStack gap={1} align="center">
-                      <Text type="supporting" weight="semibold">
-                        Total edits:
-                      </Text>
-                      <Badge label={profile.edit_signals.total_edits} variant="info" />
-                    </HStack>
-                  </HStack>
-                </Card>
-              )}
-
-              {pendingProposals.length === 0 ? (
-                <EmptyState
-                  isCompact
-                  title="No pending style proposals"
-                  description="Keep editing drafts and proposals will appear here when a consistent preference is detected."
-                />
-              ) : (
-                <List hasDividers edge="flush">
-                  {pendingProposals.map((proposal) => (
-                    <ListItem
-                      key={proposal.direction}
-                      itemKey={proposal.direction}
-                      label={proposal.reason}
-                      endContent={
-                        <HStack gap={2} wrap="wrap">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="primary"
-                            isDisabled={resolvingProposal}
-                            label={`Approve (${proposal.field}: ${proposal.suggestedValue})`}
-                            onClick={() => {
-                              void handleProposalDecision(proposal, true);
-                            }}
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            isDisabled={resolvingProposal}
-                            label="Reject"
-                            onClick={() => {
-                              void handleProposalDecision(proposal, false);
-                            }}
-                          />
-                        </HStack>
+      {activeTab === 'style' ? (
+        <motion.div
+          key="style"
+          role="tabpanel"
+          aria-label="AI Style"
+          className="flex flex-col gap-5"
+          {...panelMotionProps}
+        >
+          <BentoSectionCard
+            tone="blue"
+            title="Device-Wide Style Preferences"
+            description="These preferences apply only to reply tone and formatting on this device. They carry no facts from any project."
+            icon={<SlidersHorizontal size={18} aria-hidden="true" />}
+          >
+            <form
+              onSubmit={(e) => {
+                void handleSaveStyleSettings(e);
+              }}
+            >
+              <FormLayout>
+                <Grid columns={{ minWidth: 190, max: 3 }} gap={3}>
+                  <Selector
+                    id={`${sectionId}-tone`}
+                    label="Default reply tone"
+                    options={TONE_OPTIONS}
+                    value={tone}
+                    onChange={(value) => {
+                      const parsed = StyleProfileSchema.shape.tone.safeParse(value);
+                      if (parsed.success) {
+                        setTone(parsed.data);
                       }
+                    }}
+                  />
+                  <Selector
+                    id={`${sectionId}-reply-length`}
+                    label="Default reply length"
+                    options={REPLY_LENGTH_OPTIONS}
+                    value={replyLength}
+                    onChange={(value) => {
+                      const parsed = StyleProfileSchema.shape.reply_length.safeParse(value);
+                      if (parsed.success) {
+                        setReplyLength(parsed.data);
+                      }
+                    }}
+                  />
+                  <Selector
+                    id={`${sectionId}-rounding`}
+                    label="Amount display rounding"
+                    options={ROUNDING_OPTIONS}
+                    value={rounding}
+                    onChange={(value) => {
+                      const parsed = StyleProfileSchema.shape.rounding.safeParse(value);
+                      if (parsed.success) {
+                        setRounding(parsed.data);
+                      }
+                    }}
+                  />
+                </Grid>
+
+                <TextArea
+                  id={`${sectionId}-revision-text`}
+                  label="Default revision note"
+                  maxLength={500}
+                  htmlMaxLength={500}
+                  rows={3}
+                  value={revisionText}
+                  onChange={setRevisionText}
+                />
+
+                <HStack>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    isLoading={savingStyle}
+                    isDisabled={savingStyle}
+                    label={savingStyle ? 'Saving preferences...' : 'Save style preferences'}
+                  />
+                </HStack>
+              </FormLayout>
+            </form>
+          </BentoSectionCard>
+
+          <BentoSectionCard
+            tone="neutral"
+            title="Edit Signal Counters"
+            description="Tracks the direction of your manual draft edits locally. No client text is stored in these counters."
+            icon={<Activity size={18} aria-hidden="true" />}
+          >
+            {profile === null ? (
+              <VStack gap={2} aria-label="Loading style signals">
+                <Skeleton height={84} width="100%" radius={2} index={0} />
+              </VStack>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <BentoStatTile
+                  tone="blue"
+                  label="Shorter"
+                  value={profile.edit_signals.shorter}
+                  hint="Trimmed edits"
+                  icon={<Minimize2 size={16} aria-hidden="true" />}
+                />
+                <BentoStatTile
+                  tone="violet"
+                  label="Longer"
+                  value={profile.edit_signals.longer}
+                  hint="Expanded edits"
+                  icon={<Maximize2 size={16} aria-hidden="true" />}
+                />
+                <BentoStatTile
+                  tone="neutral"
+                  label="More Formal"
+                  value={profile.edit_signals.more_formal}
+                  hint="Formal phrasing"
+                  icon={<Briefcase size={16} aria-hidden="true" />}
+                />
+                <BentoStatTile
+                  tone="green"
+                  label="More Friendly"
+                  value={profile.edit_signals.more_friendly}
+                  hint="Warmer tone"
+                  icon={<Smile size={16} aria-hidden="true" />}
+                />
+                <BentoStatTile
+                  tone="amber"
+                  label="Total Edits"
+                  value={profile.edit_signals.total_edits}
+                  hint="Recorded locally"
+                  icon={<Activity size={16} aria-hidden="true" />}
+                />
+              </div>
+            )}
+          </BentoSectionCard>
+
+          <BentoSectionCard
+            tone={pendingProposals.length > 0 ? 'amber' : 'neutral'}
+            title="Pending Style Proposals"
+            description="Changes to your style profile are never applied silently. Proposals appear after 5 or more edits in the same direction for your explicit approval."
+            icon={<Sparkles size={18} aria-hidden="true" />}
+            headerRight={
+              <Badge
+                label={pendingProposals.length}
+                variant={pendingProposals.length > 0 ? 'warning' : 'neutral'}
+              />
+            }
+          >
+            {pendingProposals.length === 0 ? (
+              <EmptyState
+                isCompact
+                title="No pending style proposals"
+                description="Keep editing drafts and proposals will appear here when a consistent preference is detected."
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                {pendingProposals.map((proposal) => (
+                  <div
+                    key={proposal.direction}
+                    className="bento-card bento-tone-amber"
+                    style={{ padding: '16px 18px' }}
+                  >
+                    <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
+                      <VStack gap={1}>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <span className="bento-pill">
+                            {proposal.field} → {proposal.suggestedValue}
+                          </span>
+                          <Text type="label" weight="semibold">
+                            Proposed update
+                          </Text>
+                        </HStack>
+                        <Text type="supporting">{proposal.reason}</Text>
+                      </VStack>
+
+                      <HStack gap={2} wrap="wrap">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          icon={<CheckCircle2 size={14} aria-hidden="true" />}
+                          isDisabled={resolvingProposal}
+                          label={`Approve (${proposal.field}: ${proposal.suggestedValue})`}
+                          onClick={() => {
+                            void handleProposalDecision(proposal, true);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          icon={<XCircle size={14} aria-hidden="true" />}
+                          isDisabled={resolvingProposal}
+                          label="Reject"
+                          onClick={() => {
+                            void handleProposalDecision(proposal, false);
+                          }}
+                        />
+                      </HStack>
+                    </HStack>
+                  </div>
+                ))}
+              </div>
+            )}
+          </BentoSectionCard>
+        </motion.div>
+      ) : null}
+
+      {activeTab === 'cobranding' ? (
+        <motion.div
+          key="cobranding"
+          role="tabpanel"
+          aria-label="Co-Branding"
+          className="flex flex-col gap-5"
+          {...panelMotionProps}
+        >
+          <BentoSectionCard
+            tone="violet"
+            title="Studio Co-Branding (Local Only)"
+            description="Stored locally on this device only — never linked to a project or sent to a server."
+            icon={<Stamp size={18} aria-hidden="true" />}
+            headerRight={
+              <span className="bento-pill">{coBranding.enabled ? 'Enabled' : 'Disabled'}</span>
+            }
+          >
+            {coBrandError ? (
+              <Banner status="error" role="alert" title={coBrandError} collapsible={false} />
+            ) : null}
+            {coBrandStatus ? (
+              <Banner status="success" role="status" title={coBrandStatus} collapsible={false} />
+            ) : null}
+
+            <form onSubmit={handleSaveCoBranding}>
+              <FormLayout>
+                <Switch
+                  id={`${sectionId}-cobrand-enabled`}
+                  label="Enable studio co-branding on exported documents"
+                  description='Displays your studio name alongside "Verified with Briefora".'
+                  labelSpacing="spread"
+                  width="100%"
+                  value={coBranding.enabled}
+                  onChange={(enabled) => {
+                    setCoBranding((prev) => ({ ...prev, enabled }));
+                  }}
+                />
+
+                <TextInput
+                  id={`${sectionId}-cobrand-name`}
+                  label="Studio name"
+                  width="100%"
+                  placeholder="e.g. Northwind Design Studio"
+                  value={coBranding.studioName}
+                  onChange={(studioName) => {
+                    setCoBranding((prev) => ({
+                      ...prev,
+                      studioName: studioName.slice(0, MAX_STUDIO_NAME_LENGTH),
+                    }));
+                  }}
+                />
+
+                <VStack gap={2}>
+                  <Text type="label" weight="medium">
+                    Optional PNG logo (max {String(Math.round(MAX_STUDIO_LOGO_BYTES / 1024))} KB)
+                  </Text>
+                  <input
+                    ref={logoInputRef}
+                    id={`${sectionId}-cobrand-logo`}
+                    type="file"
+                    accept="image/png"
+                    aria-label="Upload studio PNG logo"
+                    onChange={handleLogoFileChange}
+                    className="sr-only"
+                  />
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Upload size={14} aria-hidden="true" />}
+                      label="Upload PNG logo"
+                      onClick={() => {
+                        logoInputRef.current?.click();
+                      }}
                     />
-                  ))}
-                </List>
-              )}
+                    {coBranding.logoDataUrl ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        label="Clear logo"
+                        onClick={handleClearLogo}
+                      />
+                    ) : null}
+                  </HStack>
+
+                  {coBranding.logoDataUrl ? (
+                    <Card variant="muted" padding={3} aria-label="Studio logo preview">
+                      <HStack gap={3} vAlign="center" wrap="wrap">
+                        <img
+                          src={coBranding.logoDataUrl}
+                          alt="Studio co-branding logo preview"
+                          className="max-h-12 max-w-[180px] object-contain"
+                        />
+                        <Text type="supporting" color="secondary">
+                          PNG logo ready (rendered monochrome-safe alongside Verified with
+                          Briefora).
+                        </Text>
+                      </HStack>
+                    </Card>
+                  ) : (
+                    <Text type="supporting" color="secondary">
+                      No PNG logo selected.
+                    </Text>
+                  )}
+                </VStack>
+
+                <HStack gap={2} wrap="wrap">
+                  <Button type="submit" variant="primary" label="Save co-branding" />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    label="Clear"
+                    onClick={handleClearAllCoBranding}
+                  />
+                </HStack>
+              </FormLayout>
+            </form>
+          </BentoSectionCard>
+        </motion.div>
+      ) : null}
+
+      {activeTab === 'danger' ? (
+        <motion.div
+          key="danger"
+          role="tabpanel"
+          aria-label="Delete Data"
+          className="flex flex-col gap-5"
+          {...panelMotionProps}
+        >
+          <BentoSectionCard
+            tone="red"
+            title="Crypto-Shredding & Local Privacy"
+            description="When you confirm deletion, Briefora destroys every per-project encryption key first, then clears all stored rows, preferences, and branding from this browser."
+            icon={<ShieldAlert size={18} aria-hidden="true" />}
+          >
+            <Text type="supporting">
+              This affects only this browser on this device. Any share links or exported files you
+              already created remain wherever you saved or sent them.
+            </Text>
+          </BentoSectionCard>
+
+          <div className="briefora-danger-card">
+            <VStack gap={3}>
+              <VStack gap={1}>
+                <h3 className="briefora-danger-card-title" id={`${sectionId}-danger-heading`}>
+                  Delete my data
+                </h3>
+                <p className="briefora-danger-card-body">
+                  Permanently wipe every project, chat, brief, snapshot, change order, encryption
+                  key, co-branding logo, and saved setting stored locally on this device. Once
+                  deleted, your data cannot be recovered.
+                </p>
+              </VStack>
+              <HStack gap={2} wrap="wrap">
+                <button
+                  type="button"
+                  className="briefora-danger-btn"
+                  onClick={handleDeleteAllLocalData}
+                >
+                  Delete my data
+                </button>
+              </HStack>
             </VStack>
-          </Card>
-        </section>
-      </VStack>
+          </div>
+        </motion.div>
+      ) : null}
+
+      {alertDialog.element}
+      {deleteDataDialog.element}
     </section>
   );
 }

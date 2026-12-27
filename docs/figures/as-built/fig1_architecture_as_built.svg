@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="500" viewBox="0 0 980 500">
+  <rect width="980" height="500" fill="#ffffff" />
+  
+  <style>
+    text { font-family: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace; fill: #000000; }
+    .title { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 11px; fill: #333333; }
+    .box-t { font-size: 12px; font-weight: 700; }
+    .box-s { font-size: 10px; fill: #222222; }
+    .lbl { font-size: 10px; font-weight: 700; }
+    .rect { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+    .rect-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group { fill: #fafafa; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 7 4; }
+    .arrow { stroke: #000000; stroke-width: 1.5; fill: none; }
+    .diamond { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000" />
+    </marker>
+  </defs>
+
+  <text x="24" y="30" class="title">AS-BUILT FIG 1: System Architecture and Privacy Boundary</text>
+  <text x="24" y="48" class="sub">Generated from src/, api/, vercel.json, and vite.config.ts (commit 19631fe)</text>
+
+  <!-- Browser boundary -->
+  <rect x="24" y="68" width="520" height="404" class="group" />
+  <text x="38" y="88" class="lbl">BROWSER PWA (OFFLINE-CAPABLE, NO LOGIN)</text>
+
+  <rect x="44" y="106" width="220" height="68" class="rect" />
+  <text x="154" y="130" text-anchor="middle" class="box-t">UI Layer (src/ui/)</text>
+  <text x="154" y="148" text-anchor="middle" class="box-s">React 19 + Astryx Design</text>
+  <text x="154" y="162" text-anchor="middle" class="box-s">Landing, Chats, Projects, Review</text>
+
+  <rect x="44" y="198" width="220" height="72" class="rect" />
+  <text x="154" y="222" text-anchor="middle" class="box-t">Services (src/services/)</text>
+  <text x="154" y="240" text-anchor="middle" class="box-s">project, analysis, change,</text>
+  <text x="154" y="254" text-anchor="middle" class="box-s">share, style, runtime</text>
+
+  <rect x="44" y="294" width="220" height="76" class="rect" />
+  <text x="154" y="318" text-anchor="middle" class="box-t">Pure Core (src/core/)</text>
+  <text x="154" y="336" text-anchor="middle" class="box-s">mask, segment, extract, label,</text>
+  <text x="154" y="350" text-anchor="middle" class="box-s">verify, brief, questions, scope</text>
+  <text x="154" y="364" text-anchor="middle" class="box-s">+ 5 JSON lexicons (EN/TA/TL/HI/HL)</text>
+
+  <rect x="296" y="106" width="228" height="82" class="rect" />
+  <text x="410" y="130" text-anchor="middle" class="box-t">Lazy Parsers / Exporters</text>
+  <text x="410" y="148" text-anchor="middle" class="box-s">pdfjs-dist (self worker)</text>
+  <text x="410" y="162" text-anchor="middle" class="box-s">mammoth, pdf-lib, docx</text>
+  <text x="410" y="176" text-anchor="middle" class="box-s">WhatsApp .txt, Markdown, TXT</text>
+
+  <rect x="296" y="210" width="228" height="78" class="rect" />
+  <text x="410" y="234" text-anchor="middle" class="box-t">Encrypted Store (Dexie)</text>
+  <text x="410" y="252" text-anchor="middle" class="box-s">Web Crypto AES-256-GCM</text>
+  <text x="410" y="266" text-anchor="middle" class="box-s">Separate keyring table</text>
+  <text x="410" y="280" text-anchor="middle" class="box-s">Per-project + __general_chats__</text>
+
+  <rect x="296" y="310" width="228" height="60" class="rect" />
+  <text x="410" y="334" text-anchor="middle" class="box-t">Network Clients</text>
+  <text x="410" y="352" text-anchor="middle" class="box-s">ai-client.ts &amp; confidence-client.ts</text>
+
+  <rect x="44" y="394" width="480" height="58" class="rect-dash" />
+  <text x="284" y="418" text-anchor="middle" class="box-t">Zero-Server URL # Fragments &amp; Local Preferences</text>
+  <text x="284" y="436" text-anchor="middle" class="box-s">#q=... (Client Link) | #share=... (Share Key) | localStorage theme mode/preset</text>
+
+  <!-- Internal browser arrows -->
+  <line x1="154" y1="174" x2="154" y2="198" class="arrow" marker-end="url(#arr)" />
+  <line x1="154" y1="270" x2="154" y2="294" class="arrow" marker-end="url(#arr)" />
+  <line x1="264" y1="220" x2="296" y2="156" class="arrow" marker-end="url(#arr)" />
+  <line x1="264" y1="242" x2="296" y2="248" class="arrow" marker-end="url(#arr)" />
+  <line x1="264" y1="258" x2="296" y2="334" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Privacy boundary line -->
+  <line x1="572" y1="68" x2="572" y2="472" stroke="#000000" stroke-width="2" stroke-dasharray="3 4" />
+  <text x="572" y="488" text-anchor="middle" class="lbl">MASKED TEXT ONLY</text>
+
+  <!-- Vercel Serverless Proxy -->
+  <rect x="598" y="68" width="182" height="404" class="group" />
+  <text x="689" y="88" text-anchor="middle" class="lbl">VERCEL SERVERLESS</text>
+  <text x="689" y="102" text-anchor="middle" class="box-s">(Node 26 ESM, stateless)</text>
+
+  <rect x="614" y="138" width="150" height="106" class="rect" />
+  <text x="689" y="164" text-anchor="middle" class="box-t">POST /api/ai</text>
+  <text x="689" y="182" text-anchor="middle" class="box-s">api/ai.ts</text>
+  <text x="689" y="198" text-anchor="middle" class="box-s">40 KB limit, Zod</text>
+  <text x="689" y="214" text-anchor="middle" class="box-s">20 req/min/IP</text>
+  <text x="689" y="230" text-anchor="middle" class="box-s">Metadata logs only</text>
+
+  <rect x="614" y="286" width="150" height="106" class="rect" />
+  <text x="689" y="312" text-anchor="middle" class="box-t">POST /api/confidence</text>
+  <text x="689" y="330" text-anchor="middle" class="box-s">api/confidence.ts</text>
+  <text x="689" y="346" text-anchor="middle" class="box-s">Laya noul (1600 ch)</text>
+  <text x="689" y="362" text-anchor="middle" class="box-s">JEV_* rollback</text>
+  <text x="689" y="378" text-anchor="middle" class="box-s">Metadata logs only</text>
+
+  <!-- Cross boundary arrows -->
+  <path d="M 524 330 L 590 330 L 590 190 L 614 190" class="arrow" marker-end="url(#arr)" />
+  <line x1="524" y1="348" x2="614" y2="348" class="arrow" marker-end="url(#arr)" />
+
+  <!-- External Providers -->
+  <rect x="808" y="68" width="150" height="404" class="group" />
+  <text x="883" y="88" text-anchor="middle" class="lbl">AI PROVIDERS</text>
+
+  <rect x="822" y="122" width="122" height="62" class="rect" />
+  <text x="883" y="146" text-anchor="middle" class="box-t">Gemini (Primary)</text>
+  <text x="883" y="164" text-anchor="middle" class="box-s">gemini-3-flash-</text>
+  <text x="883" y="176" text-anchor="middle" class="box-s">preview</text>
+
+  <rect x="822" y="206" width="122" height="62" class="rect" />
+  <text x="883" y="230" text-anchor="middle" class="box-t">Groq (Fallback)</text>
+  <text x="883" y="248" text-anchor="middle" class="box-s">openai/gpt-oss-</text>
+  <text x="883" y="260" text-anchor="middle" class="box-s">120b</text>
+
+  <rect x="822" y="308" width="122" height="66" class="rect" />
+  <text x="883" y="332" text-anchor="middle" class="box-t">Laya Studio</text>
+  <text x="883" y="350" text-anchor="middle" class="box-s">/v1/systemone</text>
+  <text x="883" y="364" text-anchor="middle" class="box-s">(type: noul)</text>
+
+  <rect x="822" y="394" width="122" height="58" class="rect-dash" />
+  <text x="883" y="418" text-anchor="middle" class="box-t">Jev (Rollback)</text>
+  <text x="883" y="436" text-anchor="middle" class="box-s">Used only if LAYA</text>
+  <text x="883" y="448" text-anchor="middle" class="box-s">key unset</text>
+
+  <line x1="764" y1="168" x2="822" y2="152" class="arrow" marker-end="url(#arr)" />
+  <line x1="764" y1="210" x2="822" y2="236" class="arrow" marker-end="url(#arr)" />
+  <line x1="764" y1="340" x2="822" y2="340" class="arrow" marker-end="url(#arr)" />
+  <line x1="764" y1="364" x2="822" y2="420" class="arrow" stroke-dasharray="4 3" marker-end="url(#arr)" />
+</svg>

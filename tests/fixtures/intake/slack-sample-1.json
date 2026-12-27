@@ -1,0 +1,52 @@
+[
+  {
+    "channel": "C01SYNTH01",
+    "user": "U01ALEXSYN",
+    "ts": "1735120001.000100",
+    "thread_ts": "1735120001.000100",
+    "text": "Hi team, for the fictional bakery site we need 5 pages: Home, Menu, About, Catering, and Contact.",
+    "reactions": [
+      {
+        "name": "thumbsup",
+        "users": ["U02SAMSYN"],
+        "count": 1
+      }
+    ],
+    "files": [
+      {
+        "id": "F01NOISE01",
+        "name": "ignored-wireframe-sketch.png",
+        "mimetype": "image/png"
+      }
+    ],
+    "edited": {
+      "user": "U01ALEXSYN",
+      "ts": "1735120009.000200"
+    }
+  },
+  {
+    "channel": "C01SYNTH01",
+    "user": "U02SAMSYN",
+    "ts": "1735120060.000300",
+    "thread_ts": "1735120001.000100",
+    "text": "We will include 2 revision rounds and target launch by 2027-02-15. Contact alex.demo@example.com or +1 555-0101 for menu copy.",
+    "reactions": [
+      {
+        "name": "eyes",
+        "users": ["U01ALEXSYN"],
+        "count": 1
+      }
+    ]
+  },
+  {
+    "channel": "C01SYNTH01",
+    "user": "U01ALEXSYN",
+    "ts": "1735120125.000400",
+    "thread_ts": "1735120001.000100",
+    "text": "Hosting and domain purchase will be handled later, maybe next week.",
+    "edited": {
+      "user": "U01ALEXSYN",
+      "ts": "1735120130.000500"
+    }
+  }
+]

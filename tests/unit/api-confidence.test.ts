@@ -69,7 +69,7 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     expect(scoreMock).toHaveBeenCalledWith(validPayload, {
       url: baseEnv.JEV_API_URL,
       apiKey: baseEnv.JEV_API_KEY,
-      timeoutMs: 20_000,
+      timeoutMs: 4_500,
     });
 
     expect(logs).toEqual([
@@ -77,7 +77,7 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
         endpoint: '/api/confidence',
         method: 'POST',
         status: 200,
-        duration_ms: 24,
+        duration_ms: 36,
       },
     ]);
   });

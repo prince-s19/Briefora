@@ -83,10 +83,49 @@ export function writeStoredThemeMode(mode: ThemeMode): void {
   }
 }
 
+const FAVICON_HREFS: Readonly<Record<string, { readonly light: string; readonly dark: string }>> = {
+  ico: { light: '/favicon.ico', dark: '/favicon-dark.ico' },
+  '16': { light: '/favicon-16.png', dark: '/favicon-dark-16.png' },
+  '32': { light: '/favicon-32.png', dark: '/favicon-dark-32.png' },
+  '48': { light: '/favicon-48.png', dark: '/favicon-dark-48.png' },
+  '64': { light: '/favicon-64.png', dark: '/favicon-dark-64.png' },
+  '180': { light: '/favicon-180.png', dark: '/favicon-dark-180.png' },
+};
+
+const THEME_COLORS: Readonly<Record<'light' | 'dark', string>> = {
+  light: '#ffffff',
+  dark: '#000000',
+};
+
+/**
+ * Swaps browser favicons and `<meta name="theme-color">` in place for the effective
+ * light/dark surface mode while keeping `/site.webmanifest` intact for PWA installability.
+ */
+function syncFaviconsAndThemeColor(effectiveMode: 'light' | 'dark'): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+
+  for (const [key, hrefs] of Object.entries(FAVICON_HREFS)) {
+    const link = document.querySelector<HTMLLinkElement>(`link[data-briefora-favicon="${key}"]`);
+    const nextHref = hrefs[effectiveMode];
+    if (link && link.getAttribute('href') !== nextHref) {
+      link.setAttribute('href', nextHref);
+    }
+  }
+
+  const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const nextThemeColor = THEME_COLORS[effectiveMode];
+  if (themeColorMeta && themeColorMeta.getAttribute('content') !== nextThemeColor) {
+    themeColorMeta.setAttribute('content', nextThemeColor);
+  }
+}
+
 /**
  * Syncs `<html>` with both Astryx's official `data-theme` attribute and
  * Briefora's `data-color-scheme` + inline `style.colorScheme` so native form
  * controls, scrollbars, and CSS `light-dark()` resolve consistently.
+ * Also swaps favicons and `<meta name="theme-color">` for the resolved mode.
  */
 export function applyThemeModeToDocument(mode: ThemeMode): void {
   if (typeof document === 'undefined') {
@@ -102,6 +141,7 @@ export function applyThemeModeToDocument(mode: ThemeMode): void {
     root.removeAttribute('data-color-scheme');
     root.style.colorScheme = 'light dark';
   }
+  syncFaviconsAndThemeColor(resolveEffectiveThemeMode(mode));
 }
 
 export function resolveEffectiveThemeMode(mode: ThemeMode): 'light' | 'dark' {
@@ -157,7 +197,9 @@ export function useThemeMode(): UseThemeModeResult {
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleChange = () => {
-      setResolvedMode(mediaQuery.matches ? 'dark' : 'light');
+      const nextEffective = mediaQuery.matches ? 'dark' : 'light';
+      syncFaviconsAndThemeColor(nextEffective);
+      setResolvedMode(nextEffective);
     };
     mediaQuery.addEventListener('change', handleChange);
     return () => {

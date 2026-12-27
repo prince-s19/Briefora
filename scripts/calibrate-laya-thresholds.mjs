@@ -11,7 +11,10 @@ import { resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const urlFlag = args.indexOf('--url');
-const BASE_URL = urlFlag >= 0 && args[urlFlag + 1] ? args[urlFlag + 1].replace(/\/$/, '') : 'https://usebriefora.vercel.app';
+const BASE_URL =
+  urlFlag >= 0 && args[urlFlag + 1]
+    ? args[urlFlag + 1].replace(/\/$/, '')
+    : 'https://usebriefora.vercel.app';
 const OUT_PATH = resolve('reports/laya-calibration.json');
 
 const BASE_TEXT =
@@ -19,28 +22,168 @@ const BASE_TEXT =
 
 // 20 labelled claim-quote pairs: 10 directly supported (true), 10 weak/mismatched (false)
 const CALIBRATION_PAIRS = [
-  { id: 'pos-1', label: 'Confirmed', point: 'Website for a bakery', quote: 'website quickly for my bakery.', text: BASE_TEXT, expected: true },
-  { id: 'pos-2', label: 'Confirmed', point: 'Includes homepage and contact page', quote: 'Homepage and contact page at least.', text: BASE_TEXT, expected: true },
-  { id: 'pos-3', label: 'Confirmed', point: 'Must work on mobile phones', quote: 'Must work on phones.', text: BASE_TEXT, expected: true },
-  { id: 'pos-4', label: 'Confirmed', point: 'Half payment upfront', quote: 'Budget 15k, half now.', text: BASE_TEXT, expected: true },
-  { id: 'pos-5', label: 'Unclear', point: 'Target launch before Diwali', quote: "Let's launch before Diwali.", text: BASE_TEXT, expected: true },
-  { id: 'pos-6', label: 'Unclear', point: 'Logo coming next week from cousin', quote: 'Logo coming next week from my cousin.', text: BASE_TEXT, expected: true },
-  { id: 'pos-7', label: 'Unclear', point: 'Modern style requested without reference', quote: 'Need a modern website', text: BASE_TEXT, expected: true },
-  { id: 'pos-8', label: 'Confirmed', point: '2 rounds of revisions included', quote: '2 rounds of revisions included.', text: 'Build a clinic site. 2 rounds of revisions included. Launch in 30 days.', expected: true },
-  { id: 'pos-9', label: 'Confirmed', point: 'Client provides all photos', quote: 'We will provide all photos.', text: 'Portfolio website with gallery. We will provide all photos.', expected: true },
-  { id: 'pos-10', label: 'Confirmed', point: 'Domain already owned by client', quote: 'Domain already owned.', text: 'Store site with catalog. Domain already owned.', expected: true },
+  {
+    id: 'pos-1',
+    label: 'Confirmed',
+    point: 'Website for a bakery',
+    quote: 'website quickly for my bakery.',
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-2',
+    label: 'Confirmed',
+    point: 'Includes homepage and contact page',
+    quote: 'Homepage and contact page at least.',
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-3',
+    label: 'Confirmed',
+    point: 'Must work on mobile phones',
+    quote: 'Must work on phones.',
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-4',
+    label: 'Confirmed',
+    point: 'Half payment upfront',
+    quote: 'Budget 15k, half now.',
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-5',
+    label: 'Unclear',
+    point: 'Target launch before Diwali',
+    quote: "Let's launch before Diwali.",
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-6',
+    label: 'Unclear',
+    point: 'Logo coming next week from cousin',
+    quote: 'Logo coming next week from my cousin.',
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-7',
+    label: 'Unclear',
+    point: 'Modern style requested without reference',
+    quote: 'Need a modern website',
+    text: BASE_TEXT,
+    expected: true,
+  },
+  {
+    id: 'pos-8',
+    label: 'Confirmed',
+    point: '2 rounds of revisions included',
+    quote: '2 rounds of revisions included.',
+    text: 'Build a clinic site. 2 rounds of revisions included. Launch in 30 days.',
+    expected: true,
+  },
+  {
+    id: 'pos-9',
+    label: 'Confirmed',
+    point: 'Client provides all photos',
+    quote: 'We will provide all photos.',
+    text: 'Portfolio website with gallery. We will provide all photos.',
+    expected: true,
+  },
+  {
+    id: 'pos-10',
+    label: 'Confirmed',
+    point: 'Domain already owned by client',
+    quote: 'Domain already owned.',
+    text: 'Store site with catalog. Domain already owned.',
+    expected: true,
+  },
 
   // Negatives (quote does NOT back the claim)
-  { id: 'neg-1', label: 'Confirmed', point: 'Includes full e-commerce checkout and payments', quote: 'Homepage and contact page at least.', text: BASE_TEXT, expected: false },
-  { id: 'neg-2', label: 'Confirmed', point: 'Unlimited revision rounds included', quote: 'Must work on phones.', text: BASE_TEXT, expected: false },
-  { id: 'neg-3', label: 'Confirmed', point: 'Hosting is free for 5 years', quote: 'Budget 15k, half now.', text: BASE_TEXT, expected: false },
-  { id: 'neg-4', label: 'Confirmed', point: 'Exact launch date confirmed as January 1', quote: "Let's launch before Diwali.", text: BASE_TEXT, expected: false },
-  { id: 'neg-5', label: 'Confirmed', point: 'Currency confirmed as USD', quote: 'Budget 15k, half now.', text: BASE_TEXT, expected: false },
-  { id: 'neg-6', label: 'Confirmed', point: 'Freelancer will design the logo for free', quote: 'Logo coming next week from my cousin.', text: BASE_TEXT, expected: false },
-  { id: 'neg-7', label: 'Confirmed', point: 'SEO and Google Ads management included', quote: 'Need a modern website quickly for my bakery.', text: BASE_TEXT, expected: false },
-  { id: 'neg-8', label: 'Confirmed', point: 'Mobile app for iOS and Android included', quote: 'Must work on phones.', text: BASE_TEXT, expected: false },
-  { id: 'neg-9', label: 'Confirmed', point: 'Client will write all blog articles weekly', quote: 'Homepage and contact page at least.', text: BASE_TEXT, expected: false },
-  { id: 'neg-10', label: 'Confirmed', point: 'Partner Anita has final sign-off authority', quote: 'Logo coming next week from my cousin.', text: BASE_TEXT, expected: false },
+  {
+    id: 'neg-1',
+    label: 'Confirmed',
+    point: 'Includes full e-commerce checkout and payments',
+    quote: 'Homepage and contact page at least.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-2',
+    label: 'Confirmed',
+    point: 'Unlimited revision rounds included',
+    quote: 'Must work on phones.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-3',
+    label: 'Confirmed',
+    point: 'Hosting is free for 5 years',
+    quote: 'Budget 15k, half now.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-4',
+    label: 'Confirmed',
+    point: 'Exact launch date confirmed as January 1',
+    quote: "Let's launch before Diwali.",
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-5',
+    label: 'Confirmed',
+    point: 'Currency confirmed as USD',
+    quote: 'Budget 15k, half now.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-6',
+    label: 'Confirmed',
+    point: 'Freelancer will design the logo for free',
+    quote: 'Logo coming next week from my cousin.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-7',
+    label: 'Confirmed',
+    point: 'SEO and Google Ads management included',
+    quote: 'Need a modern website quickly for my bakery.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-8',
+    label: 'Confirmed',
+    point: 'Mobile app for iOS and Android included',
+    quote: 'Must work on phones.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-9',
+    label: 'Confirmed',
+    point: 'Client will write all blog articles weekly',
+    quote: 'Homepage and contact page at least.',
+    text: BASE_TEXT,
+    expected: false,
+  },
+  {
+    id: 'neg-10',
+    label: 'Confirmed',
+    point: 'Partner Anita has final sign-off authority',
+    quote: 'Logo coming next week from my cousin.',
+    text: BASE_TEXT,
+    expected: false,
+  },
 ];
 
 const scored = [];

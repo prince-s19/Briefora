@@ -90,3 +90,47 @@ Blocked: Nothing blocked (keeping `Docs-references/` untouched and recording pat
 Default if unanswered: Keep `Docs-references/` untouched and document mapping in `docs/decisions.md`.
 Answer:
 ```
+
+---
+
+## Round 3 — Human Actions Required (Stage 1)
+
+```
+Q-009  [Raised by: Multilingual Specialist]  [Round 3 WP-1; BP §10]
+Question: Please have native Tamil and Hindi speakers review all 68 drafted UI strings in `src/i18n/ta.json` and `src/i18n/hi.json` (metadata in `src/i18n/review-status.json` is set to `needs-native-review`), and report any phrasing corrections.
+Blocked: Changing `review-status.json` from `needs-native-review` to `reviewed`.
+Default if unanswered: Strings remain active with `needs-native-review` disclosure in reports.
+Answer:
+```
+
+```
+Q-010  [Raised by: Quality Engineer]  [Round 3 WP-3; BP §24]
+Question: Please run `tests/device/dictation-checklist.md` on one physical Android Chrome device and one physical iOS Safari device, then fill in the results table (EN, ta-IN, hi-IN, permission denial, unsupported browser).
+Blocked: Marking physical-device voice dictation accuracy as verified.
+Default if unanswered: Reported honestly as "structurally tested; real-device accuracy NOT VERIFIED".
+Answer:
+```
+
+```
+Q-011  [Raised by: Security & Privacy Engineer]  [Round 3 WP-6; BP §18, §24]
+Question: Please approve or revise the draft consent wording in `docs/data-consent.md` before collecting any real anonymised client requests for dual human gold-set labelling.
+Blocked: Collecting real client requests for human dual-labelling.
+Default if unanswered: Gold set remains synthetic single-annotator (`NOT MEASURED` for human accuracy).
+Answer:
+```
+
+```
+Q-012  [Raised by: DevOps & Reliability Engineer]  [Round 3 WP-8; BP §17]
+Question: To move `/api/ai` and `/api/confidence` off the per-instance in-memory rate limiter in production, provision a free Upstash Redis database (https://console.upstash.com/) and add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to Vercel Project Settings -> Environment Variables -> Production, then redeploy. Confirm when complete (do not paste secrets in chat).
+Blocked: Running `node scripts/check-prod-env.mjs --strict` cleanly against production and removing the `memory-fallback` warning.
+Default if unanswered: In-memory fallback stays active and clearly labelled `X-Briefora-Rate-Limit-Store: memory-fallback`.
+Answer:
+```
+
+```
+Q-013  [Raised by: Quality Engineer]  [Round 3 WP-10]
+Question: Please complete the manual checks in `tests/manual/verification-checklist.md` (open exported `.docx` and `.pdf` in Word/Acrobat, visually check `https://github.com/prince-s19/Briefora` signed out, second-device `#share=` import, mid-range phone timing).
+Blocked: Removing `NOT VERIFIED` from those manual checklist items in the final Round 3 report.
+Default if unanswered: Items remain marked `NOT VERIFIED`.
+Answer:
+```

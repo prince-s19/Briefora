@@ -2,72 +2,48 @@
   "version": 1,
   "label_source": "synthetic_single_annotator_pending_human_double_review",
   "note": "Anonymised development gold set (30 requests per language, 150 total). Requires independent dual human annotation and third-annotator tie-break before claiming human gold-set accuracy per BP §24.",
-  "languages": [
-    "en",
-    "ta",
-    "tanglish",
-    "hi",
-    "hinglish"
-  ],
+  "languages": ["en", "ta", "tanglish", "hi", "hinglish"],
   "samples": [
     {
       "id": "en-01",
       "language": "en",
       "text": "Need a modern website quickly for my bakery. Homepage and contact page at least. Logo coming next week from my cousin. Budget 15k, half now. Must work on phones. Let's launch before Diwali.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "features",
-        "payment_trigger"
-      ],
+      "expectedConfirmedSlots": ["pages", "features", "payment_trigger"],
       "expectedHasVagueFlag": true
     },
     {
       "id": "en-02",
       "language": "en",
       "text": "Build a clinic site with home, doctors, and booking page. 2 rounds of revisions included. Launch asap please.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "revisions"
-      ],
+      "expectedConfirmedSlots": ["pages", "revisions"],
       "expectedHasVagueFlag": true
     },
     {
       "id": "en-03",
       "language": "en",
       "text": "We need a portfolio website with gallery page and contact form. Budget INR 20000, 50% advance. We will provide all photos.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "content_owner"
-      ],
+      "expectedConfirmedSlots": ["pages", "content_owner"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-04",
       "language": "en",
       "text": "Create an online menu site for a south Indian cafe. Home, menu, about, contact pages. Must work on mobile. Budget INR 18000, 50% advance.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "features"
-      ],
+      "expectedConfirmedSlots": ["pages", "features"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-05",
       "language": "en",
       "text": "Need a clean simple landing page for my gym quickly. Include WhatsApp button. Budget maybe 10k.",
-      "expectedConfirmedSlots": [
-        "features"
-      ],
+      "expectedConfirmedSlots": ["features"],
       "expectedHasVagueFlag": true
     },
     {
       "id": "en-06",
       "language": "en",
       "text": "Dental clinic website with 4 pages: home, services, team, contact. Launch by 2026-12-30. Client provides copy. INR 25000 total.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "content_owner"
-      ],
+      "expectedConfirmedSlots": ["pages", "content_owner"],
       "expectedHasVagueFlag": false
     },
     {
@@ -81,21 +57,14 @@
       "id": "en-08",
       "language": "en",
       "text": "E-commerce site with home, catalog, product, cart, checkout pages. 2 revision rounds included. Domain already owned.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "revisions",
-        "domain"
-      ],
+      "expectedConfirmedSlots": ["pages", "revisions", "domain"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-09",
       "language": "en",
       "text": "Photography portfolio with gallery page and enquiry form. Budget INR 12000. 50% advance on start, rest on handover.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "payment_trigger"
-      ],
+      "expectedConfirmedSlots": ["pages", "payment_trigger"],
       "expectedHasVagueFlag": false
     },
     {
@@ -109,11 +78,7 @@
       "id": "en-11",
       "language": "en",
       "text": "Build a restaurant site: home, menu, reservations, contact pages. Must work on phones. Hosting client pays directly.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "features",
-        "hosting"
-      ],
+      "expectedConfirmedSlots": ["pages", "features", "hosting"],
       "expectedHasVagueFlag": false
     },
     {
@@ -127,11 +92,7 @@
       "id": "en-13",
       "language": "en",
       "text": "Accounting firm website with home, services, about, contact pages. 3 revision rounds. Final sign-off by partner Rajesh.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "revisions",
-        "sign_off"
-      ],
+      "expectedConfirmedSlots": ["pages", "revisions", "sign_off"],
       "expectedHasVagueFlag": false
     },
     {
@@ -145,30 +106,21 @@
       "id": "en-15",
       "language": "en",
       "text": "Real estate showcase site with home, listings, detail, contact pages. Budget INR 45000. We already have domain and hosting.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "domain",
-        "hosting"
-      ],
+      "expectedConfirmedSlots": ["pages", "domain", "hosting"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-16",
       "language": "en",
       "text": "Event planner site needed quickly. Gallery and contact page at least. Photos coming next week.",
-      "expectedConfirmedSlots": [
-        "pages"
-      ],
+      "expectedConfirmedSlots": ["pages"],
       "expectedHasVagueFlag": true
     },
     {
       "id": "en-17",
       "language": "en",
       "text": "Music school website with home, courses, faculty, contact pages. Mobile friendly. 50% advance to start.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "payment_trigger"
-      ],
+      "expectedConfirmedSlots": ["pages", "payment_trigger"],
       "expectedHasVagueFlag": false
     },
     {
@@ -182,21 +134,14 @@
       "id": "en-19",
       "language": "en",
       "text": "Tuition center site with home, batches, results, contact pages. Client supplies all text and logo. 2 rounds of revisions.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "content_owner",
-        "revisions"
-      ],
+      "expectedConfirmedSlots": ["pages", "content_owner", "revisions"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-20",
       "language": "en",
       "text": "Pet grooming site with home, services, booking, contact pages. Must work on phones. Budget INR 16000.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "features"
-      ],
+      "expectedConfirmedSlots": ["pages", "features"],
       "expectedHasVagueFlag": false
     },
     {
@@ -210,21 +155,14 @@
       "id": "en-22",
       "language": "en",
       "text": "Travel agency site: home, packages, gallery, contact pages. INR 30000 total, 50% upfront. Hosting included by client.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "hosting"
-      ],
+      "expectedConfirmedSlots": ["pages", "hosting"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-23",
       "language": "en",
       "text": "Plumbing service site with home, services, areas, contact pages. WhatsApp button needed. Domain owned by client.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "features",
-        "domain"
-      ],
+      "expectedConfirmedSlots": ["pages", "features", "domain"],
       "expectedHasVagueFlag": false
     },
     {
@@ -238,50 +176,35 @@
       "id": "en-25",
       "language": "en",
       "text": "Car detailing website with home, pricing, gallery, contact pages. 2 revision rounds. 50% advance on kickoff.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "revisions",
-        "payment_trigger"
-      ],
+      "expectedConfirmedSlots": ["pages", "revisions", "payment_trigger"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-26",
       "language": "en",
       "text": "Yoga studio website with home, schedule, instructors, contact pages. Client provides images and text.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "content_owner"
-      ],
+      "expectedConfirmedSlots": ["pages", "content_owner"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-27",
       "language": "en",
       "text": "Need an updated homepage and blog. Keep it fresh and engaging. Team will share notes sometime next week.",
-      "expectedConfirmedSlots": [
-        "pages"
-      ],
+      "expectedConfirmedSlots": ["pages"],
       "expectedHasVagueFlag": true
     },
     {
       "id": "en-28",
       "language": "en",
       "text": "Tailor shop site with home, catalogue, measurements, contact pages. Mobile responsive. Budget INR 14000.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "features"
-      ],
+      "expectedConfirmedSlots": ["pages", "features"],
       "expectedHasVagueFlag": false
     },
     {
       "id": "en-29",
       "language": "en",
       "text": "Architecture studio portfolio with home, projects, team, contact pages. Partner Anita gives final sign-off.",
-      "expectedConfirmedSlots": [
-        "pages",
-        "sign_off"
-      ],
+      "expectedConfirmedSlots": ["pages", "sign_off"],
       "expectedHasVagueFlag": false
     },
     {

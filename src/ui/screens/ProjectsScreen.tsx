@@ -1,14 +1,33 @@
 import { useCallback, useEffect, useId, useMemo, useState, type SyntheticEvent } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  FolderKanban,
+  FolderOpen,
+  FolderPlus,
+  Globe,
+  Lock,
+  MessageSquare,
+  Plus,
+  Search,
+  Share2,
+  ShieldCheck,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
 import { Grid } from '@astryxdesign/core/Grid';
-import { Icon } from '@astryxdesign/core/Icon';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -20,13 +39,14 @@ import { Token } from '@astryxdesign/core/Token';
 import { createProject, deleteProject, listUserProjects } from '@/services/project';
 import type { BrieforaStore, DecryptedProject } from '@/services/runtime';
 import { SupportedLanguageSchema, type SupportedLanguage } from '@/shared/schemas';
-import { HomeIcon, PlusIcon, TrashIcon } from '@/ui/components/NavIcons';
-import { validateDeleteConfirmation } from '@/ui/state/app-state';
+import { BentoPageHeader, BentoSectionCard, type BentoTone } from '@/ui/components/BentoKit';
+import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 
 /**
- * Projects Screen — Separates "All Projects" (list only, destructive delete in MoreMenu)
+ * Projects Screen — Separates "All Projects" (Bento card grid, destructive delete in MoreMenu)
  * from the dedicated "New Project" creation view.
- * Governing spec: BP §7 (F01, F02), §8.2, §15.1, §15.2, §20.1, §20.2; Fig 8, Fig 9; docs/ui-brief.md.
+ * Governing spec: docs/ui-redesign-brief.md; BP §7 (F01, F02), §8.2, §15.1, §15.2, §20.1, §20.2;
+ * Fig 8, Fig 9, Fig 10.
  */
 
 export type ProjectsViewMode = 'list' | 'create';
@@ -50,6 +70,14 @@ const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
   tanglish: 'Tanglish (tanglish)',
   hi: 'Hindi (hi)',
   hinglish: 'Hinglish (hinglish)',
+};
+
+const LANGUAGE_TONE: Record<SupportedLanguage, BentoTone> = {
+  en: 'blue',
+  ta: 'violet',
+  tanglish: 'violet',
+  hi: 'green',
+  hinglish: 'green',
 };
 
 const LANGUAGE_OPTIONS = SupportedLanguageSchema.options.map((lang) => ({
@@ -97,8 +125,6 @@ export function ProjectsScreen({
   const [submitting, setSubmitting] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<DecryptedProject | null>(null);
-  const [deleteTypedName, setDeleteTypedName] = useState('');
-  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const loadProjects = useCallback(async () => {
@@ -126,7 +152,8 @@ export function ProjectsScreen({
       (proj) =>
         proj.name.toLowerCase().includes(q) ||
         proj.client_label.toLowerCase().includes(q) ||
-        proj.language.toLowerCase().includes(q),
+        proj.language.toLowerCase().includes(q) ||
+        LANGUAGE_LABELS[proj.language].toLowerCase().includes(q),
     );
   }, [projects, searchQuery]);
 
@@ -179,27 +206,16 @@ export function ProjectsScreen({
 
   const openDeleteConfirmation = (project: DecryptedProject) => {
     setDeleteTarget(project);
-    setDeleteTypedName('');
-    setDeleteConfirmed(false);
     setErrorMessage(null);
     setStatusMessage(null);
   };
 
   const cancelDeleteConfirmation = () => {
     setDeleteTarget(null);
-    setDeleteTypedName('');
-    setDeleteConfirmed(false);
   };
 
-  const handleConfirmDelete = async (event: SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const executePermanentDelete = async () => {
     if (!deleteTarget) {
-      return;
-    }
-
-    const check = validateDeleteConfirmation(deleteTarget.name, deleteTypedName, deleteConfirmed);
-    if (!check.valid) {
-      setErrorMessage(check.reason ?? 'Delete confirmation is incomplete.');
       return;
     }
 
@@ -210,53 +226,38 @@ export function ProjectsScreen({
       const targetName = deleteTarget.name;
       await deleteProject(store, deleteTarget.id);
       setDeleteTarget(null);
-      setDeleteTypedName('');
-      setDeleteConfirmed(false);
       setStatusMessage(`Permanently deleted project "${targetName}" and destroyed its key.`);
       await loadProjects();
       onProjectsChanged();
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to delete project.');
+      setDeleteTarget(null);
     } finally {
       setDeleting(false);
     }
   };
 
-  const deleteValidation = deleteTarget
-    ? validateDeleteConfirmation(deleteTarget.name, deleteTypedName, deleteConfirmed)
-    : { valid: false };
-
   if (mode === 'create') {
     return (
-      <VStack
-        as="section"
-        gap={5}
-        maxWidth={720}
-        width="100%"
-        className="mx-auto"
-        aria-labelledby={`${formId}-create-heading`}
-      >
-        <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
-          <VStack gap={0.5}>
-            <Heading level={2} id={`${formId}-create-heading`}>
-              New Project
-            </Heading>
-            <Text type="supporting" color="secondary">
-              Set up a private workspace for one client. Chats, briefs, and forms stay separated.
-            </Text>
-          </VStack>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon={<Icon icon="chevronLeft" size="sm" />}
-            label="All Projects"
-            onClick={() => {
-              setErrorMessage(null);
-              setMode('list');
-            }}
-          />
-        </HStack>
+      <section className="bento-page" style={{ maxWidth: 740 }} aria-label="New Project">
+        <BentoPageHeader
+          eyebrow="New Workspace"
+          title="New Project"
+          subtitle="Set up a private workspace for one client. Chats, briefs, and forms stay separated."
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={<ArrowLeft size={16} aria-hidden="true" />}
+              label="All Projects"
+              onClick={() => {
+                setErrorMessage(null);
+                setMode('list');
+              }}
+            />
+          }
+        />
 
         {pendingChatBanner ? (
           <Banner
@@ -267,82 +268,99 @@ export function ProjectsScreen({
           />
         ) : null}
 
-        {errorMessage && (
+        {errorMessage ? (
           <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />
-        )}
+        ) : null}
 
-        <Card padding={5}>
+        <BentoSectionCard
+          tone={LANGUAGE_TONE[language]}
+          icon={<FolderPlus size={18} aria-hidden="true" />}
+          title="Workspace details"
+          description="Keep each client's requests, verified quotes, and rate defaults inside one locked project."
+        >
           <form
             onSubmit={(e) => {
               void handleCreateSubmit(e);
             }}
           >
             <FormLayout>
-              <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
-                <TextInput
-                  id={`${formId}-name`}
-                  htmlName="projectName"
-                  label="Project name"
-                  isRequired
-                  value={name}
-                  onChange={setName}
-                  placeholder="e.g. Bakery Website"
-                  description="Short title shown in your sidebar and reports"
-                />
-                <TextInput
-                  id={`${formId}-client`}
-                  htmlName="clientLabel"
-                  label="Client label"
-                  value={clientLabel}
-                  onChange={setClientLabel}
-                  placeholder="e.g. Meera"
-                  description="Who this project is for (optional)"
-                />
-              </Grid>
-
-              <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
-                <Selector
-                  id={`${formId}-lang`}
-                  htmlName="projectLanguage"
-                  label="Project language"
-                  options={LANGUAGE_OPTIONS}
-                  value={language}
-                  onChange={(value) => {
-                    const parsed = SupportedLanguageSchema.safeParse(value);
-                    if (parsed.success) {
-                      setLanguage(parsed.data);
-                    }
-                  }}
-                />
-                <NumberInput
-                  id={`${formId}-rate`}
-                  htmlName="hourlyRate"
-                  label="Hourly rate"
-                  min={0}
-                  step={1}
-                  isRequired
-                  value={hourlyRate}
-                  onChange={setHourlyRate}
-                />
-                <TextInput
-                  id={`${formId}-currency`}
-                  htmlName="currency"
-                  label="Currency"
-                  value={currency}
-                  onChange={setCurrency}
-                />
-              </Grid>
+              <VStack gap={2}>
+                <Text weight="semibold" size="sm">
+                  Workspace identity
+                </Text>
+                <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
+                  <TextInput
+                    id={`${formId}-name`}
+                    htmlName="projectName"
+                    label="Project Name"
+                    isRequired
+                    value={name}
+                    onChange={setName}
+                    placeholder="e.g. Bakery Website"
+                    description="Short title shown in your sidebar and reports"
+                  />
+                  <TextInput
+                    id={`${formId}-client`}
+                    htmlName="clientLabel"
+                    label="Client Name"
+                    value={clientLabel}
+                    onChange={setClientLabel}
+                    placeholder="e.g. Meera"
+                    description="Who this project is for (optional)"
+                  />
+                </Grid>
+              </VStack>
 
               <Divider />
 
-              <HStack gap={2} wrap="wrap">
+              <VStack gap={2}>
+                <Text weight="semibold" size="sm">
+                  Language &amp; billing defaults
+                </Text>
+                <Grid columns={{ minWidth: 160, max: 3 }} gap={3}>
+                  <Selector
+                    id={`${formId}-lang`}
+                    htmlName="projectLanguage"
+                    label="Language"
+                    options={LANGUAGE_OPTIONS}
+                    value={language}
+                    onChange={(value) => {
+                      const parsed = SupportedLanguageSchema.safeParse(value);
+                      if (parsed.success) {
+                        setLanguage(parsed.data);
+                      }
+                    }}
+                  />
+                  <NumberInput
+                    id={`${formId}-rate`}
+                    htmlName="hourlyRate"
+                    label="Hourly Rate"
+                    min={0}
+                    step={1}
+                    isRequired
+                    value={hourlyRate}
+                    onChange={setHourlyRate}
+                  />
+                  <TextInput
+                    id={`${formId}-currency`}
+                    htmlName="currency"
+                    label="Currency"
+                    value={currency}
+                    onChange={setCurrency}
+                  />
+                </Grid>
+              </VStack>
+
+              <Divider />
+
+              <HStack gap={2} wrap="wrap" vAlign="center">
                 <Button
                   type="submit"
                   variant="primary"
                   isLoading={submitting}
                   isDisabled={submitting}
-                  icon={<Icon icon={PlusIcon} size="sm" />}
-                  label={submitting ? 'Creating project...' : 'Create project'}
+                  icon={<Plus size={16} aria-hidden="true" />}
+                  label={submitting ? 'Creating Project…' : 'Create Project'}
                 />
                 <Button
                   type="button"
@@ -357,87 +375,120 @@ export function ProjectsScreen({
               </HStack>
             </FormLayout>
           </form>
-        </Card>
+        </BentoSectionCard>
 
-        <Banner
-          status="info"
-          collapsible={false}
-          title="Saved privately on this device"
-          description="No account needed. Each project gets its own encryption key in your browser. You can export briefs or a Share & Import backup link anytime."
-        />
-      </VStack>
+        <div className="bento-card bento-tone-green" style={{ padding: '16px 20px' }}>
+          <HStack gap={3} vAlign="center" wrap="nowrap">
+            <span className="bento-icon-chip" aria-hidden="true">
+              <Lock size={16} />
+            </span>
+            <VStack gap={0.5}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--b-title)' }}>
+                Saved privately on this device
+              </span>
+              <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--b-body)' }}>
+                No account needed. Each project gets its own encryption key in your browser. Export
+                briefs or a Share &amp; Import backup link anytime.
+              </span>
+            </VStack>
+          </HStack>
+        </div>
+      </section>
     );
   }
 
   return (
-    <VStack
-      as="section"
-      gap={5}
-      maxWidth={960}
-      width="100%"
-      className="mx-auto"
-      aria-labelledby={`${formId}-heading`}
-    >
-      <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
-        <VStack gap={0.5}>
-          <HStack gap={2} vAlign="center">
-            <Heading level={2} id={`${formId}-heading`}>
-              All Projects
-            </Heading>
-            <Badge label={projects.length} variant="neutral" />
-          </HStack>
-          <Text type="supporting" color="secondary">
-            Pick a previous project to open its Home, Chat History, Brief, and reports. Every
-            project is encrypted separately on this device.
-          </Text>
-        </VStack>
+    <section className="bento-page" aria-label="All Projects">
+      <BentoPageHeader
+        eyebrow="Workspaces"
+        title="All Projects"
+        badge={<Badge label={projects.length} variant="neutral" />}
+        subtitle="Open a project to manage its Home, Chat History, Brief, and Change Orders. Every project is encrypted separately on this device."
+        actions={
+          <Button
+            type="button"
+            variant="primary"
+            icon={<Plus size={16} aria-hidden="true" />}
+            label="New Project"
+            onClick={() => {
+              setErrorMessage(null);
+              setStatusMessage(null);
+              setMode('create');
+            }}
+          />
+        }
+      />
 
-        <Button
-          type="button"
-          variant="primary"
-          icon={<Icon icon={PlusIcon} size="sm" />}
-          label="New Project"
-          onClick={() => {
-            setErrorMessage(null);
-            setStatusMessage(null);
-            setMode('create');
-          }}
-        />
-      </HStack>
-
-      {errorMessage && (
+      {errorMessage ? (
         <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />
-      )}
+      ) : null}
 
-      {statusMessage && (
+      {statusMessage ? (
         <Banner status="success" role="status" aria-live="polite" title={statusMessage} />
-      )}
+      ) : null}
 
-      {projects.length > 2 && (
-        <TextInput
-          id={`${formId}-search`}
-          label="Search projects"
-          placeholder="Filter by project name, client, or language..."
-          value={searchQuery}
-          onChange={setSearchQuery}
-        />
-      )}
+      {!loading && projects.length > 0 ? (
+        <div
+          className="bento-card bento-tone-neutral"
+          style={{
+            padding: '12px 16px',
+            borderTopWidth: 1.5,
+          }}
+        >
+          <HStack gap={2} vAlign="end" wrap="nowrap" width="100%">
+            <span
+              className="bento-icon-chip"
+              aria-hidden="true"
+              style={{ width: 36, height: 36, marginBottom: 1 }}
+            >
+              <Search size={16} />
+            </span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <TextInput
+                id={`${formId}-search`}
+                label="Search projects"
+                placeholder="Filter by project name, client, or language…"
+                value={searchQuery}
+                width="100%"
+                onChange={setSearchQuery}
+              />
+            </div>
+            {searchQuery.trim().length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                icon={<X size={15} aria-hidden="true" />}
+                label="Clear"
+                onClick={() => {
+                  setSearchQuery('');
+                }}
+              />
+            ) : null}
+          </HStack>
+        </div>
+      ) : null}
 
       {loading ? (
-        <Grid columns={{ minWidth: 260, max: 2 }} gap={3} width="100%" role="status" aria-label="Loading projects">
-          <Skeleton height={116} width="100%" radius={2} index={0} />
-          <Skeleton height={116} width="100%" radius={2} index={1} />
-        </Grid>
+        <div className="bento-grid-2" role="status" aria-label="Loading projects">
+          <div className="bento-card bento-tone-neutral">
+            <Skeleton height={132} width="100%" radius={2} index={0} />
+          </div>
+          <div className="bento-card bento-tone-neutral">
+            <Skeleton height={132} width="100%" radius={2} index={1} />
+          </div>
+        </div>
       ) : projects.length === 0 ? (
-        <Card padding={5}>
+        <div className="bento-card bento-tone-blue" style={{ padding: '28px 24px' }}>
           <EmptyState
-            title="No saved projects yet"
-            description="Create your first project to keep client requests, verified quotes, briefs, and change records organized privately on this device."
+            icon={<BrieforaSymbol size={40} alt="" />}
+            title="Start your first private project"
+            description="Keep each client's requests, verified quotes, briefs, and change records organized in an encrypted workspace on this device."
             actions={
               <Button
                 type="button"
                 variant="primary"
-                icon={<Icon icon={PlusIcon} size="sm" />}
+                icon={<Plus size={16} aria-hidden="true" />}
                 label="New Project"
                 onClick={() => {
                   setMode('create');
@@ -445,9 +496,9 @@ export function ProjectsScreen({
               />
             }
           />
-        </Card>
+        </div>
       ) : filteredProjects.length === 0 ? (
-        <Card padding={4}>
+        <div className="bento-card bento-tone-neutral" style={{ padding: '24px' }}>
           <EmptyState
             isCompact
             title="No matching projects"
@@ -463,31 +514,50 @@ export function ProjectsScreen({
               />
             }
           />
-        </Card>
+        </div>
       ) : (
-        <Grid columns={{ minWidth: 260, max: 2 }} gap={3} width="100%">
+        <div className="bento-grid-2">
           {filteredProjects.map((project) => {
             const isActive = project.id === activeProjectId;
             return (
-              <Card key={project.id} padding={4} variant={isActive ? 'muted' : 'default'}>
+              <ClickableCard
+                key={project.id}
+                label={`Open project ${project.name}`}
+                variant="default"
+                padding={4}
+                onClick={() => {
+                  onSelectProject(project.id);
+                  setStatusMessage(`Opened project "${project.name}".`);
+                }}
+              >
                 <VStack gap={3} width="100%">
-                  <HStack hAlign="between" vAlign="start" gap={2} width="100%">
-                    <VStack gap={0.5}>
-                      <HStack gap={2} vAlign="center" wrap="wrap">
-                        <Heading level={3}>{project.name}</Heading>
-                        {isActive ? (
-                          <Token
-                            size="sm"
-                            color="green"
-                            icon={<Icon icon="check" color="green" size="xsm" />}
-                            label="Active"
-                          />
-                        ) : null}
-                      </HStack>
-                      <Text type="supporting" color="secondary">
-                        Client: {project.client_label}
-                      </Text>
-                    </VStack>
+                  <HStack hAlign="between" vAlign="start" gap={3} width="100%">
+                    <HStack gap={3} vAlign="start" style={{ minWidth: 0, flex: 1 }}>
+                      <span
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-default bg-muted text-primary"
+                        aria-hidden="true"
+                      >
+                        {isActive ? <FolderOpen size={18} /> : <FolderKanban size={18} />}
+                      </span>
+                      <VStack gap={1} style={{ minWidth: 0, flex: 1 }}>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Heading level={4}>{project.name}</Heading>
+                          {isActive ? (
+                            <Badge
+                              label="Active"
+                              variant="success"
+                              icon={<CheckCircle2 size={12} aria-hidden="true" />}
+                            />
+                          ) : null}
+                        </HStack>
+                        <HStack gap={1.5} vAlign="center">
+                          <User size={13} aria-hidden="true" className="shrink-0 text-secondary" />
+                          <Text type="supporting" color="secondary">
+                            Client: {project.client_label}
+                          </Text>
+                        </HStack>
+                      </VStack>
+                    </HStack>
 
                     <MoreMenu
                       label={`More actions for ${project.name}`}
@@ -498,7 +568,7 @@ export function ProjectsScreen({
                         {
                           id: 'open-home',
                           label: 'Open Home',
-                          icon: <Icon icon={HomeIcon} size="sm" />,
+                          icon: <FolderOpen size={15} aria-hidden="true" />,
                           onClick: () => {
                             onSelectProject(project.id);
                           },
@@ -508,7 +578,7 @@ export function ProjectsScreen({
                               {
                                 id: 'open-chat',
                                 label: 'Start Chat',
-                                icon: 'upload' as const,
+                                icon: <MessageSquare size={15} aria-hidden="true" />,
                                 onClick: () => {
                                   onOpenProjectChat(project.id);
                                 },
@@ -520,7 +590,7 @@ export function ProjectsScreen({
                               {
                                 id: 'share-backup',
                                 label: 'Save / Share backup',
-                                icon: 'externalLink' as const,
+                                icon: <Share2 size={15} aria-hidden="true" />,
                                 onClick: () => {
                                   onOpenProjectShare(project.id);
                                 },
@@ -532,7 +602,7 @@ export function ProjectsScreen({
                           id: 'delete-permanently',
                           label: 'Delete permanently',
                           variant: 'destructive',
-                          icon: <Icon icon={TrashIcon} size="sm" />,
+                          icon: <Trash2 size={15} aria-hidden="true" />,
                           onClick: () => {
                             openDeleteConfirmation(project);
                           },
@@ -542,23 +612,33 @@ export function ProjectsScreen({
                   </HStack>
 
                   <HStack gap={1.5} wrap="wrap">
-                    <Token size="sm" label={LANGUAGE_LABELS[project.language]} />
+                    <Token
+                      size="sm"
+                      icon={<Globe size={12} aria-hidden="true" />}
+                      label={LANGUAGE_LABELS[project.language]}
+                    />
                     <Token
                       size="sm"
                       label={`${project.currency} ${String(project.hourly_rate)}/hr`}
                     />
                   </HStack>
 
+                  <Divider />
+
                   <HStack hAlign="between" vAlign="center" gap={2} width="100%">
-                    <Text type="supporting" color="secondary">
-                      Encrypted locally
-                    </Text>
+                    <HStack gap={1.5} vAlign="center">
+                      <Lock size={13} aria-hidden="true" className="shrink-0 text-secondary" />
+                      <Text type="supporting" color="secondary">
+                        Encrypted locally
+                      </Text>
+                    </HStack>
                     <Button
                       type="button"
                       size="sm"
                       variant={isActive ? 'primary' : 'secondary'}
                       aria-current={isActive ? 'true' : undefined}
-                      label={isActive ? 'Open Home' : 'Open project'}
+                      icon={<ArrowRight size={14} aria-hidden="true" />}
+                      label="Open"
                       onClick={() => {
                         onSelectProject(project.id);
                         setStatusMessage(`Opened project "${project.name}".`);
@@ -566,97 +646,93 @@ export function ProjectsScreen({
                     />
                   </HStack>
                 </VStack>
-              </Card>
+              </ClickableCard>
             );
           })}
-        </Grid>
+        </div>
       )}
 
-      {deleteTarget && (
-        <section aria-labelledby={`${formId}-delete-heading`} role="region">
-          <Card variant="red" padding={4}>
-            <VStack gap={4}>
-              <Heading level={3} id={`${formId}-delete-heading`}>
-                Confirm Permanent Delete: {deleteTarget.name}
-              </Heading>
+      <AlertDialog
+        isOpen={deleteTarget !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && !deleting) {
+            cancelDeleteConfirmation();
+          }
+        }}
+        title={deleteTarget ? `Delete "${deleteTarget.name}" permanently?` : 'Delete project?'}
+        description="Permanent delete destroys this project's encryption key first and then removes all stored chats, briefs, snapshots, and change orders. Without the key, this data cannot be recovered."
+        cancelLabel="Cancel"
+        actionLabel={deleting ? 'Deleting permanently...' : 'Delete permanently'}
+        actionVariant="destructive"
+        isActionLoading={deleting}
+        onAction={() => {
+          void executePermanentDelete();
+        }}
+      />
 
-              <Banner
-                status="warning"
-                collapsible={false}
-                title="Crypto-shredding permanently destroys this project key"
-                description="Permanent delete removes this project's encryption key first and then deletes all stored project rows. Without the key, the data cannot be read again."
-              />
-
-              <form
-                onSubmit={(e) => {
-                  void handleConfirmDelete(e);
-                }}
+      <VStack gap={3} width="100%">
+        <h2
+          style={{
+            margin: 0,
+            fontSize: 14,
+            fontWeight: 700,
+            letterSpacing: '0.04em',
+            textTransform: 'uppercase',
+            color: 'var(--color-text-secondary, #6b7280)',
+          }}
+        >
+          How Briefora protects your work
+        </h2>
+        <div className="bento-grid-3">
+          <Card variant="default" padding={4}>
+            <VStack gap={2}>
+              <span
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-default bg-muted text-primary"
+                aria-hidden="true"
               >
-                <FormLayout>
-                  <CheckboxInput
-                    id={`${formId}-delete-confirm-checkbox`}
-                    label="I understand this permanently destroys the project key and cannot be undone."
-                    value={deleteConfirmed}
-                    onChange={setDeleteConfirmed}
-                  />
-
-                  <TextInput
-                    id={`${formId}-delete-typed-name`}
-                    label={`Type the project name "${deleteTarget.name}" to confirm`}
-                    value={deleteTypedName}
-                    onChange={setDeleteTypedName}
-                    autoComplete="off"
-                  />
-
-                  <HStack gap={2} wrap="wrap">
-                    <Button
-                      type="submit"
-                      variant="destructive"
-                      isLoading={deleting}
-                      isDisabled={!deleteValidation.valid || deleting}
-                      label={deleting ? 'Deleting permanently...' : 'Confirm permanent delete'}
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      isDisabled={deleting}
-                      label="Cancel"
-                      onClick={cancelDeleteConfirmation}
-                    />
-                  </HStack>
-                </FormLayout>
-              </form>
+                <Lock size={16} />
+              </span>
+              <Heading level={4}>Per-project encryption</Heading>
+              <Text type="supporting" color="secondary">
+                Each client workspace gets its own non-extractable key in this browser. Deleting a
+                project destroys its key first.
+              </Text>
             </VStack>
           </Card>
-        </section>
-      )}
 
-      <Card padding={4} variant="muted">
-        <VStack gap={2}>
-          <Heading level={3}>Quick Guide: How Briefora saves your work</Heading>
-          <Grid columns={{ minWidth: 200, max: 3 }} gap={3} width="100%">
-            <VStack gap={0.5}>
-              <Text weight="semibold">1. Create a project</Text>
+          <Card variant="default" padding={4}>
+            <VStack gap={2}>
+              <span
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-default bg-muted text-primary"
+                aria-hidden="true"
+              >
+                <ShieldCheck size={16} />
+              </span>
+              <Heading level={4}>Verified quotes only</Heading>
               <Text type="supporting" color="secondary">
-                Keep each client&apos;s chats, quotes, brief, and changes in its own locked space.
+                Confirmed = backed by a real quote. Unclear = needs detail. Missing = not mentioned
+                yet.
               </Text>
             </VStack>
-            <VStack gap={0.5}>
-              <Text weight="semibold">2. Understand reports</Text>
+          </Card>
+
+          <Card variant="default" padding={4}>
+            <VStack gap={2}>
+              <span
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-default bg-muted text-primary"
+                aria-hidden="true"
+              >
+                <Download size={16} />
+              </span>
+              <Heading level={4}>Portable backups</Heading>
               <Text type="supporting" color="secondary">
-                Confirmed = backed by a quote. Unclear = needs detail. Missing = not mentioned yet.
+                Work auto-saves locally on this device. Export briefs or encrypted Share backup
+                links anytime.
               </Text>
             </VStack>
-            <VStack gap={0.5}>
-              <Text weight="semibold">3. Save for later</Text>
-              <Text type="supporting" color="secondary">
-                Work auto-saves locally in this browser. Use Export or Share backup link to keep an
-                off-device copy.
-              </Text>
-            </VStack>
-          </Grid>
-        </VStack>
-      </Card>
-    </VStack>
+          </Card>
+        </div>
+      </VStack>
+    </section>
   );
 }

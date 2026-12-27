@@ -1,45 +1,120 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  ClipboardList,
+  Copy,
+  Download,
+  Edit3,
+  FileCode2,
+  FileDown,
+  FileText,
+  FileType,
+  HelpCircle,
+  Info,
+  LayoutGrid,
+  Link2,
+  MessageSquare,
+  Plus,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { CodeBlock } from '@astryxdesign/core/CodeBlock';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
-import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
+import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
 import type { AnalyzeRequestResult } from '@/services/analysis';
 import type { createProject } from '@/services/project';
-import { copyTextToClipboard } from '@/services/runtime';
+import {
+  DEFAULT_EXPORT_DOCUMENT_OPTIONS,
+  buildWhatsAppBriefTemplate,
+  copyTextToClipboard,
+  detectIndicScripts,
+  readCoBrandingConfig,
+  resolveEffectiveBilingualLang,
+  runExportPreFlightPiiCheck,
+  type BilingualSecondLanguage,
+  type ExportAudienceMode,
+  type ExportConfidenceEntry,
+  type ExportDocumentOptions,
+  type ExportDroppedClaim,
+  type ProvenanceEntry,
+} from '@/services/runtime';
 import { createClientLink } from '@/services/share';
 import {
   recordDraftEditSignal,
   respondToStyleProposal,
   type StyleUpdateProposal,
 } from '@/services/style';
+import { AnalysisInsightsCard } from '@/ui/components/AnalysisInsightsCard';
+import {
+  BentoActionTile,
+  BentoPageHeader,
+  BentoSectionCard,
+  BentoStatTile,
+  BentoTabs,
+  ScopeHealthBar,
+  type BentoTabItem,
+  type BentoTone,
+} from '@/ui/components/BentoKit';
+import { ClientSharePanel, type ClientShareLinkInfo } from '@/ui/components/ClientSharePanel';
+import { ESignatureControls, type ESignatureValue } from '@/ui/components/ESignatureControls';
 
 type BrieforaStore = Parameters<typeof createProject>[0];
 type DecryptedProject = Awaited<ReturnType<typeof createProject>>;
 export type ComposedBriefView = AnalyzeRequestResult['brief'];
 export type BriefExportFormat = 'md' | 'txt' | 'pdf' | 'docx';
+type BriefTabId = 'overview' | 'edit' | 'questions' | 'exports';
 
 export const TO_BE_CONFIRMED_LABEL = 'To be confirmed';
 export const MAX_CLIENT_LINK_QUESTIONS = 20;
+
+const AUDIENCE_MODE_OPTIONS: Array<{ value: ExportAudienceMode; label: string }> = [
+  { value: 'client_safe', label: 'Client-Safe (hides internal scores & rates)' },
+  { value: 'internal_audit', label: 'Internal Audit (includes drops & scores)' },
+];
+
+const BILINGUAL_OPTIONS: Array<{ value: BilingualSecondLanguage; label: string }> = [
+  { value: 'none', label: 'None (English only)' },
+  { value: 'ta', label: 'Tamil (English + தமிழ்)' },
+  { value: 'hi', label: 'Hindi (English + हिन्दी)' },
+];
+
+const WHATSAPP_LANG_OPTIONS: Array<{ value: 'en' | 'ta' | 'hi'; label: string }> = [
+  { value: 'en', label: 'EN' },
+  { value: 'ta', label: 'TA' },
+  { value: 'hi', label: 'HI' },
+];
 
 export interface BriefScreenProps {
   store: BrieforaStore;
   project: DecryptedProject;
   analysis: AnalyzeRequestResult | null;
-  onExportBrief?: (format: BriefExportFormat, brief: ComposedBriefView) => Promise<void>;
+  onExportBrief?: (
+    format: BriefExportFormat,
+    brief: ComposedBriefView,
+    options?: Partial<ExportDocumentOptions>,
+  ) => Promise<void>;
   onCopyText?: (text: string) => Promise<void>;
   onOpenClientLink?: (url: string) => void;
   onOpenChat?: () => void;
+  onAnalyzeReplyWithAi?: (formattedPrompt: string) => void;
 }
 
 /**
@@ -222,6 +297,90 @@ export function prepareClientLinkQuestions(
     }));
 }
 
+const DOUBT_STOPWORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'that',
+  'this',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'how',
+  'are',
+  'you',
+  'your',
+  'will',
+  'want',
+  'need',
+  'does',
+  'have',
+  'from',
+  'into',
+  'about',
+  'exact',
+  'please',
+  'confirm',
+  'clarify',
+  'client',
+]);
+
+function tokenizeForMatch(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length >= 3 && !DOUBT_STOPWORDS.has(token));
+}
+
+function enrichQuestionsWithDoubts(
+  questions: Array<{ id: string; text: string }>,
+  claims: AnalyzeRequestResult['claims'],
+): Array<{
+  id: string;
+  text: string;
+  slot?: string;
+  doubtPhrase?: string;
+  doubtReason?: string;
+}> {
+  const openClaims = claims.filter((claim) => claim.label !== 'Confirmed');
+  return questions.map((question) => {
+    const qTokens = new Set(tokenizeForMatch(question.text));
+    let bestClaim: AnalyzeRequestResult['claims'][number] | undefined;
+    let bestScore = 0;
+
+    for (const claim of openClaims) {
+      const cTokens = tokenizeForMatch(`${claim.slot ?? ''} ${claim.point} ${claim.quote}`);
+      let score = 0;
+      for (const token of cTokens) {
+        if (qTokens.has(token)) {
+          score += 1;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestClaim = claim;
+      }
+    }
+
+    if (!bestClaim || bestScore === 0) {
+      return question;
+    }
+
+    const doubtPhrase = bestClaim.quote.trim();
+    const doubtReason = bestClaim.reason.trim();
+    return {
+      ...question,
+      ...(bestClaim.slot !== undefined ? { slot: bestClaim.slot } : {}),
+      ...(doubtPhrase.length > 0 ? { doubtPhrase: doubtPhrase.slice(0, 300) } : {}),
+      ...(doubtReason.length > 0 ? { doubtReason: doubtReason.slice(0, 300) } : {}),
+    };
+  });
+}
+
 function getDefaultClientLinkBaseUrl(): string {
   if (typeof window !== 'undefined') {
     return `${window.location.origin}${window.location.pathname}`;
@@ -242,45 +401,42 @@ function triggerTextDownload(filename: string, content: string, mimeType: string
   URL.revokeObjectURL(url);
 }
 
-function getReadinessCardVariant(readiness: ComposedBriefView['readiness']) {
-  if (readiness === 'ready_to_quote') return 'green' as const;
-  if (readiness === 'partly_ready') return 'yellow' as const;
-  return 'red' as const;
+function getReadinessTone(readiness: ComposedBriefView['readiness']): BentoTone {
+  if (readiness === 'ready_to_quote') return 'green';
+  if (readiness === 'partly_ready') return 'amber';
+  return 'red';
+}
+
+function getReadinessBadgeVariant(readiness: ComposedBriefView['readiness']) {
+  if (readiness === 'ready_to_quote') return 'success' as const;
+  if (readiness === 'partly_ready') return 'warning' as const;
+  return 'error' as const;
 }
 
 function getReadinessIcon(readiness: ComposedBriefView['readiness']) {
-  if (readiness === 'ready_to_quote') return 'success' as const;
-  if (readiness === 'partly_ready') return 'warning' as const;
-  return 'error' as const;
-}
-
-function getReadinessIconColor(readiness: ComposedBriefView['readiness']) {
-  if (readiness === 'ready_to_quote') return 'success' as const;
-  if (readiness === 'partly_ready') return 'warning' as const;
-  return 'error' as const;
+  if (readiness === 'ready_to_quote') return <CheckCircle2 size={15} aria-hidden="true" />;
+  if (readiness === 'partly_ready') return <AlertTriangle size={15} aria-hidden="true" />;
+  return <AlertCircle size={15} aria-hidden="true" />;
 }
 
 function getChecklistStatusMeta(status: ComposedBriefView['checklist'][number]['status']) {
   if (status === 'confirmed') {
     return {
-      variant: 'green' as const,
-      icon: 'success' as const,
-      color: 'success' as const,
+      badgeVariant: 'success' as const,
+      icon: <CheckCircle2 size={14} aria-hidden="true" />,
       text: 'Confirmed',
     };
   }
   if (status === 'unclear') {
     return {
-      variant: 'yellow' as const,
-      icon: 'warning' as const,
-      color: 'warning' as const,
+      badgeVariant: 'warning' as const,
+      icon: <AlertTriangle size={14} aria-hidden="true" />,
       text: 'Unclear',
     };
   }
   return {
-    variant: 'red' as const,
-    icon: 'error' as const,
-    color: 'error' as const,
+    badgeVariant: 'error' as const,
+    icon: <AlertCircle size={14} aria-hidden="true" />,
     text: 'Missing',
   };
 }
@@ -295,7 +451,7 @@ function ToBeConfirmedBox({ slotName }: { slotName: string }) {
       aria-label={`${slotName}: ${TO_BE_CONFIRMED_LABEL}`}
     >
       <HStack gap={2} vAlign="center">
-        <Icon icon="info" color="secondary" size="sm" />
+        <Info size={15} aria-hidden="true" className="shrink-0 opacity-70" />
         <Text type="supporting" color="secondary">
           {slotName}: {TO_BE_CONFIRMED_LABEL}
         </Text>
@@ -304,21 +460,16 @@ function ToBeConfirmedBox({ slotName }: { slotName: string }) {
   );
 }
 
-function ChecklistStatusIndicator({
+function ChecklistStatusChip({
   status,
 }: {
   status: ComposedBriefView['checklist'][number]['status'];
 }) {
   const meta = getChecklistStatusMeta(status);
   return (
-    <Card variant={meta.variant} padding={1}>
-      <HStack gap={1} vAlign="center">
-        <Icon icon={meta.icon} color={meta.color} size="sm" />
-        <Text type="label" weight="semibold">
-          {meta.text}
-        </Text>
-      </HStack>
-    </Card>
+    <span className="inline-flex shrink-0 items-center gap-1.5">
+      <Badge label={meta.text} variant={meta.badgeVariant} icon={meta.icon} />
+    </span>
   );
 }
 
@@ -328,10 +479,12 @@ export function BriefScreen({
   analysis,
   onExportBrief,
   onCopyText,
-  onOpenClientLink,
   onOpenChat,
+  onAnalyzeReplyWithAi,
 }: BriefScreenProps) {
   const headingId = useId();
+  const reduceMotion = useReducedMotion();
+  const [activeTab, setActiveTab] = useState<BriefTabId>('overview');
   const [brief, setBrief] = useState<ComposedBriefView | null>(() =>
     analysis ? createInitialBriefState(analysis.brief) : null,
   );
@@ -356,14 +509,47 @@ export function BriefScreen({
     analysis ? formatBriefAndQuestionsText(createInitialBriefState(analysis.brief)) : '',
   );
   const [styleProposal, setStyleProposal] = useState<StyleUpdateProposal | null>(null);
-  const [clientLink, setClientLink] = useState<{
-    url: string;
-    privacyWarning: string;
-    questionCount: number;
-  } | null>(null);
+  const [clientLink, setClientLink] = useState<ClientShareLinkInfo | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Export options (#1–#12)
+  const [audienceMode, setAudienceMode] = useState<ExportAudienceMode>(
+    DEFAULT_EXPORT_DOCUMENT_OPTIONS.audienceMode,
+  );
+  const [proposalMode, setProposalMode] = useState<boolean>(
+    DEFAULT_EXPORT_DOCUMENT_OPTIONS.proposalMode,
+  );
+  const [bilingualLang, setBilingualLang] = useState<BilingualSecondLanguage>(
+    DEFAULT_EXPORT_DOCUMENT_OPTIONS.bilingualLang,
+  );
+  const [includeProvenance, setIncludeProvenance] = useState<boolean>(
+    DEFAULT_EXPORT_DOCUMENT_OPTIONS.includeProvenance,
+  );
+  const [includeSignOff, setIncludeSignOff] = useState<boolean>(
+    DEFAULT_EXPORT_DOCUMENT_OPTIONS.includeSignOff,
+  );
+  const [includeRisksBox, setIncludeRisksBox] = useState<boolean>(
+    DEFAULT_EXPORT_DOCUMENT_OPTIONS.includeRisksBox,
+  );
+  const [includeQr, setIncludeQr] = useState<boolean>(DEFAULT_EXPORT_DOCUMENT_OPTIONS.includeQr);
+  const [preFlightMaskPii, setPreFlightMaskPii] = useState<boolean>(false);
+  const [whatsAppLang, setWhatsAppLang] = useState<'en' | 'ta' | 'hi'>('en');
+  const [eSignature, setESignature] = useState<ESignatureValue>(() => ({
+    freelancerName: '',
+    clientOrCompanyName: project.client_label,
+    signatureMode: 'none',
+    typedSignature: '',
+    includeVerifiedSeal: true,
+  }));
+
+  useEffect(() => {
+    setESignature((prev) => ({
+      ...prev,
+      clientOrCompanyName: project.client_label,
+    }));
+  }, [project.id, project.client_label]);
 
   useEffect(() => {
     if (!analysis) {
@@ -378,6 +564,7 @@ export function BriefScreen({
       setStyleProposal(null);
       setStatusMessage(null);
       setErrorMessage(null);
+      setActiveTab('overview');
       return;
     }
 
@@ -395,6 +582,7 @@ export function BriefScreen({
     setStyleProposal(null);
     setStatusMessage(null);
     setErrorMessage(null);
+    setActiveTab('overview');
   }, [project.id, analysis]);
 
   const rankedQuestions = useMemo(
@@ -407,6 +595,186 @@ export function BriefScreen({
     [brief],
   );
 
+  const checklistCounts = useMemo(() => {
+    if (!brief) {
+      return { confirmed: 0, unclear: 0, missing: 0 };
+    }
+    let confirmed = 0;
+    let unclear = 0;
+    let missing = 0;
+    for (const item of brief.checklist) {
+      if (item.status === 'confirmed') confirmed += 1;
+      else if (item.status === 'unclear') unclear += 1;
+      else missing += 1;
+    }
+    return { confirmed, unclear, missing };
+  }, [brief]);
+
+  const briefScripts = useMemo(() => {
+    if (!brief) {
+      return { hasTamil: false, hasHindi: false };
+    }
+    const texts: Array<string | undefined> = [
+      brief.projectTitle,
+      brief.clientLabel,
+      ...brief.scopeConfirmed,
+      ...brief.paymentConfirmed,
+      brief.timeline,
+      ...brief.clientResponsibilities,
+      brief.styleNotes,
+      ...brief.otherNotes,
+      ...brief.checklist.flatMap((item) => [item.label, item.quote]),
+      ...rankedQuestions.map((q) => q.question),
+      ...(analysis ? analysis.claims.flatMap((c) => [c.point, c.quote]) : []),
+    ];
+    return detectIndicScripts(texts);
+  }, [brief, rankedQuestions, analysis]);
+
+  const availableBilingualOptions = useMemo(
+    () =>
+      BILINGUAL_OPTIONS.filter((opt) => {
+        if (opt.value === 'none') return true;
+        if (opt.value === 'ta') return briefScripts.hasTamil;
+        return briefScripts.hasHindi;
+      }),
+    [briefScripts.hasTamil, briefScripts.hasHindi],
+  );
+
+  const availableWhatsAppOptions = useMemo(
+    () =>
+      WHATSAPP_LANG_OPTIONS.filter((opt) => {
+        if (opt.value === 'en') return true;
+        if (opt.value === 'ta') return briefScripts.hasTamil;
+        return briefScripts.hasHindi;
+      }),
+    [briefScripts.hasTamil, briefScripts.hasHindi],
+  );
+
+  useEffect(() => {
+    if (
+      (bilingualLang === 'ta' && !briefScripts.hasTamil) ||
+      (bilingualLang === 'hi' && !briefScripts.hasHindi)
+    ) {
+      setBilingualLang('none');
+    }
+    if (
+      (whatsAppLang === 'ta' && !briefScripts.hasTamil) ||
+      (whatsAppLang === 'hi' && !briefScripts.hasHindi)
+    ) {
+      setWhatsAppLang('en');
+    }
+  }, [bilingualLang, whatsAppLang, briefScripts.hasTamil, briefScripts.hasHindi]);
+
+  // Pre-flight PII scan across brief export fields (#11)
+  const piiCheck = useMemo(() => {
+    if (!brief) {
+      return { hasPii: false, totalMatches: 0, counts: {}, maskedTexts: [] as string[] };
+    }
+    const textsToScan: string[] = [
+      brief.projectTitle,
+      brief.clientLabel,
+      ...brief.scopeConfirmed,
+      ...brief.paymentConfirmed,
+      brief.timeline,
+      ...brief.clientResponsibilities,
+      brief.styleNotes,
+      ...brief.otherNotes,
+      ...brief.checklist.flatMap((item) => (item.quote ? [item.label, item.quote] : [item.label])),
+      ...rankedQuestions.map((q) => q.question),
+    ];
+    return runExportPreFlightPiiCheck(textsToScan);
+  }, [brief, rankedQuestions]);
+
+  const piiSummaryText = useMemo(() => {
+    const parts: string[] = [];
+    for (const [kind, count] of Object.entries(piiCheck.counts)) {
+      if (count > 0) {
+        parts.push(`${String(count)} ${kind.replace('_', ' ')}`);
+      }
+    }
+    return parts.join(', ');
+  }, [piiCheck.counts]);
+
+  function buildExportOptions(): Partial<ExportDocumentOptions> {
+    const provenanceEntries: ProvenanceEntry[] = analysis
+      ? analysis.claims
+          .filter((claim) => claim.label === 'Confirmed' && claim.quote.trim().length > 0)
+          .map((claim) => ({
+            point: claim.point,
+            quote: claim.quote,
+            spanStart: claim.span_start >= 0 ? claim.span_start : null,
+            spanEnd: claim.span_end > claim.span_start ? claim.span_end : null,
+          }))
+      : [];
+
+    const droppedClaims: ExportDroppedClaim[] = analysis
+      ? analysis.dropLog.map((entry) => ({
+          point: entry.point,
+          originalLabel: entry.originalLabel,
+          reason: entry.reason,
+          quote: entry.quote,
+        }))
+      : [];
+
+    const confidenceEntries: ExportConfidenceEntry[] = analysis
+      ? analysis.claims
+          .filter((claim) => claim.confidence !== null)
+          .map((claim) => ({
+            point: claim.point,
+            score: claim.confidence as number,
+            note: 'uncalibrated until WP-6',
+          }))
+      : [];
+
+    const trimmedFreelancer = eSignature.freelancerName.trim();
+    const trimmedClient = eSignature.clientOrCompanyName.trim();
+    const trimmedTypedSig = eSignature.typedSignature.trim();
+
+    const effectiveBilingualLang = resolveEffectiveBilingualLang(bilingualLang, [
+      brief?.projectTitle,
+      brief?.clientLabel,
+      ...(brief?.scopeConfirmed ?? []),
+      ...(brief?.paymentConfirmed ?? []),
+      brief?.timeline,
+      ...(brief?.clientResponsibilities ?? []),
+      brief?.styleNotes,
+      ...(brief?.otherNotes ?? []),
+      ...(brief?.checklist.flatMap((item) => [item.label, item.quote]) ?? []),
+      ...rankedQuestions.map((q) => q.question),
+      ...provenanceEntries.flatMap((p) => [p.point, p.quote]),
+    ]);
+
+    return {
+      audienceMode,
+      proposalMode,
+      bilingualLang: effectiveBilingualLang,
+      includeProvenance,
+      includeSignOff,
+      includeRisksBox,
+      includeQr,
+      preFlightMaskPii,
+      currency: project.currency,
+      revisionLimit: `${String(project.revision_rounds)} included round(s)`,
+      coBranding: readCoBrandingConfig(),
+      signatureMode: eSignature.signatureMode,
+      includeVerifiedSeal: eSignature.includeVerifiedSeal,
+      generatedAtIso: new Date().toISOString(),
+      ...(trimmedFreelancer.length > 0 ? { freelancerName: trimmedFreelancer } : {}),
+      ...(trimmedClient.length > 0 ? { clientOrCompanyName: trimmedClient } : {}),
+      ...(eSignature.signatureMode === 'typed' && trimmedTypedSig.length > 0
+        ? { typedSignature: trimmedTypedSig }
+        : {}),
+      ...(eSignature.signatureMode === 'drawn' && eSignature.signatureImageDataUrl
+        ? { signatureImageDataUrl: eSignature.signatureImageDataUrl }
+        : {}),
+      ...(analysis ? { snapshotVersion: analysis.snapshot.version } : {}),
+      ...(clientLink?.url ? { clientLinkUrl: clientLink.url } : {}),
+      ...(provenanceEntries.length > 0 ? { provenanceEntries } : {}),
+      ...(droppedClaims.length > 0 ? { droppedClaims } : {}),
+      ...(confidenceEntries.length > 0 ? { confidenceEntries } : {}),
+    };
+  }
+
   async function recordPendingEditsIfChanged(currentBrief: ComposedBriefView): Promise<void> {
     const currentText = formatBriefAndQuestionsText(currentBrief, selectedQuestionIndices);
     if (currentText.trim() === baselineDraftText.trim()) {
@@ -416,6 +784,50 @@ export function BriefScreen({
     setBaselineDraftText(currentText);
     if (proposal) {
       setStyleProposal(proposal);
+    }
+  }
+
+  async function writeTextToClipboard(text: string): Promise<void> {
+    if (onCopyText) {
+      await onCopyText(text);
+      return;
+    }
+    await copyTextToClipboard(text);
+  }
+
+  async function handleCopyForWhatsApp(): Promise<void> {
+    if (!brief) return;
+    setBusyAction('copy_whatsapp');
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await recordPendingEditsIfChanged(brief);
+      const mask = (text: string): string =>
+        preFlightMaskPii ? (runExportPreFlightPiiCheck([text]).maskedTexts[0] ?? text) : text;
+      const waText = buildWhatsAppBriefTemplate(
+        {
+          projectTitle: mask(brief.projectTitle),
+          clientLabel: mask(brief.clientLabel),
+          scopeConfirmed: brief.scopeConfirmed.map(mask),
+          paymentConfirmed: brief.paymentConfirmed.map(mask),
+          timeline: mask(brief.timeline),
+          questions: rankedQuestions.map((q) => ({
+            question: mask(q.question),
+            impactsPriceOrDate: q.impactsPriceOrDate,
+          })),
+          readiness: brief.readiness,
+        },
+        whatsAppLang,
+        clientLink?.url,
+      );
+      await writeTextToClipboard(waText);
+      setStatusMessage(
+        `Copied WhatsApp brief (${whatsAppLang.toUpperCase()})${preFlightMaskPii ? ' with PII masked' : ''}.`,
+      );
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to copy WhatsApp brief.');
+    } finally {
+      setBusyAction(null);
     }
   }
 
@@ -462,14 +874,6 @@ export function BriefScreen({
     }
   }
 
-  async function writeTextToClipboard(text: string): Promise<void> {
-    if (onCopyText) {
-      await onCopyText(text);
-      return;
-    }
-    await copyTextToClipboard(text);
-  }
-
   async function handleCopyBriefAndQuestions(): Promise<void> {
     if (!brief) return;
     setBusyAction('copy');
@@ -487,16 +891,27 @@ export function BriefScreen({
     }
   }
 
-  async function handleExport(format: BriefExportFormat): Promise<void> {
+  async function handleExport(
+    format: BriefExportFormat,
+    proposalModeOverride?: boolean,
+  ): Promise<void> {
     if (!brief) return;
-    setBusyAction(`export_${format}`);
+    const busyKey = proposalModeOverride === true ? 'export_proposal_pdf' : `export_${format}`;
+    setBusyAction(busyKey);
     setErrorMessage(null);
     setStatusMessage(null);
     try {
       await recordPendingEditsIfChanged(brief);
+      const baseOptions = buildExportOptions();
+      const exportOptions: Partial<ExportDocumentOptions> =
+        proposalModeOverride !== undefined
+          ? { ...baseOptions, proposalMode: proposalModeOverride }
+          : baseOptions;
+
       if (onExportBrief) {
-        await onExportBrief(format, brief);
-        setStatusMessage(`Exported brief as ${format.toUpperCase()}.`);
+        await onExportBrief(format, brief, exportOptions);
+        const label = proposalModeOverride === true ? 'Proposal PDF' : format.toUpperCase();
+        setStatusMessage(`Exported brief as ${label}.`);
         return;
       }
       if (format === 'md') {
@@ -520,27 +935,50 @@ export function BriefScreen({
   }
 
   async function handleCreateClientLink(): Promise<void> {
-    if (!brief) return;
+    if (!brief || !analysis) return;
     setBusyAction('client_link');
     setErrorMessage(null);
     setStatusMessage(null);
     try {
       await recordPendingEditsIfChanged(brief);
-      const questionsForLink = prepareClientLinkQuestions(rankedQuestions, selectedQuestionIndices);
-      if (questionsForLink.length === 0) {
+      const baseQuestions = prepareClientLinkQuestions(rankedQuestions, selectedQuestionIndices);
+      if (baseQuestions.length === 0) {
         setErrorMessage('Select or add at least one question before creating a client link.');
         return;
       }
+      const questionsForLink = enrichQuestionsWithDoubts(baseQuestions, analysis.claims);
+      const coBranding = readCoBrandingConfig();
+      const effectiveClientName =
+        eSignature.clientOrCompanyName.trim() || brief.clientLabel || project.client_label;
+      const effectiveFreelancerName = eSignature.freelancerName.trim();
+      const effectiveCompanyName = coBranding.studioName.trim();
+      const trimmedTimeline = brief.timeline.trim();
+      const hasTimeline =
+        trimmedTimeline.length > 0 &&
+        trimmedTimeline.toLowerCase() !== TO_BE_CONFIRMED_LABEL.toLowerCase();
+      const paymentNotes = brief.paymentConfirmed.join(' · ').trim();
+      const summary = `${getReadinessText(brief.readiness)} — ${String(brief.scopeConfirmed.length)} confirmed scope item(s), ${String(questionsForLink.length)} question(s) to confirm.`;
+
       const created = await createClientLink(store, {
         projectId: project.id,
         baseUrl: getDefaultClientLinkBaseUrl(),
+        clientName: effectiveClientName,
+        ...(effectiveFreelancerName.length > 0 ? { freelancerName: effectiveFreelancerName } : {}),
+        ...(effectiveCompanyName.length > 0 ? { companyName: effectiveCompanyName } : {}),
+        projectSummary: summary,
+        ...(brief.scopeConfirmed.length > 0 ? { confirmedScope: [...brief.scopeConfirmed] } : {}),
+        ...(hasTimeline ? { timeline: trimmedTimeline } : {}),
+        ...(paymentNotes.length > 0 ? { paymentNotes } : {}),
         questions: questionsForLink,
       });
       setClientLink({
         url: created.url,
         privacyWarning: created.privacyWarning,
         questionCount: created.questionCount,
+        revision: created.revision,
+        createdAtIso: created.createdAtIso,
       });
+      setActiveTab('exports');
       setStatusMessage(
         `Client link created for ${String(created.questionCount)} question(s). No server storage used.`,
       );
@@ -570,35 +1008,50 @@ export function BriefScreen({
     setCustomQuestionText('');
   }
 
+  const tabs: readonly BentoTabItem<BriefTabId>[] = useMemo(
+    () => [
+      { id: 'overview', label: 'Overview', icon: <LayoutGrid size={15} aria-hidden="true" /> },
+      { id: 'edit', label: 'Edit Brief', icon: <Edit3 size={15} aria-hidden="true" /> },
+      {
+        id: 'questions',
+        label: 'Questions',
+        icon: <HelpCircle size={15} aria-hidden="true" />,
+        count: rankedQuestions.length,
+      },
+      {
+        id: 'exports',
+        label: 'Downloads & Share',
+        icon: <Download size={15} aria-hidden="true" />,
+      },
+    ],
+    [rankedQuestions.length],
+  );
+
   if (!analysis || !brief) {
     return (
-      <VStack as="section" gap={4} aria-labelledby={headingId}>
-        <Heading level={2} id={headingId}>
-          Project Brief — {project.name}
-        </Heading>
-        <Card variant="muted" padding={4}>
-          <VStack gap={3} role="status" hAlign="start">
-            <HStack gap={2} vAlign="center">
-              <Icon icon="info" color="secondary" size="sm" />
-              <Text weight="semibold">No analysed request yet</Text>
-            </HStack>
-            <Text color="secondary">
-              No analysed request yet for {project.name} ({project.client_label}). Analyse a client
-              request first to compose a verified brief, checklist, and ranked questions.
-            </Text>
+      <section className="bento-page" aria-labelledby={headingId}>
+        <BentoPageHeader
+          eyebrow={`Brief & Exports · ${project.client_label}`}
+          title={`Project Brief — ${project.name}`}
+          subtitle="Analyse a client request first to compose a quote-backed brief, checklist, ranked questions, and ready-to-share exports."
+        />
+        <BentoSectionCard
+          tone="neutral"
+          title="No analysed request yet"
+          description={`Start by pasting a WhatsApp chat, email, or document for ${project.name} (${project.client_label}).`}
+          icon={<Info size={18} aria-hidden="true" />}
+        >
+          <HStack gap={2} role="status">
             {onOpenChat ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                icon={<Icon icon="upload" size="sm" />}
-                label="Go to Chat"
-                onClick={onOpenChat}
-              />
-            ) : null}
-          </VStack>
-        </Card>
-      </VStack>
+              <Button type="button" variant="primary" label="Go to Chat" onClick={onOpenChat} />
+            ) : (
+              <Text color="secondary">
+                Open the Chat workspace to run an analysis before viewing the brief.
+              </Text>
+            )}
+          </HStack>
+        </BentoSectionCard>
+      </section>
     );
   }
 
@@ -608,38 +1061,62 @@ export function BriefScreen({
   const styleEmpty =
     brief.styleNotes.trim().length === 0 ||
     brief.styleNotes.trim().toLowerCase() === TO_BE_CONFIRMED_LABEL.toLowerCase();
+  const hasSecondaryNotes =
+    brief.clientResponsibilities.length > 0 || !styleEmpty || brief.otherNotes.length > 0;
+  const readinessTone = getReadinessTone(brief.readiness);
+  const priceDateQuestionCount = rankedQuestions.filter((q) => q.impactsPriceOrDate).length;
+
+  const panelMotion = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 6 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -4 },
+        transition: { duration: 0.16 },
+      };
 
   return (
-    <VStack as="section" gap={5} aria-labelledby={headingId}>
-      <VStack as="header" gap={2}>
-        <Heading level={2} id={headingId}>
-          Project Brief — {brief.projectTitle}
-        </Heading>
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Text color="secondary">
-            Client:{' '}
-            <Text weight="semibold" color="primary">
-              {brief.clientLabel}
-            </Text>
-          </Text>
-          <Card variant={getReadinessCardVariant(brief.readiness)} padding={1}>
-            <HStack gap={1} vAlign="center">
-              <Icon
-                icon={getReadinessIcon(brief.readiness)}
-                color={getReadinessIconColor(brief.readiness)}
-                size="sm"
-              />
-              <Text type="label" weight="semibold">
-                {getReadinessText(brief.readiness)}
-              </Text>
-            </HStack>
-          </Card>
-        </HStack>
-        {analysis.aiNotice ? (
-          <Banner status="info" role="status" title={analysis.aiNotice} collapsible={false} />
-        ) : null}
-      </VStack>
+    <section className="bento-page" aria-labelledby={headingId}>
+      <BentoPageHeader
+        eyebrow={`Brief & Exports · Client: ${brief.clientLabel}`}
+        title={`Project Brief — ${brief.projectTitle}`}
+        subtitle="Verified scope summary, ranked questions, and one-click client-ready downloads."
+        badge={
+          <Badge
+            label={getReadinessText(brief.readiness)}
+            variant={getReadinessBadgeVariant(brief.readiness)}
+            icon={getReadinessIcon(brief.readiness)}
+          />
+        }
+        actions={
+          <>
+            <Button
+              type="button"
+              label="Copy Brief"
+              variant="secondary"
+              icon={<Copy size={15} aria-hidden="true" />}
+              isDisabled={busyAction !== null}
+              isLoading={busyAction === 'copy'}
+              onClick={() => {
+                void handleCopyBriefAndQuestions();
+              }}
+            />
+            <Button
+              type="button"
+              label="Downloads & Share"
+              variant="primary"
+              icon={<Download size={15} aria-hidden="true" />}
+              onClick={() => {
+                setActiveTab('exports');
+              }}
+            />
+          </>
+        }
+      />
 
+      {analysis.aiNotice ? (
+        <Banner status="info" role="status" title={analysis.aiNotice} collapsible={false} />
+      ) : null}
       {statusMessage ? (
         <Banner status="success" role="status" title={statusMessage} collapsible={false} />
       ) : null}
@@ -648,7 +1125,7 @@ export function BriefScreen({
       ) : null}
 
       {styleProposal ? (
-        <VStack as="aside" role="status" aria-label="Style profile suggestion">
+        <aside role="status" aria-label="Style profile suggestion">
           <Banner
             status="info"
             title="Style profile suggestion"
@@ -674,424 +1151,1045 @@ export function BriefScreen({
               />
             </HStack>
           </Banner>
-        </VStack>
+        </aside>
       ) : null}
 
-      <Card padding={4} aria-label="Quote readiness summary">
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-            <HStack gap={2} vAlign="center">
-              <Heading level={3}>Quote Readiness</Heading>
-              <Badge
-                label={String(pendingChecklist.length)}
-                variant={pendingChecklist.length > 0 ? 'warning' : 'success'}
-              />
-            </HStack>
-            <Card variant={getReadinessCardVariant(brief.readiness)} padding={1.5}>
-              <HStack gap={1} vAlign="center">
-                <Icon
-                  icon={getReadinessIcon(brief.readiness)}
-                  color={getReadinessIconColor(brief.readiness)}
-                  size="sm"
-                />
-                <Text type="label" weight="semibold">
-                  {getReadinessText(brief.readiness)}
-                </Text>
-              </HStack>
-            </Card>
-          </HStack>
+      {/* Top KPI Row + Visual Scope Health */}
+      <div className="bento-grid-4">
+        <BentoStatTile
+          label="Confirmed"
+          value={checklistCounts.confirmed}
+          hint="Verified with quotes"
+          tone="green"
+          icon={<CheckCircle2 size={18} aria-hidden="true" />}
+          onClick={() => {
+            setActiveTab('overview');
+          }}
+        />
+        <BentoStatTile
+          label="Unclear"
+          value={checklistCounts.unclear}
+          hint="Needs clarification"
+          tone="amber"
+          icon={<AlertTriangle size={18} aria-hidden="true" />}
+          onClick={() => {
+            setActiveTab('questions');
+          }}
+        />
+        <BentoStatTile
+          label="Missing"
+          value={checklistCounts.missing}
+          hint="Not in client text"
+          tone="red"
+          icon={<AlertCircle size={18} aria-hidden="true" />}
+          onClick={() => {
+            setActiveTab('questions');
+          }}
+        />
+        <BentoStatTile
+          label="Open Questions"
+          value={rankedQuestions.length}
+          hint={
+            priceDateQuestionCount > 0
+              ? `${String(priceDateQuestionCount)} affect price/date`
+              : 'Ready for client link'
+          }
+          tone="blue"
+          icon={<HelpCircle size={18} aria-hidden="true" />}
+          onClick={() => {
+            setActiveTab('questions');
+          }}
+        />
+      </div>
 
-          {pendingChecklist.length > 0 ? (
-            <VStack gap={2}>
-              <Text type="supporting" color="secondary">
-                Missing or unclear items before quoting:
-              </Text>
-              <List hasDividers edge="flush" density="compact">
-                {pendingChecklist.map((item, idx) => (
-                  <ListItem
-                    key={`${item.label}-${String(idx)}`}
-                    label={item.label}
-                    startContent={<ChecklistStatusIndicator status={item.status} />}
-                  />
-                ))}
-              </List>
-            </VStack>
-          ) : (
-            <HStack gap={2} vAlign="center">
-              <Icon icon="success" color="success" size="sm" />
-              <Text>All checklist items are confirmed.</Text>
-            </HStack>
-          )}
-        </VStack>
-      </Card>
+      <AnalysisInsightsCard
+        compact
+        title="Brief Confidence & Scope Breakdown"
+        subtitle="Live rates across your Deliverables Checklist items."
+        confirmed={checklistCounts.confirmed}
+        unclear={checklistCounts.unclear}
+        missing={checklistCounts.missing}
+      />
 
-      <Card padding={4} aria-label="Editable brief">
-        <VStack gap={4}>
-          <VStack gap={1}>
-            <Heading level={3}>Editable Brief</Heading>
-            <Text type="supporting" color="secondary">
-              Confirmed items only. Unconfirmed slots show &ldquo;{TO_BE_CONFIRMED_LABEL}&rdquo;.
-            </Text>
-          </VStack>
+      <BentoSectionCard tone={readinessTone} ariaLabel="Quote readiness health">
+        <ScopeHealthBar
+          confirmed={checklistCounts.confirmed}
+          unclear={checklistCounts.unclear}
+          missing={checklistCounts.missing}
+          label={`Quote readiness: ${getReadinessText(brief.readiness)}`}
+        />
+      </BentoSectionCard>
 
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleSaveEdits();
-            }}
+      <BentoTabs
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Project brief sections"
+      />
+
+      <AnimatePresence mode="wait">
+        {activeTab === 'overview' ? (
+          <motion.div
+            key="overview"
+            role="tabpanel"
+            aria-label="Overview"
+            className="flex flex-col gap-5"
+            {...panelMotion}
           >
-            <VStack gap={4}>
-              <TextInput
-                label="Project title"
-                value={brief.projectTitle}
-                width="100%"
-                onChange={(val) => {
-                  setBrief({ ...brief, projectTitle: val });
-                }}
-              />
-
-              <TextInput
-                label="Client label"
-                value={brief.clientLabel}
-                width="100%"
-                onChange={(val) => {
-                  setBrief({ ...brief, clientLabel: val });
-                }}
-              />
-
-              <VStack gap={2}>
-                <TextArea
-                  label="Confirmed scope (one item per line)"
-                  rows={4}
-                  width="100%"
-                  value={scopeRaw}
-                  placeholder={TO_BE_CONFIRMED_LABEL}
-                  onChange={(nextRaw) => {
-                    setScopeRaw(nextRaw);
-                    setBrief({ ...brief, scopeConfirmed: parseEditableLines(nextRaw) });
-                  }}
-                />
-                {brief.scopeConfirmed.length === 0 ? (
-                  <ToBeConfirmedBox slotName="Scope status" />
-                ) : null}
-              </VStack>
-
-              <VStack gap={2}>
-                <TextArea
-                  label="Confirmed payment (one item per line)"
-                  rows={3}
-                  width="100%"
-                  value={paymentRaw}
-                  placeholder={TO_BE_CONFIRMED_LABEL}
-                  onChange={(nextRaw) => {
-                    setPaymentRaw(nextRaw);
-                    setBrief({ ...brief, paymentConfirmed: parseEditableLines(nextRaw) });
-                  }}
-                />
-                {brief.paymentConfirmed.length === 0 ? (
-                  <ToBeConfirmedBox slotName="Payment status" />
-                ) : null}
-              </VStack>
-
-              <VStack gap={2}>
-                <TextInput
-                  label="Timeline"
-                  width="100%"
-                  value={brief.timeline}
-                  placeholder={TO_BE_CONFIRMED_LABEL}
-                  onChange={(val) => {
-                    setBrief({ ...brief, timeline: val });
-                  }}
-                />
-                {timelineEmpty ? <ToBeConfirmedBox slotName="Timeline status" /> : null}
-              </VStack>
-
-              <VStack gap={2}>
-                <TextArea
-                  label="Client responsibilities (one item per line)"
-                  rows={3}
-                  width="100%"
-                  value={responsibilitiesRaw}
-                  placeholder={TO_BE_CONFIRMED_LABEL}
-                  onChange={(nextRaw) => {
-                    setResponsibilitiesRaw(nextRaw);
-                    setBrief({ ...brief, clientResponsibilities: parseEditableLines(nextRaw) });
-                  }}
-                />
-                {brief.clientResponsibilities.length === 0 ? (
-                  <ToBeConfirmedBox slotName="Client responsibilities status" />
-                ) : null}
-              </VStack>
-
-              <VStack gap={2}>
-                <TextInput
-                  label="Style notes"
-                  width="100%"
-                  value={brief.styleNotes}
-                  placeholder={TO_BE_CONFIRMED_LABEL}
-                  onChange={(val) => {
-                    setBrief({ ...brief, styleNotes: val });
-                  }}
-                />
-                {styleEmpty ? <ToBeConfirmedBox slotName="Style notes status" /> : null}
-              </VStack>
-
-              <VStack gap={2}>
-                <TextArea
-                  label="Other notes: revisions, hosting, domain, sign-off (one item per line)"
-                  rows={3}
-                  width="100%"
-                  value={otherNotesRaw}
-                  placeholder={TO_BE_CONFIRMED_LABEL}
-                  onChange={(nextRaw) => {
-                    setOtherNotesRaw(nextRaw);
-                    setBrief({ ...brief, otherNotes: parseEditableLines(nextRaw) });
-                  }}
-                />
-                {brief.otherNotes.length === 0 ? (
-                  <ToBeConfirmedBox slotName="Other notes status" />
-                ) : null}
-              </VStack>
-
-              <HStack gap={2}>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  label="Save brief edits"
-                  isDisabled={busyAction !== null}
-                  isLoading={busyAction === 'save'}
-                />
-              </HStack>
-            </VStack>
-          </form>
-        </VStack>
-      </Card>
-
-      <Card padding={4} aria-label="Deliverables checklist">
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center">
-            <Heading level={3}>Deliverables Checklist</Heading>
-            <Badge label={String(brief.checklist.length)} variant="neutral" />
-          </HStack>
-          {brief.checklist.length === 0 ? (
-            <Text color="secondary">No checklist items generated.</Text>
-          ) : (
-            <List hasDividers edge="flush">
-              {brief.checklist.map((item, idx) => (
-                <ListItem
-                  key={`${item.label}-${String(idx)}`}
-                  align="start"
-                  startContent={<ChecklistStatusIndicator status={item.status} />}
-                  label={<Text weight="medium">{item.label}</Text>}
-                  description={
-                    item.quote ? (
-                      <Text type="supporting" color="secondary">
-                        Quote: &ldquo;{item.quote}&rdquo;
-                      </Text>
-                    ) : undefined
-                  }
-                />
-              ))}
-            </List>
-          )}
-        </VStack>
-      </Card>
-
-      <Card padding={4} aria-label="Ranked client questions">
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center">
-            <Heading level={3}>Ranked Client Questions</Heading>
-            <Badge label={String(rankedQuestions.length)} variant="neutral" />
-          </HStack>
-          <Text type="supporting" color="secondary">
-            Questions affecting price or date are placed first.
-          </Text>
-
-          {rankedQuestions.length === 0 ? (
-            <Text color="secondary">No open client questions.</Text>
-          ) : (
-            <List hasDividers listStyle="decimal" edge="flush">
-              {rankedQuestions.map((q, idx) => {
-                const checked = selectedQuestionIndices.includes(idx);
-                return (
-                  <ListItem
-                    key={`${q.question}-${String(idx)}`}
-                    label={
-                      <CheckboxInput
-                        label={q.question}
-                        description={q.impactsPriceOrDate ? 'Affects price or date' : undefined}
-                        value={checked}
-                        onChange={() => {
-                          handleToggleQuestion(idx);
-                        }}
-                      />
-                    }
-                  />
-                );
-              })}
-            </List>
-          )}
-
-          <Divider />
-
-          <VStack gap={3}>
-            <TextInput
-              label="Add question"
-              value={customQuestionText}
-              width="100%"
-              placeholder="Ask the client to clarify a missing detail..."
-              onChange={setCustomQuestionText}
-              onEnter={handleAddQuestion}
-            />
-            <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-              <CheckboxInput
-                label="Affects price or date"
-                value={customQuestionPriceOrDate}
-                onChange={setCustomQuestionPriceOrDate}
-              />
-              <Button
-                label="Add question"
-                variant="secondary"
-                isDisabled={customQuestionText.trim().length === 0}
-                onClick={handleAddQuestion}
-              />
-            </HStack>
-          </VStack>
-        </VStack>
-      </Card>
-
-      <Card padding={4} aria-label="Copy, export, and client link actions">
-        <VStack gap={3}>
-          <Heading level={3}>Copy, Export, and Client Link</Heading>
-          <HStack gap={2} wrap="wrap">
-            <Button
-              label="Copy brief"
-              variant="primary"
-              icon={<Icon icon="copy" size="sm" />}
-              isDisabled={busyAction !== null}
-              isLoading={busyAction === 'copy'}
-              onClick={() => {
-                void handleCopyBriefAndQuestions();
-              }}
-            />
-            <Button
-              label="Export Markdown (.md)"
-              variant="secondary"
-              isDisabled={busyAction !== null}
-              isLoading={busyAction === 'export_md'}
-              onClick={() => {
-                void handleExport('md');
-              }}
-            />
-            <Button
-              label="Export Text (.txt)"
-              variant="secondary"
-              isDisabled={busyAction !== null}
-              isLoading={busyAction === 'export_txt'}
-              onClick={() => {
-                void handleExport('txt');
-              }}
-            />
-            <Button
-              label="Export PDF (.pdf)"
-              variant="secondary"
-              isDisabled={busyAction !== null}
-              isLoading={busyAction === 'export_pdf'}
-              onClick={() => {
-                void handleExport('pdf');
-              }}
-            />
-            <Button
-              label="Export DOCX (.docx)"
-              variant="secondary"
-              isDisabled={busyAction !== null}
-              isLoading={busyAction === 'export_docx'}
-              onClick={() => {
-                void handleExport('docx');
-              }}
-            />
-            <Button
-              label="Create client link"
-              variant="secondary"
-              icon={<Icon icon="externalLink" size="sm" />}
-              isDisabled={busyAction !== null || rankedQuestions.length === 0}
-              isLoading={busyAction === 'client_link'}
-              onClick={() => {
-                void handleCreateClientLink();
-              }}
-            />
-          </HStack>
-
-          {rankedQuestions.length > MAX_CLIENT_LINK_QUESTIONS ? (
-            <Banner
-              status="warning"
-              title={`Only the first ${String(MAX_CLIENT_LINK_QUESTIONS)} selected questions will be included in the client link.`}
-              collapsible={false}
-            />
-          ) : null}
-
-          {clientLink ? (
-            <Card variant="muted" padding={3} role="region" aria-label="Generated client link">
-              <VStack gap={3}>
-                <Banner
-                  status="warning"
-                  title="Privacy notice"
-                  description={clientLink.privacyWarning}
-                  collapsible={false}
-                />
-                <TextInput
-                  label={`Client link (${String(clientLink.questionCount)} questions)`}
-                  value={clientLink.url}
-                  width="100%"
-                  isReadOnly
-                />
-                <HStack gap={2} wrap="wrap">
+            {/* Scannable Read-Only Summary Bento Grid */}
+            <div className="bento-grid-2">
+              <BentoSectionCard
+                tone="green"
+                title="Confirmed Scope"
+                description="Quote-backed deliverables only. Nothing assumed."
+                icon={<ClipboardCheck size={18} aria-hidden="true" />}
+                headerRight={
                   <Button
-                    label="Copy client link"
+                    type="button"
+                    size="sm"
                     variant="secondary"
-                    icon={<Icon icon="copy" size="sm" />}
+                    label="Edit"
                     onClick={() => {
-                      void writeTextToClipboard(clientLink.url)
-                        .then(() => {
-                          setStatusMessage('Client link copied to clipboard.');
-                        })
-                        .catch((err: unknown) => {
-                          setErrorMessage(
-                            err instanceof Error ? err.message : 'Failed to copy client link.',
-                          );
-                        });
+                      setActiveTab('edit');
                     }}
                   />
-                  {onOpenClientLink ? (
-                    <Button
-                      label="Open client link"
-                      variant="primary"
-                      icon={<Icon icon="externalLink" size="sm" />}
-                      onClick={() => {
-                        onOpenClientLink(clientLink.url);
+                }
+              >
+                {brief.scopeConfirmed.length === 0 ? (
+                  <ToBeConfirmedBox slotName="Scope" />
+                ) : (
+                  <List hasDividers edge="flush" density="compact">
+                    {brief.scopeConfirmed.map((item, idx) => (
+                      <ListItem
+                        key={`${item}-${String(idx)}`}
+                        label={<Text weight="medium">{item}</Text>}
+                        startContent={<CheckCircle2 size={15} aria-hidden="true" />}
+                      />
+                    ))}
+                  </List>
+                )}
+              </BentoSectionCard>
+
+              <BentoSectionCard
+                tone="blue"
+                title="Payment & Timeline"
+                description={`Currency: ${project.currency} · ${String(project.revision_rounds)} included revision round(s).`}
+                icon={<CalendarClock size={18} aria-hidden="true" />}
+                headerRight={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    label="Edit"
+                    onClick={() => {
+                      setActiveTab('edit');
+                    }}
+                  />
+                }
+              >
+                <VStack gap={3}>
+                  <VStack gap={1.5}>
+                    <Text type="label" weight="semibold" color="secondary">
+                      Confirmed Payment
+                    </Text>
+                    {brief.paymentConfirmed.length === 0 ? (
+                      <ToBeConfirmedBox slotName="Payment" />
+                    ) : (
+                      <List hasDividers edge="flush" density="compact">
+                        {brief.paymentConfirmed.map((item, idx) => (
+                          <ListItem
+                            key={`${item}-${String(idx)}`}
+                            label={<Text weight="medium">{item}</Text>}
+                          />
+                        ))}
+                      </List>
+                    )}
+                  </VStack>
+                  <Divider />
+                  <VStack gap={1.5}>
+                    <Text type="label" weight="semibold" color="secondary">
+                      Timeline
+                    </Text>
+                    {timelineEmpty ? (
+                      <ToBeConfirmedBox slotName="Timeline" />
+                    ) : (
+                      <Text weight="semibold">{brief.timeline}</Text>
+                    )}
+                  </VStack>
+                </VStack>
+              </BentoSectionCard>
+
+              <BentoSectionCard
+                tone="neutral"
+                title="Deliverables Checklist"
+                description={`${String(checklistCounts.confirmed)} of ${String(brief.checklist.length)} item(s) confirmed with quotes.`}
+                icon={<ClipboardList size={18} aria-hidden="true" />}
+                headerRight={
+                  <Badge
+                    label={String(brief.checklist.length)}
+                    variant={pendingChecklist.length > 0 ? 'warning' : 'success'}
+                  />
+                }
+              >
+                {brief.checklist.length === 0 ? (
+                  <Text color="secondary">No checklist items generated.</Text>
+                ) : (
+                  <List hasDividers edge="flush" density="compact">
+                    {brief.checklist.map((item, idx) => (
+                      <ListItem
+                        key={`${item.label}-${String(idx)}`}
+                        align="start"
+                        startContent={<ChecklistStatusChip status={item.status} />}
+                        label={<Text weight="medium">{item.label}</Text>}
+                        description={
+                          item.quote ? (
+                            <Text type="supporting" color="secondary">
+                              Quote: &ldquo;{item.quote}&rdquo;
+                            </Text>
+                          ) : undefined
+                        }
+                      />
+                    ))}
+                  </List>
+                )}
+              </BentoSectionCard>
+
+              <BentoSectionCard
+                tone="amber"
+                title="Ranked Client Questions"
+                description="Questions affecting price or date appear first."
+                icon={<HelpCircle size={18} aria-hidden="true" />}
+                headerRight={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    label="Manage"
+                    icon={<ArrowRight size={14} aria-hidden="true" />}
+                    onClick={() => {
+                      setActiveTab('questions');
+                    }}
+                  />
+                }
+              >
+                {rankedQuestions.length === 0 ? (
+                  <HStack gap={2} vAlign="center">
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    <Text color="secondary">No open client questions.</Text>
+                  </HStack>
+                ) : (
+                  <List hasDividers listStyle="decimal" edge="flush" density="compact">
+                    {rankedQuestions.slice(0, 6).map((q, idx) => (
+                      <ListItem
+                        key={`${q.question}-${String(idx)}`}
+                        label={<Text weight="medium">{q.question}</Text>}
+                        endContent={
+                          q.impactsPriceOrDate ? (
+                            <Badge label="Price / Date" variant="warning" />
+                          ) : undefined
+                        }
+                      />
+                    ))}
+                  </List>
+                )}
+                {rankedQuestions.length > 6 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    label={`View all ${String(rankedQuestions.length)} questions`}
+                    onClick={() => {
+                      setActiveTab('questions');
+                    }}
+                  />
+                ) : null}
+              </BentoSectionCard>
+            </div>
+
+            {hasSecondaryNotes ? (
+              <BentoSectionCard
+                tone="neutral"
+                title="Responsibilities, Style & Other Notes"
+                icon={<FileText size={18} aria-hidden="true" />}
+                headerRight={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    label="Edit Brief"
+                    onClick={() => {
+                      setActiveTab('edit');
+                    }}
+                  />
+                }
+              >
+                <div className="bento-grid-3">
+                  <VStack gap={1.5}>
+                    <Text type="label" weight="semibold" color="secondary">
+                      Client Responsibilities
+                    </Text>
+                    {brief.clientResponsibilities.length === 0 ? (
+                      <ToBeConfirmedBox slotName="Responsibilities" />
+                    ) : (
+                      <List edge="flush" density="compact">
+                        {brief.clientResponsibilities.map((item, idx) => (
+                          <ListItem key={`${item}-${String(idx)}`} label={item} />
+                        ))}
+                      </List>
+                    )}
+                  </VStack>
+                  <VStack gap={1.5}>
+                    <Text type="label" weight="semibold" color="secondary">
+                      Style Notes
+                    </Text>
+                    {styleEmpty ? (
+                      <ToBeConfirmedBox slotName="Style" />
+                    ) : (
+                      <Text>{brief.styleNotes}</Text>
+                    )}
+                  </VStack>
+                  <VStack gap={1.5}>
+                    <Text type="label" weight="semibold" color="secondary">
+                      Other Notes
+                    </Text>
+                    {brief.otherNotes.length === 0 ? (
+                      <ToBeConfirmedBox slotName="Other notes" />
+                    ) : (
+                      <List edge="flush" density="compact">
+                        {brief.otherNotes.map((item, idx) => (
+                          <ListItem key={`${item}-${String(idx)}`} label={item} />
+                        ))}
+                      </List>
+                    )}
+                  </VStack>
+                </div>
+              </BentoSectionCard>
+            ) : null}
+
+            {/* Prominent Download & Share Quick Row */}
+            <BentoSectionCard
+              tone="blue"
+              title="Quick Downloads & Client Share"
+              description="One-click client-ready exports and no-server-storage answer links."
+              icon={<Download size={18} aria-hidden="true" />}
+              headerRight={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  label="All formats & options"
+                  icon={<ArrowRight size={14} aria-hidden="true" />}
+                  onClick={() => {
+                    setActiveTab('exports');
+                  }}
+                />
+              }
+            >
+              <div className="bento-grid-4">
+                <BentoActionTile
+                  title="PDF Brief"
+                  description="Clean, printable scope brief with quote checks."
+                  icon={<FileText size={20} aria-hidden="true" />}
+                  tone="violet"
+                  badgeText="PDF"
+                  ctaLabel="Download PDF"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_pdf'}
+                  onClick={() => {
+                    void handleExport('pdf', false);
+                  }}
+                />
+                <BentoActionTile
+                  title="DOCX Brief"
+                  description="Editable Word document ready for proposals."
+                  icon={<FileDown size={20} aria-hidden="true" />}
+                  tone="neutral"
+                  badgeText="Word"
+                  ctaLabel="Download DOCX"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_docx'}
+                  onClick={() => {
+                    void handleExport('docx');
+                  }}
+                />
+                <BentoActionTile
+                  title="WhatsApp Copy"
+                  description="Concise message formatted for instant client paste."
+                  icon={<MessageSquare size={20} aria-hidden="true" />}
+                  tone="green"
+                  badgeText={whatsAppLang.toUpperCase()}
+                  ctaLabel="Copy message"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'copy_whatsapp'}
+                  onClick={() => {
+                    void handleCopyForWhatsApp();
+                  }}
+                />
+                <BentoActionTile
+                  title="Create client link"
+                  description={
+                    clientLink
+                      ? `Link ready (Rev ${String(clientLink.revision ?? 1)} · ${String(clientLink.questionCount)} Qs). Regenerate anytime.`
+                      : `Share ${String(selectedQuestionIndices.length)} question(s) after # with zero server storage.`
+                  }
+                  icon={<Link2 size={20} aria-hidden="true" />}
+                  tone="blue"
+                  badgeText={clientLink ? 'Active' : '#q= Link'}
+                  ctaLabel={clientLink ? 'Open share link' : 'Generate link'}
+                  disabled={busyAction !== null || rankedQuestions.length === 0}
+                  loading={busyAction === 'client_link'}
+                  onClick={() => {
+                    void handleCreateClientLink();
+                  }}
+                />
+              </div>
+            </BentoSectionCard>
+
+            <Card padding={4} aria-label="Original client request">
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={
+                  <Text type="label" weight="semibold">
+                    Original Request Text (Source Reference)
+                  </Text>
+                }
+              >
+                <div className="pt-3">
+                  <CodeBlock
+                    code={analysis.originalText}
+                    language="plaintext"
+                    isWrapped
+                    width="100%"
+                    hasCopyButton
+                    maxHeight={320}
+                  />
+                </div>
+              </Collapsible>
+            </Card>
+          </motion.div>
+        ) : null}
+
+        {activeTab === 'edit' ? (
+          <motion.div
+            key="edit"
+            role="tabpanel"
+            aria-label="Edit Brief"
+            className="flex flex-col gap-5"
+            {...panelMotion}
+          >
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSaveEdits();
+              }}
+              className="flex flex-col gap-5"
+            >
+              <BentoSectionCard
+                tone="neutral"
+                title="Project Details"
+                description={`Confirmed items only. Empty slots display "${TO_BE_CONFIRMED_LABEL}".`}
+                icon={<Edit3 size={18} aria-hidden="true" />}
+                headerRight={
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    label="Save brief edits"
+                    isDisabled={busyAction !== null}
+                    isLoading={busyAction === 'save'}
+                  />
+                }
+              >
+                <div className="bento-grid-2">
+                  <TextInput
+                    label="Project title"
+                    value={brief.projectTitle}
+                    width="100%"
+                    onChange={(val) => {
+                      setBrief({ ...brief, projectTitle: val });
+                    }}
+                  />
+                  <TextInput
+                    label="Client label"
+                    value={brief.clientLabel}
+                    width="100%"
+                    onChange={(val) => {
+                      setBrief({ ...brief, clientLabel: val });
+                    }}
+                  />
+                </div>
+              </BentoSectionCard>
+
+              <div className="bento-grid-2">
+                <BentoSectionCard
+                  tone="green"
+                  title="Scope & Payment"
+                  description="List one confirmed item per line."
+                  icon={<ClipboardCheck size={18} aria-hidden="true" />}
+                >
+                  <VStack gap={4}>
+                    <VStack gap={2}>
+                      <TextArea
+                        label="Confirmed scope (one item per line)"
+                        rows={5}
+                        width="100%"
+                        value={scopeRaw}
+                        placeholder={TO_BE_CONFIRMED_LABEL}
+                        onChange={(nextRaw) => {
+                          setScopeRaw(nextRaw);
+                          setBrief({ ...brief, scopeConfirmed: parseEditableLines(nextRaw) });
+                        }}
+                      />
+                      {brief.scopeConfirmed.length === 0 ? (
+                        <ToBeConfirmedBox slotName="Scope status" />
+                      ) : null}
+                    </VStack>
+
+                    <VStack gap={2}>
+                      <TextArea
+                        label="Confirmed payment (one item per line)"
+                        rows={3}
+                        width="100%"
+                        value={paymentRaw}
+                        placeholder={TO_BE_CONFIRMED_LABEL}
+                        onChange={(nextRaw) => {
+                          setPaymentRaw(nextRaw);
+                          setBrief({ ...brief, paymentConfirmed: parseEditableLines(nextRaw) });
+                        }}
+                      />
+                      {brief.paymentConfirmed.length === 0 ? (
+                        <ToBeConfirmedBox slotName="Payment status" />
+                      ) : null}
+                    </VStack>
+                  </VStack>
+                </BentoSectionCard>
+
+                <BentoSectionCard
+                  tone="blue"
+                  title="Timeline & Responsibilities"
+                  description="Deadlines and items the client must provide."
+                  icon={<CalendarClock size={18} aria-hidden="true" />}
+                >
+                  <VStack gap={4}>
+                    <VStack gap={2}>
+                      <TextInput
+                        label="Timeline"
+                        width="100%"
+                        value={brief.timeline}
+                        placeholder={TO_BE_CONFIRMED_LABEL}
+                        onChange={(val) => {
+                          setBrief({ ...brief, timeline: val });
+                        }}
+                      />
+                      {timelineEmpty ? <ToBeConfirmedBox slotName="Timeline status" /> : null}
+                    </VStack>
+
+                    <VStack gap={2}>
+                      <TextArea
+                        label="Client responsibilities (one item per line)"
+                        rows={5}
+                        width="100%"
+                        value={responsibilitiesRaw}
+                        placeholder={TO_BE_CONFIRMED_LABEL}
+                        onChange={(nextRaw) => {
+                          setResponsibilitiesRaw(nextRaw);
+                          setBrief({
+                            ...brief,
+                            clientResponsibilities: parseEditableLines(nextRaw),
+                          });
+                        }}
+                      />
+                      {brief.clientResponsibilities.length === 0 ? (
+                        <ToBeConfirmedBox slotName="Client responsibilities status" />
+                      ) : null}
+                    </VStack>
+                  </VStack>
+                </BentoSectionCard>
+              </div>
+
+              <BentoSectionCard
+                tone="neutral"
+                title="Style & Other Notes"
+                description="Visual direction, revisions, hosting, domain, and sign-off details."
+                icon={<FileText size={18} aria-hidden="true" />}
+              >
+                <div className="bento-grid-2">
+                  <VStack gap={2}>
+                    <TextInput
+                      label="Style notes"
+                      width="100%"
+                      value={brief.styleNotes}
+                      placeholder={TO_BE_CONFIRMED_LABEL}
+                      onChange={(val) => {
+                        setBrief({ ...brief, styleNotes: val });
                       }}
                     />
-                  ) : null}
+                    {styleEmpty ? <ToBeConfirmedBox slotName="Style notes status" /> : null}
+                  </VStack>
+
+                  <VStack gap={2}>
+                    <TextArea
+                      label="Other notes: revisions, hosting, domain, sign-off (one item per line)"
+                      rows={3}
+                      width="100%"
+                      value={otherNotesRaw}
+                      placeholder={TO_BE_CONFIRMED_LABEL}
+                      onChange={(nextRaw) => {
+                        setOtherNotesRaw(nextRaw);
+                        setBrief({ ...brief, otherNotes: parseEditableLines(nextRaw) });
+                      }}
+                    />
+                    {brief.otherNotes.length === 0 ? (
+                      <ToBeConfirmedBox slotName="Other notes status" />
+                    ) : null}
+                  </VStack>
+                </div>
+
+                <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    label="Manage questions"
+                    icon={<HelpCircle size={15} aria-hidden="true" />}
+                    onClick={() => {
+                      setActiveTab('questions');
+                    }}
+                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    label="Save brief edits"
+                    isDisabled={busyAction !== null}
+                    isLoading={busyAction === 'save'}
+                  />
+                </HStack>
+              </BentoSectionCard>
+            </form>
+
+            {pendingChecklist.length > 0 ? (
+              <BentoSectionCard
+                tone="amber"
+                title="Still Unclear or Missing Before Quoting"
+                description="These checklist items still need confirmation from the client."
+                icon={<AlertTriangle size={18} aria-hidden="true" />}
+                headerRight={<Badge label={String(pendingChecklist.length)} variant="warning" />}
+              >
+                <List hasDividers edge="flush" density="compact">
+                  {pendingChecklist.map((item, idx) => (
+                    <ListItem
+                      key={`${item.label}-${String(idx)}`}
+                      label={item.label}
+                      startContent={<ChecklistStatusChip status={item.status} />}
+                    />
+                  ))}
+                </List>
+              </BentoSectionCard>
+            ) : null}
+          </motion.div>
+        ) : null}
+
+        {activeTab === 'questions' ? (
+          <motion.div
+            key="questions"
+            role="tabpanel"
+            aria-label="Questions"
+            className="flex flex-col gap-5"
+            {...panelMotion}
+          >
+            <BentoSectionCard
+              tone="amber"
+              title="Ranked Client Questions"
+              description="Questions affecting price or date are placed first. Select which ones to include in your copy or client link."
+              icon={<HelpCircle size={18} aria-hidden="true" />}
+              headerRight={
+                <HStack gap={2} wrap="wrap">
+                  <Badge
+                    label={`${String(selectedQuestionIndices.length)} / ${String(rankedQuestions.length)} selected`}
+                    variant="neutral"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    label="Create client link"
+                    icon={<Link2 size={15} aria-hidden="true" />}
+                    isDisabled={busyAction !== null || rankedQuestions.length === 0}
+                    isLoading={busyAction === 'client_link'}
+                    onClick={() => {
+                      void handleCreateClientLink();
+                    }}
+                  />
+                </HStack>
+              }
+            >
+              {rankedQuestions.length > MAX_CLIENT_LINK_QUESTIONS ? (
+                <Banner
+                  status="warning"
+                  title={`Only the first ${String(MAX_CLIENT_LINK_QUESTIONS)} selected questions will be included in the client link.`}
+                  collapsible={false}
+                />
+              ) : null}
+
+              {rankedQuestions.length === 0 ? (
+                <HStack gap={2} vAlign="center">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <Text color="secondary">
+                    No open client questions. Add one below if anything needs confirmation.
+                  </Text>
+                </HStack>
+              ) : (
+                <>
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      label="Select all"
+                      onClick={() => {
+                        setSelectedQuestionIndices(rankedQuestions.map((_, idx) => idx));
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      label="Clear selection"
+                      onClick={() => {
+                        setSelectedQuestionIndices([]);
+                      }}
+                    />
+                  </HStack>
+
+                  <List hasDividers listStyle="decimal" edge="flush">
+                    {rankedQuestions.map((q, idx) => {
+                      const checked = selectedQuestionIndices.includes(idx);
+                      return (
+                        <ListItem
+                          key={`${q.question}-${String(idx)}`}
+                          label={
+                            <CheckboxInput
+                              label={q.question}
+                              description={
+                                q.impactsPriceOrDate ? 'Affects price or date' : undefined
+                              }
+                              value={checked}
+                              onChange={() => {
+                                handleToggleQuestion(idx);
+                              }}
+                            />
+                          }
+                          endContent={
+                            q.impactsPriceOrDate ? (
+                              <Badge label="Price / Date" variant="warning" />
+                            ) : undefined
+                          }
+                        />
+                      );
+                    })}
+                  </List>
+                </>
+              )}
+            </BentoSectionCard>
+
+            <BentoSectionCard
+              tone="neutral"
+              title="Add Question"
+              description="Add a custom question to clarify scope, budget, assets, or deadline."
+              icon={<Plus size={18} aria-hidden="true" />}
+            >
+              <VStack gap={3}>
+                <TextInput
+                  label="Add question"
+                  value={customQuestionText}
+                  width="100%"
+                  placeholder="Ask the client to clarify a missing detail..."
+                  onChange={setCustomQuestionText}
+                  onEnter={handleAddQuestion}
+                />
+                <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                  <CheckboxInput
+                    label="Affects price or date"
+                    value={customQuestionPriceOrDate}
+                    onChange={setCustomQuestionPriceOrDate}
+                  />
+                  <Button
+                    type="button"
+                    label="Add question"
+                    variant="secondary"
+                    icon={<Plus size={15} aria-hidden="true" />}
+                    isDisabled={customQuestionText.trim().length === 0}
+                    onClick={handleAddQuestion}
+                  />
                 </HStack>
               </VStack>
-            </Card>
-          ) : null}
-        </VStack>
-      </Card>
+            </BentoSectionCard>
+          </motion.div>
+        ) : null}
 
-      <Card padding={4} aria-label="Original client request">
-        <VStack gap={3}>
-          <Heading level={3}>Original Request Text (Source Reference)</Heading>
-          <CodeBlock
-            code={analysis.originalText}
-            language="plaintext"
-            isWrapped
-            width="100%"
-            hasCopyButton
-            maxHeight={320}
-          />
-        </VStack>
-      </Card>
-    </VStack>
+        {activeTab === 'exports' ? (
+          <motion.div
+            key="exports"
+            role="tabpanel"
+            aria-label="Downloads & Share"
+            className="flex flex-col gap-5"
+            {...panelMotion}
+          >
+            {piiCheck.hasPii ? (
+              <Banner
+                status="warning"
+                role="status"
+                title={`Pre-flight PII check: detected ${String(piiCheck.totalMatches)} item(s)${piiSummaryText ? ` (${piiSummaryText})` : ''} in this brief.`}
+                collapsible={false}
+              >
+                <CheckboxInput
+                  label="Mask before exporting"
+                  value={preFlightMaskPii}
+                  onChange={setPreFlightMaskPii}
+                />
+              </Banner>
+            ) : null}
+
+            <BentoSectionCard
+              tone="neutral"
+              title="Download & Copy Brief"
+              description="Pick a ready-made format below. Every file is generated locally on this device."
+              icon={<Download size={18} aria-hidden="true" />}
+              headerRight={
+                <Badge
+                  label={audienceMode === 'client_safe' ? 'Client-Safe' : 'Internal Audit'}
+                  variant="neutral"
+                />
+              }
+            >
+              <div className="bento-grid-3">
+                <BentoActionTile
+                  title="Brief PDF"
+                  description="Structured scope summary with confirmed quotes and open questions."
+                  icon={<FileText size={22} aria-hidden="true" />}
+                  tone="violet"
+                  badgeText="PDF"
+                  ctaLabel="Export PDF (.pdf)"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_pdf'}
+                  onClick={() => {
+                    void handleExport('pdf', false);
+                  }}
+                />
+                <BentoActionTile
+                  title="Proposal PDF"
+                  description="Client-facing quotation layout with scope, timeline, and sign-off."
+                  icon={<Sparkles size={22} aria-hidden="true" />}
+                  tone="amber"
+                  badgeText="Quotation"
+                  ctaLabel="Export Proposal PDF"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_proposal_pdf'}
+                  onClick={() => {
+                    void handleExport('pdf', true);
+                  }}
+                />
+                <BentoActionTile
+                  title="Word DOCX"
+                  description="Editable document for Microsoft Word or Google Docs."
+                  icon={<FileDown size={22} aria-hidden="true" />}
+                  tone="blue"
+                  badgeText="DOCX"
+                  ctaLabel="Export DOCX (.docx)"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_docx'}
+                  onClick={() => {
+                    void handleExport('docx');
+                  }}
+                />
+                <BentoActionTile
+                  title="WhatsApp Template"
+                  description={`Ready-to-paste summary in ${whatsAppLang.toUpperCase()}${preFlightMaskPii ? ' (PII masked)' : ''}.`}
+                  icon={<MessageSquare size={22} aria-hidden="true" />}
+                  tone="green"
+                  badgeText={whatsAppLang.toUpperCase()}
+                  ctaLabel="Copy for WhatsApp"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'copy_whatsapp'}
+                  onClick={() => {
+                    void handleCopyForWhatsApp();
+                  }}
+                />
+                <BentoActionTile
+                  title="Markdown (.md)"
+                  description="Clean Markdown for Notion, GitHub, or docs."
+                  icon={<FileCode2 size={22} aria-hidden="true" />}
+                  tone="neutral"
+                  badgeText=".md"
+                  ctaLabel="Export Markdown (.md)"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_md'}
+                  onClick={() => {
+                    void handleExport('md');
+                  }}
+                />
+                <BentoActionTile
+                  title="Plain Text (.txt)"
+                  description="Universal text copy with selected client questions."
+                  icon={<FileType size={22} aria-hidden="true" />}
+                  tone="neutral"
+                  badgeText=".txt"
+                  ctaLabel="Export Text (.txt)"
+                  disabled={busyAction !== null}
+                  loading={busyAction === 'export_txt'}
+                  onClick={() => {
+                    void handleExport('txt');
+                  }}
+                />
+              </div>
+            </BentoSectionCard>
+
+            <BentoSectionCard
+              tone="neutral"
+              title="Export Options"
+              description={`Current mode: ${audienceMode === 'client_safe' ? 'Client-Safe' : 'Internal Audit'}${proposalMode ? ' · Proposal' : ''}${bilingualLang !== 'none' ? ` · EN+${bilingualLang.toUpperCase()}` : ''}${preFlightMaskPii ? ' · PII Masked' : ''}`}
+              icon={<ShieldAlert size={18} aria-hidden="true" />}
+            >
+              <VStack gap={4}>
+                <div className="bento-grid-3">
+                  <Selector
+                    label="Audience mode"
+                    options={AUDIENCE_MODE_OPTIONS}
+                    value={audienceMode}
+                    onChange={(val) => {
+                      if (val === 'client_safe' || val === 'internal_audit') {
+                        setAudienceMode(val);
+                      }
+                    }}
+                  />
+                  <Selector
+                    label="Bilingual second language"
+                    options={availableBilingualOptions}
+                    value={bilingualLang}
+                    onChange={(val) => {
+                      if (val === 'none' || val === 'ta' || val === 'hi') {
+                        setBilingualLang(val);
+                      }
+                    }}
+                  />
+                  <Selector
+                    label="WhatsApp language"
+                    options={availableWhatsAppOptions}
+                    value={whatsAppLang}
+                    onChange={(val) => {
+                      if (val === 'en' || val === 'ta' || val === 'hi') {
+                        setWhatsAppLang(val);
+                      }
+                    }}
+                  />
+                </div>
+
+                {!briefScripts.hasTamil && !briefScripts.hasHindi ? (
+                  <Text type="supporting" color="secondary">
+                    English only — Tamil or Hindi headings appear only when your project uses Tamil
+                    or Hindi.
+                  </Text>
+                ) : null}
+
+                <div className="bento-grid-2">
+                  <CheckboxInput
+                    label="Proposal / Quotation Summary mode"
+                    value={proposalMode}
+                    onChange={setProposalMode}
+                  />
+                  <CheckboxInput
+                    label="Quote-Provenance Appendix (last page)"
+                    value={includeProvenance}
+                    onChange={setIncludeProvenance}
+                  />
+                  <CheckboxInput
+                    label="Sign-Off Block & #q= Client Answer QR"
+                    value={includeSignOff}
+                    onChange={setIncludeSignOff}
+                  />
+                  <CheckboxInput
+                    label="Unresolved Risks / Not Included Box"
+                    value={includeRisksBox}
+                    onChange={setIncludeRisksBox}
+                  />
+                  <CheckboxInput
+                    label="Include Audit / Verification QR"
+                    value={includeQr}
+                    onChange={setIncludeQr}
+                  />
+                  <CheckboxInput
+                    label="Mask PII before exporting"
+                    value={preFlightMaskPii}
+                    onChange={setPreFlightMaskPii}
+                  />
+                </div>
+              </VStack>
+            </BentoSectionCard>
+
+            <ESignatureControls
+              value={eSignature}
+              onChange={setESignature}
+              defaultClientName={brief.clientLabel || project.client_label}
+            />
+
+            <BentoSectionCard
+              tone="blue"
+              title="Client Answer Link & QR Poster"
+              description="Questions are encoded directly after #. Nothing is uploaded or stored on a server."
+              icon={<Link2 size={18} aria-hidden="true" />}
+              headerRight={
+                <Button
+                  type="button"
+                  label="Create client link"
+                  variant="primary"
+                  icon={<Link2 size={15} aria-hidden="true" />}
+                  isDisabled={busyAction !== null || rankedQuestions.length === 0}
+                  isLoading={busyAction === 'client_link'}
+                  onClick={() => {
+                    void handleCreateClientLink();
+                  }}
+                />
+              }
+            >
+              {rankedQuestions.length > MAX_CLIENT_LINK_QUESTIONS ? (
+                <Banner
+                  status="warning"
+                  title={`Only the first ${String(MAX_CLIENT_LINK_QUESTIONS)} selected questions will be included in the client link.`}
+                  collapsible={false}
+                />
+              ) : null}
+
+              <ClientSharePanel
+                store={store}
+                project={project}
+                initialLink={clientLink}
+                projectTitle={brief.projectTitle}
+                clientName={
+                  eSignature.clientOrCompanyName.trim() || brief.clientLabel || project.client_label
+                }
+                freelancerName={eSignature.freelancerName.trim() || undefined}
+                companyName={readCoBrandingConfig().studioName.trim() || undefined}
+                onLinkUpdated={(updated) => {
+                  setClientLink({
+                    url: updated.url,
+                    questionCount: updated.questionCount,
+                    revision: updated.revision,
+                    privacyWarning: updated.privacyWarning,
+                  });
+                }}
+                onAnalyzeReplyWithAi={onAnalyzeReplyWithAi}
+                onNotify={(message, kind) => {
+                  if (kind === 'success') {
+                    setErrorMessage(null);
+                    setStatusMessage(message);
+                  } else {
+                    setStatusMessage(null);
+                    setErrorMessage(message);
+                  }
+                }}
+              />
+            </BentoSectionCard>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </section>
   );
 }

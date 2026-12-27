@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="510" viewBox="0 0 980 510">
+  <rect width="980" height="510" fill="#ffffff" />
+  
+  <style>
+    text { font-family: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace; fill: #000000; }
+    .title { font-size: 16px; font-weight: 700; }
+    .sub { font-size: 11px; fill: #333333; }
+    .box-t { font-size: 12px; font-weight: 700; }
+    .box-s { font-size: 10px; fill: #222222; }
+    .lbl { font-size: 10px; font-weight: 700; }
+    .rect { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+    .rect-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .group { fill: #fafafa; stroke: #000000; stroke-width: 1.5; stroke-dasharray: 7 4; }
+    .arrow { stroke: #000000; stroke-width: 1.5; fill: none; }
+    .diamond { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+  </style>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000" />
+    </marker>
+  </defs>
+
+  <text x="24" y="30" class="title">AS-BUILT FIG 8: Dexie Encrypted Data Model (briefora-db v1)</text>
+  <text x="24" y="48" class="sub">Generated directly from src/infra/store.ts (_enc = AES-256-GCM { iv, ciphertext })</text>
+
+  <!-- keyring -->
+  <rect x="24" y="76" width="210" height="96" class="rect" />
+  <text x="129" y="96" text-anchor="middle" class="box-t">keyring (separate table)</text>
+  <line x1="24" y1="104" x2="234" y2="104" stroke="#000" />
+  <text x="34" y="122" class="box-s">PK project_id : string</text>
+  <text x="34" y="138" class="box-s">   key : CryptoKey (non-ext)</text>
+  <text x="34" y="154" class="box-s">   created_at : number</text>
+
+  <!-- projects -->
+  <rect x="280" y="76" width="246" height="148" class="rect" />
+  <text x="403" y="96" text-anchor="middle" class="box-t">projects</text>
+  <line x1="280" y1="104" x2="526" y2="104" stroke="#000" />
+  <text x="290" y="122" class="box-s">PK id : string (+__general_chats__)</text>
+  <text x="290" y="138" class="box-s">   name_enc, client_label_enc</text>
+  <text x="290" y="154" class="box-s">   currency_enc</text>
+  <text x="290" y="170" class="box-s">   language : SupportedLanguage</text>
+  <text x="290" y="186" class="box-s">   hourly_rate, revision_rounds</text>
+  <text x="290" y="202" class="box-s">   extra_round_fee, created_at</text>
+
+  <!-- styleProfile -->
+  <rect x="610" y="76" width="340" height="148" class="rect-dash" />
+  <text x="780" y="96" text-anchor="middle" class="box-t">styleProfile (device-wide, unlinked)</text>
+  <line x1="610" y1="104" x2="950" y2="104" stroke="#000" />
+  <text x="620" y="122" class="box-s">PK id : 'device'</text>
+  <text x="620" y="138" class="box-s">   tone, reply_length, rounding</text>
+  <text x="620" y="154" class="box-s">   language, revision_text, updated_at</text>
+  <text x="620" y="170" class="box-s">   edit_signals { shorter, longer,</text>
+  <text x="620" y="186" class="box-s">     more_formal, more_friendly,</text>
+  <text x="620" y="202" class="box-s">     total_edits }</text>
+
+  <!-- requests -->
+  <rect x="24" y="256" width="220" height="114" class="rect" />
+  <text x="134" y="276" text-anchor="middle" class="box-t">requests</text>
+  <line x1="24" y1="284" x2="244" y2="284" stroke="#000" />
+  <text x="34" y="302" class="box-s">PK id : string</text>
+  <text x="34" y="318" class="box-s">FK project_id : string</text>
+  <text x="34" y="334" class="box-s">   source_type, created_at</text>
+  <text x="34" y="350" class="box-s">   masked_text_enc, original_text_enc?</text>
+
+  <!-- claims -->
+  <rect x="268" y="256" width="234" height="156" class="rect" />
+  <text x="385" y="276" text-anchor="middle" class="box-t">claims</text>
+  <line x1="268" y1="284" x2="502" y2="284" stroke="#000" />
+  <text x="278" y="302" class="box-s">PK id : string</text>
+  <text x="278" y="318" class="box-s">FK request_id, project_id</text>
+  <text x="278" y="334" class="box-s">   point_enc, reason_enc, quote_enc</text>
+  <text x="278" y="350" class="box-s">   label : Confirmed|Unclear|Missing</text>
+  <text x="278" y="366" class="box-s">   span_start, span_end, match_type</text>
+  <text x="278" y="382" class="box-s">   confidence (number|null), slot?</text>
+  <text x="278" y="398" class="box-s">   created_at : number</text>
+
+  <!-- snapshots -->
+  <rect x="526" y="256" width="206" height="114" class="rect" />
+  <text x="629" y="276" text-anchor="middle" class="box-t">snapshots</text>
+  <line x1="526" y1="284" x2="732" y2="284" stroke="#000" />
+  <text x="536" y="302" class="box-s">PK id : string</text>
+  <text x="536" y="318" class="box-s">FK project_id : string</text>
+  <text x="536" y="334" class="box-s">   version, source, created_at</text>
+  <text x="536" y="350" class="box-s">   claims_json_enc</text>
+
+  <!-- changeRequests -->
+  <rect x="756" y="256" width="194" height="148" class="rect" />
+  <text x="853" y="276" text-anchor="middle" class="box-t">changeRequests</text>
+  <line x1="756" y1="284" x2="950" y2="284" stroke="#000" />
+  <text x="766" y="302" class="box-s">PK id : string</text>
+  <text x="766" y="318" class="box-s">FK project_id : string</text>
+  <text x="766" y="334" class="box-s">   verdict, hours_est, amount</text>
+  <text x="766" y="350" class="box-s">   status, paid, created_at</text>
+  <text x="766" y="366" class="box-s">   quote_enc, item_enc</text>
+  <text x="766" y="382" class="box-s">   reason_enc, order_text_enc</text>
+
+  <!-- auditEvents -->
+  <rect x="24" y="424" width="926" height="68" class="rect" />
+  <text x="40" y="446" class="box-t">auditEvents</text>
+  <text x="150" y="446" class="box-s">PK id | FK project_id | type (12 values incl. chat_copied_to_project) | detail_enc | created_at</text>
+  <text x="40" y="470" class="box-s">Events: project_created, snapshot_created, claim_dropped, claim_downgraded, scope_checked, change_order_drafted,</text>
+  <text x="40" y="484" class="box-s">change_accepted, change_rejected, client_link_created, client_reply_applied, unplanned_work_logged, chat_copied_to_project</text>
+
+  <!-- Relations -->
+  <line x1="234" y1="124" x2="280" y2="124" class="arrow" marker-end="url(#arr)" />
+  <text x="257" y="116" text-anchor="middle" class="box-s">1:1</text>
+
+  <path d="M 330 224 L 330 240 L 134 240 L 134 256" class="arrow" marker-end="url(#arr)" />
+  <line x1="385" y1="224" x2="385" y2="256" class="arrow" marker-end="url(#arr)" />
+  <path d="M 445 224 L 445 240 L 629 240 L 629 256" class="arrow" marker-end="url(#arr)" />
+  <path d="M 490 224 L 490 240 L 853 240 L 853 256" class="arrow" marker-end="url(#arr)" />
+  <line x1="244" y1="312" x2="268" y2="312" class="arrow" marker-end="url(#arr)" />
+</svg>

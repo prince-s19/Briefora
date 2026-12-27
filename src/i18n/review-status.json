@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "status": "needs-native-review",
+  "note": "All 68 Tamil (ta.json) and 68 Hindi (hi.json) UI strings are drafted to remove TODO(i18n) fallbacks and require review by native speakers before claiming verified localisation (ASK_USER.md Q-009).",
+  "languages": {
+    "en": {
+      "status": "reviewed",
+      "keysCount": 68
+    },
+    "ta": {
+      "status": "needs-native-review",
+      "keysCount": 68
+    },
+    "hi": {
+      "status": "needs-native-review",
+      "keysCount": 68
+    }
+  }
+}
