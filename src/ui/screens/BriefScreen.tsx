@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -63,6 +63,11 @@ import {
   respondToStyleProposal,
   type StyleUpdateProposal,
 } from '@/services/style';
+import {
+  ActionFeedbackPopup,
+  type ActionFeedbackKind,
+  type ActionFeedbackState,
+} from '@/ui/components/ActionFeedbackPopup';
 import { AnalysisInsightsCard } from '@/ui/components/AnalysisInsightsCard';
 import {
   BentoActionTile,
@@ -515,6 +520,20 @@ export function BriefScreen({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [feedbackPopup, setFeedbackPopup] = useState<ActionFeedbackState | null>(null);
+
+  function showActionFeedback(kind: ActionFeedbackKind, title: string, subtitle?: string): void {
+    setFeedbackPopup({
+      id: Date.now() + Math.random(),
+      kind,
+      title,
+      ...(subtitle !== undefined ? { subtitle } : {}),
+    });
+  }
+
+  const dismissFeedback = useCallback(() => {
+    setFeedbackPopup(null);
+  }, []);
 
   // Export options (#1–#12)
   const [audienceMode, setAudienceMode] = useState<ExportAudienceMode>(
@@ -836,8 +855,12 @@ export function BriefScreen({
         clientLink?.url,
       );
       await writeTextToClipboard(waText);
-      setStatusMessage(
-        `Copied WhatsApp brief (${whatsAppLang.toUpperCase()})${preFlightMaskPii ? ' with private info masked' : ''}.`,
+      const maskedNote = preFlightMaskPii ? ' (private info masked)' : '';
+      setStatusMessage(`Copied WhatsApp brief (${whatsAppLang.toUpperCase()})${maskedNote}.`);
+      showActionFeedback(
+        'copy',
+        'Copied to Clipboard!',
+        `WhatsApp message (${whatsAppLang.toUpperCase()})${maskedNote} is ready to paste.`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to copy WhatsApp brief.');
@@ -899,6 +922,11 @@ export function BriefScreen({
       const text = formatBriefAndQuestionsText(brief, selectedQuestionIndices);
       await writeTextToClipboard(text);
       setStatusMessage('Brief and questions copied to clipboard.');
+      showActionFeedback(
+        'copy',
+        'Copied to Clipboard!',
+        'Brief and selected questions are ready to paste.',
+      );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to copy brief.');
     } finally {
@@ -927,18 +955,33 @@ export function BriefScreen({
         await onExportBrief(format, brief, exportOptions);
         const label = proposalModeOverride === true ? 'Proposal PDF' : format.toUpperCase();
         setStatusMessage(`Exported brief as ${label}.`);
+        showActionFeedback(
+          'download',
+          `${label} Downloaded!`,
+          'Your file has been saved to your device.',
+        );
         return;
       }
       if (format === 'md') {
         const md = formatBriefMarkdown(brief);
         triggerTextDownload(`${brief.projectTitle || 'brief'}.md`, md, 'text/markdown');
         setStatusMessage('Downloaded brief Markdown (.md).');
+        showActionFeedback(
+          'download',
+          'Markdown Downloaded!',
+          'Your .md brief file has been saved to your device.',
+        );
         return;
       }
       if (format === 'txt') {
         const txt = formatBriefAndQuestionsText(brief, selectedQuestionIndices);
         triggerTextDownload(`${brief.projectTitle || 'brief'}.txt`, txt, 'text/plain');
         setStatusMessage('Downloaded brief text (.txt).');
+        showActionFeedback(
+          'download',
+          'Text File Downloaded!',
+          'Your .txt brief file has been saved to your device.',
+        );
         return;
       }
       setErrorMessage(`${format.toUpperCase()} export handler is not configured.`);
@@ -996,6 +1039,11 @@ export function BriefScreen({
       setActiveTab('exports');
       setStatusMessage(
         `Client link created for ${pluralize(created.questionCount, 'question')}. No server storage used.`,
+      );
+      showActionFeedback(
+        'link',
+        'Client Link Ready!',
+        `Private form link created for ${pluralize(created.questionCount, 'question')}.`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to create client link.');
@@ -1500,7 +1548,7 @@ export function BriefScreen({
                 />
               }
             >
-              <div className="bento-grid-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <BentoActionTile
                   title="PDF Brief"
                   description="Clean, printable scope brief with quote checks."
@@ -2234,6 +2282,12 @@ export function BriefScreen({
                   if (kind === 'success') {
                     setErrorMessage(null);
                     setStatusMessage(message);
+                    const lower = message.toLowerCase();
+                    if (lower.includes('download')) {
+                      showActionFeedback('download', 'Downloaded!', message);
+                    } else if (lower.includes('copi')) {
+                      showActionFeedback('copy', 'Copied to Clipboard!', message);
+                    }
                   } else {
                     setStatusMessage(null);
                     setErrorMessage(message);
@@ -2244,6 +2298,8 @@ export function BriefScreen({
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      <ActionFeedbackPopup feedback={feedbackPopup} onDismiss={dismissFeedback} />
     </section>
   );
 }
