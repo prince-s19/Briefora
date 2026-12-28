@@ -1275,7 +1275,6 @@ export function RequestScreen({
                 ? 'Listening… speak your client request'
                 : 'Paste a client request, attach a file, or dictate…'
             }
-            status={composerError !== null ? { type: 'error', message: composerError } : undefined}
             drawer={composerDrawer}
             headerActions={
               <HStack gap={1} vAlign="center">
@@ -1356,6 +1355,19 @@ export function RequestScreen({
           />
         </VoiceBeam>
       </BorderBeam>
+      {composerError !== null ? (
+        <Banner
+          status="error"
+          role="alert"
+          title={composerError}
+          isDismissable
+          dismissLabel="Dismiss request error"
+          onDismiss={() => {
+            setComposerError(null);
+          }}
+          collapsible={false}
+        />
+      ) : null}
     </VStack>
   );
 

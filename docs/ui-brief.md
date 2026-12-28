@@ -45,6 +45,7 @@ Governing blueprint sections: `BP §1`, `§5`, `§6`, `§8.2`, `§18.1`, `§19`,
 - **Tablet (`640–1024 px`):** Two columns — project/item list on the left, active request/review/brief on the right.
 - **Desktop (`> 1024 px`):** Three columns — projects sidebar, original text with highlighted quote spans, and review/brief/checklist panel, with keyboard shortcuts for copy, next item, and label filter.
 - On coarse-pointer devices, interactive controls have hit areas at least `44 × 44` CSS pixels without changing the approved visual design.
+- Request-composer validation errors have an accessible dismiss control; dismissing an error preserves the current draft.
 
 ---
 
