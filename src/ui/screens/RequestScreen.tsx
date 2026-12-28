@@ -786,7 +786,9 @@ export function RequestScreen({
         }
       }
     }, 120);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const dictation = useVoiceDictation({

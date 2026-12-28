@@ -82,13 +82,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 50px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
-  background: var(--color-background-muted, #f3f3f3);
+  background: transparent;
 }
 
 .briefora-phone-nav-slot.is-selected {
+  width: 56px;
+  height: 50px;
   background: var(--color-background-muted, #ececec);
 }
 
@@ -118,6 +120,11 @@
 }
 
 :where(html[data-theme='dark'], html[data-color-scheme='dark']) .briefora-phone-nav-slot {
+  background: transparent;
+}
+
+:where(html[data-theme='dark'], html[data-color-scheme='dark'])
+  .briefora-phone-nav-slot.is-selected {
   background: #1b1b1b;
 }
 

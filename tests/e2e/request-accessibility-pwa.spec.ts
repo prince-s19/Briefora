@@ -313,8 +313,8 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
             const button = slot.querySelector('button');
             const buttonRect = button?.getBoundingClientRect();
             return (
-              slotRect.height >= 48 &&
-              slotRect.width > slotRect.height &&
+              slotRect.height >= 44 &&
+              slotRect.width >= 44 &&
               buttonRect !== undefined &&
               buttonRect.width >= 44 &&
               buttonRect.height >= 44 &&
