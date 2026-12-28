@@ -767,6 +767,28 @@ export function RequestScreen({
     draftRef.current = draft;
   }, [draft]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const workspace = document.querySelector<HTMLElement>(
+        'section[aria-label^="Chat workspace"]',
+      );
+      if (!workspace) {
+        return;
+      }
+      for (const element of Array.from(workspace.querySelectorAll<HTMLElement>('div'))) {
+        const style = window.getComputedStyle(element);
+        if (
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          element.scrollHeight >= element.clientHeight
+        ) {
+          element.scrollTo({ top: 0, behavior: 'instant' });
+          break;
+        }
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const dictation = useVoiceDictation({
     lang: speechLang,
     getBaseText: () => draftRef.current,
