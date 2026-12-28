@@ -26,8 +26,15 @@ describe('Phase 4 Input Guard & Export Filenames (FX-11, FX-13)', () => {
     const shortNoise = validateClientRequestText('hello there');
     expect(shortNoise.isValidRequest).toBe(false);
 
+    const sixWordSmallTalk = validateClientRequestText('ok thanks see you tomorrow bro');
+    expect(sixWordSmallTalk.isValidRequest).toBe(false);
+    expect(sixWordSmallTalk.notice).toContain("doesn't look like a client request");
+
     const shortValid = validateClientRequestText('Need website budget 15k');
     expect(shortValid.isValidRequest).toBe(true);
+
+    expect(validateClientRequestText('Need help with my project').isValidRequest).toBe(true);
+    expect(validateClientRequestText('Can you build something?').isValidRequest).toBe(true);
 
     const bakery = validateClientRequestText(
       'Need a modern website quickly for my bakery. Homepage and contact page at least.',

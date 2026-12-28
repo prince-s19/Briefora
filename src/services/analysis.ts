@@ -125,6 +125,7 @@ export interface AnalyzeRequestParams {
   clientNames?: string[];
   aiEnabled?: boolean;
   scoreConfidence?: boolean;
+  confirmNoActionableDetails?: boolean;
   core?: AnalysisCorePort;
   aiOptions?: AiClientOptions;
   confidenceOptions?: ConfidenceClientOptions;
@@ -142,6 +143,13 @@ export interface AnalyzeRequestResult {
   claims: GatedClaim[];
   dropLog: VerifierDropLogEntry[];
   brief: ComposedBriefDocument;
+}
+
+export class NoActionableDetailsError extends Error {
+  constructor() {
+    super('No actionable details were found in the request.');
+    this.name = 'NoActionableDetailsError';
+  }
 }
 
 const PROMPT_CACHE_VERSION = 'review-v1-temp0';
@@ -520,6 +528,12 @@ export async function analyzeRequest(
 
   // F08: Quote-or-Drop verification on device (against original text)
   const { verified, dropLog } = core.verifyQuotes(candidatePoints, originalText, project.language);
+  const hasActionableDetails = verified.some(
+    (claim) => claim.label !== 'Missing' && claim.quote.trim().length > 0,
+  );
+  if (!hasActionableDetails && params.confirmNoActionableDetails !== true) {
+    throw new NoActionableDetailsError();
+  }
 
   // F10: Confidence scoring & gating (BP §11.1)
   const shouldScore = aiEnabled && (params.scoreConfidence ?? true);

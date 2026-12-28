@@ -41,6 +41,16 @@
   }
 }
 
+@media (pointer: coarse) {
+  #root :is(button, [role='button'], [role='tab'], [role='menuitem']) {
+    min-block-size: 44px;
+  }
+
+  #root :is(button[aria-label], [role='button'][aria-label]) {
+    min-inline-size: 44px;
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Landing page Framer Glossy Button (Stark monochrome specular layers)       */
 /* Scoped strictly to LandingScreen — zero effect on other app pages.         */

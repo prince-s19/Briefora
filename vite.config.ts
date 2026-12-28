@@ -200,12 +200,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,json,webp}'],
           // Keep PNG/dark-favicon fallback files on disk and served over HTTP without bloating SW precache.
-          globIgnores: [
-            'assets/brand/*.png',
-            'assets/fonts/*.ttf',
-            'favicon-dark-*.png',
-            'site-dark.webmanifest',
-          ],
+          globIgnores: ['assets/brand/*.png', 'assets/fonts/*.ttf', 'favicon-dark-*.png'],
           skipWaiting: true,
           clientsClaim: true,
         },
