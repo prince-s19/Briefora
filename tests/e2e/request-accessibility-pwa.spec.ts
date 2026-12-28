@@ -27,6 +27,26 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     await expect(page.getByRole('button', { name: 'Open Brief' })).toHaveCount(0);
   });
 
+  test('dismisses the request guard error without clearing the draft', async ({ page }) => {
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem('briefora_product_tour_seen_v1', '1');
+    });
+    await page.goto('/#/chat');
+
+    const input = page.getByRole('textbox', { name: 'Message input' });
+    await input.fill('ok thanks see you tomorrow bro');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+    const requestError = page
+      .getByRole('alert')
+      .filter({ hasText: /doesn't look like a client request yet/i });
+    await expect(requestError).toBeVisible();
+    await page.getByRole('button', { name: 'Dismiss request error' }).click();
+
+    await expect(requestError).toHaveCount(0);
+    await expect(input).toContainText('ok thanks see you tomorrow bro');
+  });
+
   test('asks before saving a vague empty analysis and creates questions only after confirmation', async ({
     page,
   }) => {
