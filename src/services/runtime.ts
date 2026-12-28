@@ -293,12 +293,25 @@ export async function exportChangeOrderPdf(
 }
 
 function sanitizeFilenameBase(title: string): string {
-  const cleaned = title
-    .trim()
+  const trimmed = title.trim();
+  if (/^(?:general chats|unsaved chat|independent)$/i.test(trimmed)) {
+    return 'project-brief';
+  }
+  const cleaned = trimmed
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return cleaned.length > 0 ? cleaned : 'briefora-brief';
+  return cleaned.length > 0 ? cleaned : 'project-brief';
+}
+
+function formatFilenameDate(isoOrDate?: string | number | Date): string {
+  const d = isoOrDate === undefined ? new Date() : new Date(isoOrDate);
+  const ts = d.getTime();
+  const safe = Number.isFinite(ts) ? d : new Date();
+  const yyyy = String(safe.getFullYear());
+  const mm = String(safe.getMonth() + 1).padStart(2, '0');
+  const dd = String(safe.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 /**
@@ -311,10 +324,15 @@ export async function exportBriefDocument(
   options?: Partial<ExportDocumentOptions>,
 ): Promise<ExportedBriefFile> {
   const baseName = sanitizeFilenameBase(brief.projectTitle);
+  const kind = options?.proposalMode ? 'proposal' : 'brief';
+  const versionSuffix =
+    options?.snapshotVersion !== undefined ? `-v${String(options.snapshotVersion)}` : '-v1';
+  const dateSuffix = formatFilenameDate(options?.generatedAtIso);
+  const fileStem = `${baseName}-${kind}${versionSuffix}-${dateSuffix}`;
 
   if (format === 'md') {
     return {
-      filename: `${baseName}.md`,
+      filename: `${fileStem}.md`,
       mimeType: 'text/markdown;charset=utf-8',
       content: exportBriefToMarkdown(brief, options),
     };
@@ -322,7 +340,7 @@ export async function exportBriefDocument(
 
   if (format === 'txt') {
     return {
-      filename: `${baseName}.txt`,
+      filename: `${fileStem}.txt`,
       mimeType: 'text/plain;charset=utf-8',
       content: exportBriefToPlainText(brief, options),
     };
@@ -331,7 +349,7 @@ export async function exportBriefDocument(
   if (format === 'docx') {
     const bytes = await exportBriefToDocx(brief, hooks, options);
     return {
-      filename: `${baseName}.docx`,
+      filename: `${fileStem}.docx`,
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       content: bytes,
     };
@@ -339,7 +357,7 @@ export async function exportBriefDocument(
 
   const bytes = await exportBriefToPdf(brief, hooks, options);
   return {
-    filename: `${baseName}.pdf`,
+    filename: `${fileStem}.pdf`,
     mimeType: 'application/pdf',
     content: bytes,
   };

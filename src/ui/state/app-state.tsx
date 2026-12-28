@@ -83,20 +83,95 @@ export interface AppShellState {
   error: string | null;
 }
 
+export const LAST_ROUTE_STORAGE_KEY = 'briefora:last-route';
+
+export interface ParsedHashRoute {
+  screen: AppScreen;
+  projectId: string | null;
+  isDeepLink: boolean;
+}
+
+const PROJECT_SCREEN_SLUG_MAP: Record<string, AppScreen> = {
+  chat: 'request',
+  history: 'chat_history',
+  review: 'review',
+  brief: 'brief',
+  changes: 'changes',
+  client: 'client_link',
+};
+
+const GLOBAL_SCREEN_HASH_MAP: Partial<Record<AppScreen, string>> = {
+  landing: '#/',
+  request: '#/chat',
+  chat_history: '#/history',
+  review: '#/review',
+  brief: '#/brief',
+  client_link: '#/client',
+  projects: '#/projects',
+  share: '#/share',
+  settings: '#/settings',
+};
+
+const PROJECT_SCREEN_SUFFIX_MAP: Partial<Record<AppScreen, string>> = {
+  project_home: '',
+  request: '/chat',
+  chat_history: '/history',
+  review: '/review',
+  brief: '/brief',
+  changes: '/changes',
+  client_link: '/client',
+};
+
+export function parseHashRoute(hash: string): ParsedHashRoute {
+  const trimmed = hash.trim();
+  const fragment = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
+  if (fragment.startsWith('q=')) {
+    return { screen: 'client_link', projectId: null, isDeepLink: true };
+  }
+  if (fragment.startsWith('share=')) {
+    return { screen: 'share', projectId: null, isDeepLink: true };
+  }
+
+  const cleanPath = fragment.replace(/^\/+|\/+$/g, '');
+  if (!cleanPath) {
+    return { screen: 'landing', projectId: null, isDeepLink: false };
+  }
+
+  const parts = cleanPath.split('/');
+  if (parts[0] === 'p' && parts[1]) {
+    const projectId = decodeURIComponent(parts[1]);
+    const sub = parts[2] ? PROJECT_SCREEN_SLUG_MAP[parts[2]] : 'project_home';
+    return { screen: sub ?? 'project_home', projectId, isDeepLink: false };
+  }
+
+  const globalMatch = (Object.entries(GLOBAL_SCREEN_HASH_MAP) as [AppScreen, string][]).find(
+    ([, h]) => h.replace(/^#\/?/, '') === cleanPath,
+  );
+  if (globalMatch) {
+    return { screen: globalMatch[0], projectId: null, isDeepLink: false };
+  }
+
+  return { screen: 'landing', projectId: null, isDeepLink: false };
+}
+
+export function buildHashForRoute(
+  screen: AppScreen,
+  projectId: string | null,
+  isInsideProject: boolean,
+): string {
+  if (isInsideProject && projectId && screen in PROJECT_SCREEN_SUFFIX_MAP) {
+    const suffix = PROJECT_SCREEN_SUFFIX_MAP[screen] ?? '';
+    return `#/p/${encodeURIComponent(projectId)}${suffix}`;
+  }
+  return GLOBAL_SCREEN_HASH_MAP[screen] ?? '#/';
+}
+
 /**
  * Determines the starting screen from the URL `#` fragment (Fig 7 `#q=...`, Fig 9 `#share=...`).
  * Defaults to `'landing'` when no direct link fragment is present (docs/ui-brief.md §2).
  */
 export function deriveInitialScreenFromHash(hash: string): AppScreen {
-  const trimmed = hash.trim();
-  const fragment = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
-  if (fragment.startsWith('q=')) {
-    return 'client_link';
-  }
-  if (fragment.startsWith('share=')) {
-    return 'share';
-  }
-  return 'landing';
+  return parseHashRoute(hash).screen;
 }
 
 export function createInitialAppState(initialOnline = true, initialHash = ''): AppShellState {
@@ -379,15 +454,64 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
         if (cancelled) {
           return;
         }
+
+        const rawHash = typeof window !== 'undefined' ? window.location.hash : '';
+        let route = parseHashRoute(rawHash);
+        if (
+          !route.isDeepLink &&
+          (!rawHash || rawHash === '#' || rawHash === '#/') &&
+          typeof window !== 'undefined'
+        ) {
+          try {
+            const saved = window.localStorage.getItem(LAST_ROUTE_STORAGE_KEY);
+            if (saved && saved !== '#/' && saved !== '#') {
+              const savedRoute = parseHashRoute(saved);
+              if (savedRoute.screen !== 'landing') {
+                route = savedRoute;
+                window.history.replaceState(null, '', saved);
+              }
+            }
+          } catch {
+            // Ignore localStorage restrictions
+          }
+        }
+
+        if (route.projectId) {
+          const targetProj = projects.find((p) => p.id === route.projectId) ?? null;
+          if (targetProj) {
+            await switchProject(store, targetProj.id);
+            const restored = await hydrateLatestAnalysisForProject(targetProj);
+            setState((prev) => ({
+              ...prev,
+              projects,
+              generalProject,
+              activeProjectId: targetProj.id,
+              activeProject: targetProj,
+              isInsideProject: true,
+              screen: route.screen,
+              latestAnalysis: restored,
+              uiLanguage: profile.language,
+              loading: false,
+              error: null,
+            }));
+            return;
+          }
+        }
+
+        const restoredGeneral =
+          !route.isDeepLink && (route.screen === 'review' || route.screen === 'brief')
+            ? await hydrateLatestAnalysisForProject(generalProject)
+            : null;
+
         setState((prev) => ({
           ...prev,
           projects,
           generalProject,
-          // Start outside any project (independent mode) so projects never leak into global chat.
           activeProjectId: null,
           activeProject: null,
           isInsideProject: false,
-          latestAnalysis: null,
+          screen: route.isDeepLink ? prev.screen : route.screen,
+          latestAnalysis: restoredGeneral,
           uiLanguage: profile.language,
           loading: false,
           error: null,
@@ -405,7 +529,70 @@ export function useBrieforaAppState(storeOverride?: BrieforaStore): UseBrieforaA
     return () => {
       cancelled = true;
     };
-  }, [store]);
+  }, [store, hydrateLatestAnalysisForProject]);
+
+  // Sync URL hash & last-route persistence for Back/Forward & Reload support (FX-09)
+  const isApplyingHashRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || state.loading) return;
+    const currentHash = window.location.hash;
+    if (currentHash.startsWith('#q=') || currentHash.startsWith('#share=')) return;
+    if (isApplyingHashRef.current) {
+      isApplyingHashRef.current = false;
+      return;
+    }
+    const targetHash = buildHashForRoute(
+      state.screen,
+      state.activeProjectId,
+      state.isInsideProject,
+    );
+    if (currentHash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+    try {
+      window.localStorage.setItem(LAST_ROUTE_STORAGE_KEY, targetHash);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [state.loading, state.screen, state.activeProjectId, state.isInsideProject]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      const parsed = parseHashRoute(window.location.hash);
+      if (parsed.isDeepLink) return;
+      isApplyingHashRef.current = true;
+      if (parsed.projectId) {
+        const target = state.projects.find((p) => p.id === parsed.projectId);
+        if (target) {
+          void (async () => {
+            await switchProject(store, target.id);
+            const restored = await hydrateLatestAnalysisForProject(target);
+            setState((prev) => ({
+              ...prev,
+              activeProjectId: target.id,
+              activeProject: target,
+              isInsideProject: true,
+              screen: parsed.screen,
+              latestAnalysis: restored,
+            }));
+          })();
+          return;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        ...(parsed.projectId
+          ? {}
+          : { isInsideProject: false, activeProject: null, activeProjectId: null }),
+        screen: parsed.screen,
+      }));
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, [store, state.projects, hydrateLatestAnalysisForProject]);
 
   const selectProject = useCallback(
     async (projectId: string) => {

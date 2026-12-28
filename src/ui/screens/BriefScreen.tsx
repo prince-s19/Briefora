@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { getBriefStatus } from '@/core';
 import {
   AlertCircle,
   AlertTriangle,
@@ -128,19 +129,53 @@ export interface BriefScreenProps {
  * Pure helper: initializes editable brief state from Confirmed claims only,
  * preserving "To be confirmed" for missing/unclear slots (BP §9.1, §20.2).
  */
-export function createInitialBriefState(brief: ComposedBriefView): ComposedBriefView {
+export function createInitialBriefState(
+  brief: ComposedBriefView,
+  claims?: readonly AnalyzeRequestResult['claims'][number][],
+): ComposedBriefView {
+  const status = claims ? getBriefStatus(claims) : null;
+  const derivedScope =
+    brief.scopeConfirmed.length > 0
+      ? [...brief.scopeConfirmed]
+      : status
+        ? status.fields
+            .filter(
+              (f) =>
+                (f.id === 'pages' || f.id === 'features') &&
+                f.status === 'Confirmed' &&
+                Boolean(f.value),
+            )
+            .map((f) => `${f.value ?? f.label}${f.quote ? ` ("${f.quote}")` : ''}`)
+        : [];
+  const derivedPayment =
+    brief.paymentConfirmed.length > 0
+      ? [...brief.paymentConfirmed]
+      : status
+        ? status.fields
+            .filter(
+              (f) =>
+                (f.id === 'budget_amount' ||
+                  f.id === 'budget_currency' ||
+                  f.id === 'payment_advance' ||
+                  f.id === 'payment_balance') &&
+                f.status === 'Confirmed' &&
+                Boolean(f.value),
+            )
+            .map((f) => `${f.value ?? f.label}${f.quote ? ` ("${f.quote}")` : ''}`)
+        : [];
+
   return {
     projectTitle: brief.projectTitle,
     clientLabel: brief.clientLabel,
-    scopeConfirmed: [...brief.scopeConfirmed],
-    paymentConfirmed: [...brief.paymentConfirmed],
+    scopeConfirmed: derivedScope,
+    paymentConfirmed: derivedPayment,
     timeline: brief.timeline.trim().length > 0 ? brief.timeline : TO_BE_CONFIRMED_LABEL,
     clientResponsibilities: [...brief.clientResponsibilities],
     styleNotes: brief.styleNotes.trim().length > 0 ? brief.styleNotes : TO_BE_CONFIRMED_LABEL,
     otherNotes: [...brief.otherNotes],
     checklist: brief.checklist.map((item) => ({ ...item })),
     questions: brief.questions.map((q) => ({ ...q })),
-    readiness: brief.readiness,
+    readiness: status ? status.readiness : brief.readiness,
   };
 }
 
@@ -495,13 +530,17 @@ export function BriefScreen({
   const reduceMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<BriefTabId>('overview');
   const [brief, setBrief] = useState<ComposedBriefView | null>(() =>
-    analysis ? createInitialBriefState(analysis.brief) : null,
+    analysis ? createInitialBriefState(analysis.brief, analysis.claims) : null,
   );
   const [scopeRaw, setScopeRaw] = useState<string>(() =>
-    analysis ? analysis.brief.scopeConfirmed.join('\n') : '',
+    analysis
+      ? createInitialBriefState(analysis.brief, analysis.claims).scopeConfirmed.join('\n')
+      : '',
   );
   const [paymentRaw, setPaymentRaw] = useState<string>(() =>
-    analysis ? analysis.brief.paymentConfirmed.join('\n') : '',
+    analysis
+      ? createInitialBriefState(analysis.brief, analysis.claims).paymentConfirmed.join('\n')
+      : '',
   );
   const [responsibilitiesRaw, setResponsibilitiesRaw] = useState<string>(() =>
     analysis ? analysis.brief.clientResponsibilities.join('\n') : '',
@@ -592,7 +631,7 @@ export function BriefScreen({
       return;
     }
 
-    const initial = createInitialBriefState(analysis.brief);
+    const initial = createInitialBriefState(analysis.brief, analysis.claims);
     const ranked = getRankedQuestions(initial.questions);
     const normalized: ComposedBriefView = { ...initial, questions: ranked };
     setBrief(normalized);
@@ -783,6 +822,13 @@ export function BriefScreen({
     return {
       audienceMode,
       proposalMode,
+      freelancerTerms: {
+        currency: project.currency,
+        hourlyRate: project.hourly_rate,
+        includedRevisions: project.revision_rounds,
+        extraRoundFee: project.extra_round_fee,
+        source: 'default',
+      },
       bilingualLang: effectiveBilingualLang,
       includeProvenance,
       includeSignOff,
@@ -1470,6 +1516,24 @@ export function BriefScreen({
                 ) : null}
               </BentoSectionCard>
             </div>
+
+            <BentoSectionCard
+              tone="neutral"
+              title="Your terms (not from client)"
+              description="These come from your project rate and revision settings, not the client's message."
+              icon={<FileText size={18} aria-hidden="true" />}
+            >
+              <HStack gap={2} wrap="wrap" vAlign="center">
+                <Badge
+                  label={`Your default: ${project.currency} ${String(project.hourly_rate)}/hr`}
+                  variant="neutral"
+                />
+                <Badge
+                  label={`Your default: ${String(project.revision_rounds)} included revisions`}
+                  variant="neutral"
+                />
+              </HStack>
+            </BentoSectionCard>
 
             {hasSecondaryNotes ? (
               <BentoSectionCard

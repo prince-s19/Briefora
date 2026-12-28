@@ -244,7 +244,7 @@ const CONFIDENCE_BUCKET_LABEL: Record<ConfidenceGateDecision, string> = {
   auto_apply: 'High score (0.80+): Verified and applied',
   quick_check: 'Medium score (0.50–0.79): Quick check (accept or change)',
   manual_decision: 'Low score (<0.50): Manual decision required before brief',
-  unscored: 'Not scored offline (local quote check only)',
+  unscored: 'Score unavailable (quote check active)',
 };
 
 const QUOTE_CHECK_INFOTIP =
@@ -609,7 +609,7 @@ export function ReviewScreen({
               <Token
                 size="sm"
                 color="gray"
-                label={`Not scored offline: ${String(bucketGroups.unscored.length)}`}
+                label={`Score unavailable: ${String(bucketGroups.unscored.length)}`}
               />
             </HStack>
 

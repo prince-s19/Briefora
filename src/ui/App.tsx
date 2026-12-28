@@ -42,10 +42,11 @@ import { ThemeToggle, useThemeMode, useThemePreset } from '@/ui/components/Theme
 import { Tour, useTour, type TourStep } from '@/components/ui/product-tour';
 import {
   createDefaultAnalysisCorePort,
+  reconstructAnalysisResult,
   type AnalyzeRequestResult,
   type VerifiedCoreClaim,
 } from '@/services/analysis';
-import { copyChatToProject } from '@/services/project';
+import { copyChatToProject, loadProjectHistory } from '@/services/project';
 import {
   copyTextToClipboard,
   downloadFileInBrowser,
@@ -746,8 +747,11 @@ export function App() {
     };
   }, [state.loading, state.screen, state.projects.length, tour]);
 
-  const activeTourSteps =
+  const baseTourSteps =
     tourMode === 'full' ? BRIEFORA_FULL_TOUR_STEPS : BRIEFORA_WELCOME_TOUR_STEPS;
+  const activeTourSteps = isPhone
+    ? baseTourSteps.filter((step) => !step.target || !SIDEBAR_TOUR_TARGETS.has(step.target))
+    : baseTourSteps;
   const activeTourTarget = tour.open ? activeTourSteps[tour.index]?.target : undefined;
 
   useEffect(() => {
@@ -756,28 +760,7 @@ export function App() {
     }
     const needsSidebar =
       activeTourTarget !== undefined && SIDEBAR_TOUR_TARGETS.has(activeTourTarget);
-    if (isPhone) {
-      setIsMobileMenuOpen(needsSidebar);
-      if (
-        needsSidebar &&
-        (activeTourTarget === '#tour-nav-client-link' ||
-          activeTourTarget === '#tour-nav-share' ||
-          activeTourTarget === '#tour-nav-settings' ||
-          activeTourTarget === '#tour-nav-tour')
-      ) {
-        const timer = window.setTimeout(() => {
-          const trigger = document.querySelector<HTMLButtonElement>(
-            'dialog.astryx-mobile-nav[open] button[aria-expanded="false"]',
-          );
-          if (trigger && trigger.textContent.includes('Tools & Settings')) {
-            trigger.click();
-          }
-        }, 120);
-        return () => {
-          window.clearTimeout(timer);
-        };
-      }
-    } else if (needsSidebar) {
+    if (!isPhone && needsSidebar) {
       setIsSideNavCollapsed(false);
     }
     return undefined;
@@ -1425,7 +1408,20 @@ export function App() {
           isStandalone={isStandaloneClientForm}
           analysis={state.latestAnalysis}
           onReplyApplied={() => {
-            void refreshActiveProject();
+            void (async () => {
+              await refreshActiveProject();
+              if (state.activeProject) {
+                const history = await loadProjectHistory(store, state.activeProject.id);
+                const latestReq = history.requests[0];
+                if (latestReq) {
+                  const claims = history.claimsByRequest[latestReq.id] ?? [];
+                  const snap = history.snapshots[0] ?? null;
+                  setLatestAnalysis(
+                    reconstructAnalysisResult(state.activeProject, latestReq, claims, snap),
+                  );
+                }
+              }
+            })();
           }}
           onAnalyzeReplyWithAi={handleAnalyzeReplyWithAi}
           onNotify={(message, kind) => {

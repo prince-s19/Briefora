@@ -124,7 +124,109 @@ function cleanOptionalOptions(options: string[] | undefined): string[] | undefin
  * Pure helper that derives sensible clickable quick-reply options for any clarification
  * question so clients always have fast choices alongside the free-text response box.
  */
-export function deriveQuestionOptions(questionText: string): string[] {
+function extractRelativeDateCue(doubtPhrase?: string): string | null {
+  if (!doubtPhrase) return null;
+  const match = doubtPhrase.match(
+    /\b((?:before|by|around|after|for|on)\s+(?:diwali|christmas|new year|eid|pongal|holi|next week|next month|month end|[a-z]+day))\b/i,
+  );
+  return match?.[1] ? match[1].trim() : null;
+}
+
+export function deriveQuestionOptions(
+  questionText: string,
+  slot?: string,
+  doubtPhrase?: string,
+): string[] {
+  const normalizedSlot = slot?.trim().toLowerCase();
+
+  if (normalizedSlot === 'sign_off') {
+    return [
+      'Me (I will approve directly)',
+      'Someone else (my manager / founder)',
+      'A team will review together',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'hosting') {
+    return [
+      'I already have hosting',
+      'Need you to set up hosting',
+      'Free tier / static hosting is fine',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'domain') {
+    return [
+      'I already own the domain',
+      'I need to buy a new domain',
+      'Please help me pick & connect one',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'deadline') {
+    const cue = extractRelativeDateCue(doubtPhrase);
+    const cueLabel = cue ? `${cue.charAt(0).toUpperCase()}${cue.slice(1)} (exact date?)` : null;
+    return [
+      ...(cueLabel ? [cueLabel] : []),
+      'Within 2 weeks',
+      'Within 1 month',
+      'Flexible timeline',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'currency') {
+    return [
+      'INR (₹) — Under ₹15,000',
+      'INR (₹) — ₹15,000 – ₹40,000',
+      'USD ($) — Please quote',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'payment_trigger') {
+    return [
+      '50% upfront, 50% on delivery',
+      '40% upfront, 30% midpoint, 30% launch',
+      'Milestone-based payments',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'revisions') {
+    return [
+      '1 round of revisions',
+      '2 rounds of revisions',
+      '3 rounds of revisions',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'content_owner') {
+    return [
+      'I will provide all text & images',
+      'I have a logo; need help with copy/images',
+      'Please handle content & stock images',
+      "I'm not sure yet",
+    ];
+  }
+
+  if (normalizedSlot === 'pages') {
+    return ['1 page (landing page)', '3–5 pages', '6–10 pages', "I'm not sure yet"];
+  }
+
+  if (normalizedSlot === 'features') {
+    return [
+      'Contact form / WhatsApp button',
+      'Online payments / checkout',
+      'User login / admin dashboard',
+      "I'm not sure yet",
+    ];
+  }
+
   const lower = questionText.toLowerCase();
 
   if (/\b(what kind|what type|which type)\b.*\b(website|site|app|store|platform)\b/.test(lower)) {

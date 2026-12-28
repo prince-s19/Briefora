@@ -444,24 +444,65 @@ export async function applyClientReply(
   const nextVersion = (latestSnapshot?.version ?? 0) + 1;
   const existingClaims = latestSnapshot?.claims ?? [];
 
-  const answerClaims: SnapshotClaimEntry[] = decoded.data.answers.map((ans) => ({
-    id: generateId(),
-    point: `${ans.question} -> ${ans.answer}`,
-    label: 'Confirmed',
-    quote: ans.answer,
-    reason: `Confirmed by client reply (${new Date(decoded.data.answeredAt).toISOString()})`,
-    ...(ans.slot !== undefined ? { slot: ans.slot as SnapshotClaimEntry['slot'] } : {}),
-    match_type: 'exact',
-    confidence: 1,
-  }));
+  const answerClaims: SnapshotClaimEntry[] = decoded.data.answers.map((ans) => {
+    const isUnsure = /^(?:i'?m\s+)?not\s+sure(?:\s+yet)?$/i.test(ans.answer.trim());
+    return {
+      id: generateId(),
+      point: `${ans.question} -> ${ans.answer}`,
+      label: isUnsure ? 'Unclear' : 'Confirmed',
+      quote: ans.answer,
+      reason: isUnsure
+        ? `Client marked unsure (${new Date(decoded.data.answeredAt).toISOString()})`
+        : `Confirmed by client reply (${new Date(decoded.data.answeredAt).toISOString()})`,
+      ...(ans.slot !== undefined ? { slot: ans.slot as SnapshotClaimEntry['slot'] } : {}),
+      match_type: isUnsure ? 'none' : 'exact',
+      confidence: isUnsure ? 0.5 : 1,
+    };
+  });
+
+  // Replace/update matching slot claims in the snapshot & latest request so counts and open questions update immediately (FX-04).
+  const answeredBySlot = new Map<string, SnapshotClaimEntry>();
+  for (const ac of answerClaims) {
+    if (ac.slot) answeredBySlot.set(ac.slot, ac);
+  }
+  const mergedSnapshotClaims: SnapshotClaimEntry[] = [
+    ...existingClaims.filter((c) => !c.slot || !answeredBySlot.has(c.slot)),
+    ...answerClaims,
+  ];
 
   const snapshot = await store.saveSnapshot({
     id: generateId(),
     project_id: project.id,
     version: nextVersion,
     source: 'client_reply',
-    claims: [...existingClaims, ...answerClaims],
+    claims: mergedSnapshotClaims,
   });
+
+  const requests = await store.listRequests(project.id);
+  const latestReq = requests[0];
+  if (latestReq) {
+    const existingReqClaims = await store.listClaims(project.id, latestReq.id);
+    const nowMs = Date.now();
+    const updatedClaims = [
+      ...existingReqClaims.filter((c) => !c.slot || !answeredBySlot.has(c.slot)),
+      ...answerClaims.map((ac) => ({
+        id: ac.id,
+        request_id: latestReq.id,
+        project_id: project.id,
+        point: ac.point,
+        label: ac.label,
+        reason: ac.reason,
+        quote: ac.quote,
+        span_start: 0,
+        span_end: ac.quote.length,
+        match_type: ac.match_type,
+        confidence: ac.confidence,
+        ...(ac.slot !== undefined ? { slot: ac.slot } : {}),
+        created_at: nowMs,
+      })),
+    ];
+    await store.saveClaims(updatedClaims);
+  }
 
   // Fig 7 step 8: save an audit event for each answer
   for (const ans of decoded.data.answers) {

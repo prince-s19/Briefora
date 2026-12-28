@@ -20,6 +20,7 @@ import {
   useChatStreamScroll,
   type ChatToolCallItem,
 } from '@astryxdesign/core/Chat';
+import { validateClientRequestText } from '@/core';
 import { useVoiceDictation } from '@/ui/hooks/useVoiceDictation';
 import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 import { EditPromptBubble } from '@/components/ui/edit-prompt-bubble';
@@ -870,6 +871,16 @@ export function RequestScreen({
       setComposerError('Paste a client request, dictate by voice, or attach a file.');
       return;
     }
+    if (pendingBinaryFile === null) {
+      const guard = validateClientRequestText(trimmed);
+      if (!guard.isValidRequest) {
+        setComposerError(
+          guard.notice ??
+            "This doesn't look like a client request yet. Paste the message your client sent you, or try a sample.",
+        );
+        return;
+      }
+    }
     if (isAnalyzing || isParsingFile) {
       return;
     }
@@ -1319,15 +1330,26 @@ export function RequestScreen({
               <Text type="supporting" color="secondary" maxLines={2}>
                 {starter.summary}
               </Text>
-              <Button
-                label="Try sample"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setDraft(starter.text);
-                  setComposerError(null);
-                }}
-              />
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Button
+                  label="Try sample"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setComposerError(null);
+                    void handleSendMessage(starter.text);
+                  }}
+                />
+                <Button
+                  label="Edit"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setDraft(starter.text);
+                    setComposerError(null);
+                  }}
+                />
+              </HStack>
             </VStack>
           </Card>
         ))}

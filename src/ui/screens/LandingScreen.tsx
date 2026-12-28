@@ -165,7 +165,7 @@ const WORKFLOW_STEPS = [
     index: '01',
     title: 'Paste, upload, or dictate',
     description:
-      'Drop a WhatsApp export, email, PDF, DOCX, Slack JSON, or voice note. Phone numbers, emails, and IDs are masked on your device before any optional AI check.',
+      'Drop a WhatsApp export, email, PDF, DOCX, or voice note. Phone numbers, emails, and IDs are masked on your device before any optional AI check.',
   },
   {
     index: '02',
@@ -287,9 +287,9 @@ const CAPABILITIES = [
   {
     id: 'multilingual',
     icon: 'info' as IconProps['icon'],
-    title: 'Five Supported Languages',
+    title: 'Multilingual Request Detection',
     description:
-      'Script detection and romanised spelling variants for English, Tamil, Tanglish, Hindi, and Hinglish requests.',
+      'Understands English, Tamil, Tanglish, Hindi, and Hinglish client messages with romanised spelling variants.',
   },
   {
     id: 'style',

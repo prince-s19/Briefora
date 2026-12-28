@@ -148,14 +148,28 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         injectRegister: false,
         manifest: {
+          id: '/',
           name: 'Briefora',
           short_name: 'Briefora',
           description:
             'Turn messy client requests into verified briefs with Confirmed, Unclear, and Missing points.',
           start_url: '/',
           display: 'standalone',
-          theme_color: '#000000',
+          categories: ['business', 'productivity'],
+          theme_color: '#ffffff',
           background_color: '#ffffff',
+          shortcuts: [
+            {
+              name: 'New Chat',
+              short_name: 'Chat',
+              url: '/#/chat',
+            },
+            {
+              name: 'All Projects',
+              short_name: 'Projects',
+              url: '/#/projects',
+            },
+          ],
           icons: [
             {
               src: '/favicon-192.png',
@@ -164,10 +178,22 @@ export default defineConfig(({ mode }) => {
               purpose: 'any',
             },
             {
+              src: '/favicon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
               src: '/favicon-512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
+            },
+            {
+              src: '/favicon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
             },
           ],
         },

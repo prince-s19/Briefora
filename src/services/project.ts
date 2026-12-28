@@ -423,6 +423,29 @@ export async function copyChatToProject(
         )
       : [];
 
+  if (savedClaims.length > 0) {
+    const existingSnapshots = await store.listSnapshots(targetProjectId);
+    if (existingSnapshots.length === 0) {
+      await store.saveSnapshot({
+        id: generateId(),
+        project_id: targetProjectId,
+        version: 1,
+        source: 'initial',
+        claims: savedClaims.map((c) => ({
+          id: c.id,
+          point: c.point,
+          label: c.label,
+          quote: c.quote,
+          reason: c.reason,
+          ...(c.slot !== undefined ? { slot: c.slot } : {}),
+          match_type: c.match_type,
+          confidence: c.confidence,
+        })),
+        created_at: createdAt,
+      });
+    }
+  }
+
   await store.saveAuditEvent({
     id: generateId(),
     project_id: targetProjectId,

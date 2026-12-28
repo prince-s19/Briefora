@@ -144,6 +144,25 @@ export interface AnalyzeRequestResult {
   brief: ComposedBriefDocument;
 }
 
+const PROMPT_CACHE_VERSION = 'review-v1-temp0';
+const aiCandidateCache = new Map<string, ExtractedPoint[]>();
+
+async function computeAnalysisCacheKey(
+  maskedText: string,
+  language: SupportedLanguage,
+): Promise<string> {
+  const normalized = maskedText.replace(/\s+/g, ' ').trim().toLowerCase();
+  const input = `${PROMPT_CACHE_VERSION}|${language}|${normalized}`;
+  if (typeof globalThis.crypto.subtle !== 'undefined') {
+    const bytes = new TextEncoder().encode(input);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return input;
+}
+
 function generateId(): string {
   if (
     typeof globalThis.crypto !== 'undefined' &&
@@ -450,34 +469,45 @@ export async function analyzeRequest(
   let candidatePoints: ExtractedPoint[] = [];
 
   if (aiEnabled) {
-    const [styleProfile, projectMemory] = await Promise.all([
-      getPromptStyleProfile(store),
-      retrieveProjectMemory(store, project.id, maskedText, 5),
-    ]);
-    // Fig 1 / AGENTS.md §4.1: mask all outbound project memory before leaving the browser
-    const maskedMemory = maskOutboundMemoryItems(projectMemory, (t) => core.maskPersonalData(t));
-
-    const aiRes = await callReviewAi(
-      {
-        maskedText,
-        language: project.language,
-        styleProfile,
-        ...(maskedMemory.length > 0 ? { projectMemory: maskedMemory } : {}),
-      },
-      params.aiOptions,
-    );
-
-    if (aiRes.ok) {
+    const cacheKey = await computeAnalysisCacheKey(maskedText, project.language);
+    const cachedPoints = aiCandidateCache.get(cacheKey);
+    if (cachedPoints) {
       aiUsed = true;
-      candidatePoints = aiRes.output.points;
+      candidatePoints = cachedPoints.map((p) => ({ ...p }));
     } else {
-      aiFallbackStatus = aiRes.status;
-      aiNotice = aiRes.message;
-      candidatePoints = core.labelPoints(
-        core.extractPoints(segments, project.language, false),
-        project.language,
-        originalText,
+      const [styleProfile, projectMemory] = await Promise.all([
+        getPromptStyleProfile(store),
+        retrieveProjectMemory(store, project.id, maskedText, 5),
+      ]);
+      // Fig 1 / AGENTS.md §4.1: mask all outbound project memory before leaving the browser
+      const maskedMemory = maskOutboundMemoryItems(projectMemory, (t) => core.maskPersonalData(t));
+
+      const aiRes = await callReviewAi(
+        {
+          maskedText,
+          language: project.language,
+          styleProfile,
+          ...(maskedMemory.length > 0 ? { projectMemory: maskedMemory } : {}),
+        },
+        params.aiOptions,
       );
+
+      if (aiRes.ok) {
+        aiUsed = true;
+        candidatePoints = aiRes.output.points;
+        aiCandidateCache.set(
+          cacheKey,
+          candidatePoints.map((p) => ({ ...p })),
+        );
+      } else {
+        aiFallbackStatus = aiRes.status;
+        aiNotice = aiRes.message;
+        candidatePoints = core.labelPoints(
+          core.extractPoints(segments, project.language, false),
+          project.language,
+          originalText,
+        );
+      }
     }
   } else {
     aiNotice = 'AI disabled by user; running in rule-only mode.';

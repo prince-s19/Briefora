@@ -203,13 +203,13 @@ describe('runtime bridge, app shell state, Projects, and Settings workflows', ()
     };
 
     const mdFile = await exportBriefDocument('md', brief);
-    expect(mdFile.filename).toBe('bakery-website.md');
+    expect(mdFile.filename).toMatch(/^bakery-website-brief-v1-\d{4}-\d{2}-\d{2}\.md$/);
     expect(typeof mdFile.content === 'string' && mdFile.content).toContain(
       '# Project Brief: Bakery Website',
     );
 
     const txtFile = await exportBriefDocument('txt', brief);
-    expect(txtFile.filename).toBe('bakery-website.txt');
+    expect(txtFile.filename).toMatch(/^bakery-website-brief-v1-\d{4}-\d{2}-\d{2}\.txt$/);
     expect(typeof txtFile.content === 'string' && txtFile.content).toContain('CONFIRMED SCOPE:');
 
     await expect(exportBriefDocument('docx', brief)).rejects.toBeInstanceOf(

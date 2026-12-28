@@ -1,12 +1,7 @@
-import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Card } from '@astryxdesign/core/Card';
-import { Divider } from '@astryxdesign/core/Divider';
 import { InfoTip } from '@astryxdesign/core/InfoTip';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { DonutChart, type DonutChartSegment } from '@/components/ui/donut-chart';
-import { ThermalDial } from '@/components/ui/thermal-dial';
 import { pluralize } from '@/ui/components/BentoKit';
 
 export interface AnalysisInsightsCardProps {
@@ -20,66 +15,37 @@ export interface AnalysisInsightsCardProps {
 }
 
 /**
- * Clean Meta Astryx analysis card pairing:
- * - Interactive Donut Chart (Confirmed / Unclear / Missing breakdown)
- * - ONE live Thermal Dial automatically turning & shifting color (Low -> Medium -> High)
+ * Single compact segmented readiness bar (UX-02):
+ * Displays one canonical percentage and proportional green / amber / neutral segments
+ * without duplicate charts or conflicting percentages.
  */
 export function AnalysisInsightsCard({
-  title = 'Quote Check Breakdown',
+  title = 'Readiness Summary',
   subtitle,
   confirmed,
   unclear,
   missing,
-  compact = false,
   denominatorLabel,
 }: AnalysisInsightsCardProps) {
-  const [hovered, setHovered] = useState<DonutChartSegment | null>(null);
-
   const total = confirmed + unclear + missing;
   const confirmedPct = total === 0 ? 0 : Math.round((confirmed / total) * 100);
   const isChecklistContext =
     denominatorLabel !== undefined
       ? denominatorLabel.toLowerCase().includes('checklist')
       : (subtitle?.toLowerCase().includes('checklist') ?? false);
-  const resolvedSubtitle =
-    subtitle ??
-    (total === 0
-      ? 'Add a client request to see how many points are backed by an exact quote.'
-      : `${String(confirmed)} of ${pluralize(total, 'point')} backed by an exact quote.`);
 
-  const chartData = useMemo<DonutChartSegment[]>(
-    () => [
-      { value: confirmed, color: '#16a34a', label: 'Confirmed' },
-      { value: unclear, color: '#d97706', label: 'Unclear' },
-      { value: missing, color: '#dc2626', label: 'Missing' },
-    ],
-    [confirmed, unclear, missing],
-  );
-
-  const displayLabel = hovered?.label ?? 'Total Points';
-  const displayValue = hovered ? hovered.value : total;
-  const displayPct = hovered
-    ? total === 0
-      ? 0
-      : Math.round((hovered.value / total) * 100)
-    : confirmedPct;
-
-  const levelText =
+  const summaryLine =
     total === 0
-      ? 'No points yet'
-      : confirmedPct < 35
-        ? 'Low — clarify missing details'
-        : confirmedPct < 70
-          ? 'Medium — review unclear points'
-          : 'High — ready to quote';
+      ? 'Add a client request to see what is confirmed and what needs detail.'
+      : `${String(confirmed)} of ${pluralize(total, 'detail')} confirmed · ${String(unclear)} need detail · ${String(missing)} not mentioned`;
 
-  const dialUnitPhrase = isChecklistContext
-    ? `${pluralize(total, 'checklist item')} ready`
-    : `${pluralize(total, 'point')} backed by an exact quote`;
+  const confirmedWidth = total === 0 ? 0 : (confirmed / total) * 100;
+  const unclearWidth = total === 0 ? 0 : (unclear / total) * 100;
+  const missingWidth = Math.max(0, 100 - confirmedWidth - unclearWidth);
 
   return (
     <Card padding={4} variant="default">
-      <VStack gap={4} width="100%">
+      <VStack gap={3} width="100%">
         <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
           <VStack gap={0.5}>
             <HStack gap={1.5} vAlign="center">
@@ -89,82 +55,69 @@ export function AnalysisInsightsCard({
                 label={`About ${title}`}
                 content={
                   isChecklistContext
-                    ? `Shows how many deliverables checklist items are confirmed (${String(confirmed)} of ${String(total)}).`
-                    : `Shows how many extracted points are backed by an exact quote or 95%+ match (${String(confirmed)} of ${String(total)}).`
+                    ? `Shows how many checklist details are confirmed (${String(confirmed)} of ${String(total)}).`
+                    : `Shows how many details are confirmed with quotes (${String(confirmed)} of ${String(total)}).`
                 }
               />
             </HStack>
             <Text type="supporting" color="secondary">
-              {resolvedSubtitle}
+              {subtitle ?? summaryLine}
             </Text>
           </VStack>
-          <HStack gap={3} wrap="wrap">
-            {chartData.map((seg) => (
-              <HStack key={seg.label} gap={1.5} vAlign="center">
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '9999px',
-                    backgroundColor: seg.color,
-                    display: 'inline-block',
-                  }}
-                />
-                <Text type="supporting" color="secondary">
-                  {seg.label}: <strong>{seg.value}</strong>
-                </Text>
-              </HStack>
-            ))}
-          </HStack>
+
+          <Text weight="semibold" className="tabular-nums">
+            {String(confirmedPct)}% ready
+          </Text>
         </HStack>
 
-        <Divider />
-
-        <div className="flex flex-wrap items-center justify-around gap-8 py-2">
-          <div className="flex flex-col items-center">
-            <DonutChart
-              data={chartData}
-              totalValue={Math.max(1, total)}
-              size={compact ? 176 : 204}
-              strokeWidth={compact ? 19 : 22}
-              onSegmentHover={setHovered}
-              centerContent={
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={displayLabel}
-                    initial={{ opacity: 0, scale: 0.92 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.92 }}
-                    transition={{ duration: 0.16 }}
-                    className="flex flex-col items-center justify-center"
-                  >
-                    <span className="text-[11px] font-medium text-secondary">{displayLabel}</span>
-                    <span className="text-3xl font-bold tabular-nums leading-tight">
-                      {displayValue}
-                    </span>
-                    <span className="text-[11px] tabular-nums text-secondary">
-                      {hovered
-                        ? `${String(displayPct)}%`
-                        : `${String(displayPct)}% ${isChecklistContext ? 'ready' : 'quoted'}`}
-                    </span>
-                  </motion.div>
-                </AnimatePresence>
-              }
-            />
-          </div>
-
-          <ThermalDial
-            value={confirmedPct}
-            size={compact ? 210 : 244}
-            sublabel={
-              total === 0
-                ? isChecklistContext
-                  ? '0 of 0 checklist items ready'
-                  : '0 of 0 points backed by an exact quote'
-                : `${String(confirmed)} of ${dialUnitPhrase} · ${levelText}`
-            }
-          />
+        <div
+          className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface"
+          role="img"
+          aria-label={summaryLine}
+        >
+          {confirmedWidth > 0 ? (
+            <div style={{ width: `${String(confirmedWidth)}%`, backgroundColor: '#16a34a' }} />
+          ) : null}
+          {unclearWidth > 0 ? (
+            <div style={{ width: `${String(unclearWidth)}%`, backgroundColor: '#d97706' }} />
+          ) : null}
+          {missingWidth > 0 ? (
+            <div style={{ width: `${String(missingWidth)}%`, backgroundColor: '#cbd5e1' }} />
+          ) : null}
         </div>
+
+        <HStack gap={3} wrap="wrap">
+          <HStack gap={1.5} vAlign="center">
+            <span
+              className="inline-block size-2 rounded-full"
+              style={{ backgroundColor: '#16a34a' }}
+              aria-hidden="true"
+            />
+            <Text type="supporting" color="secondary">
+              Confirmed: <strong>{confirmed}</strong>
+            </Text>
+          </HStack>
+          <HStack gap={1.5} vAlign="center">
+            <span
+              className="inline-block size-2 rounded-full"
+              style={{ backgroundColor: '#d97706' }}
+              aria-hidden="true"
+            />
+            <Text type="supporting" color="secondary">
+              Needs detail: <strong>{unclear}</strong>
+            </Text>
+          </HStack>
+          <HStack gap={1.5} vAlign="center">
+            <span
+              className="inline-block size-2 rounded-full"
+              style={{ backgroundColor: '#94a3b8' }}
+              aria-hidden="true"
+            />
+            <Text type="supporting" color="secondary">
+              Not mentioned: <strong>{missing}</strong>
+            </Text>
+          </HStack>
+        </HStack>
       </VStack>
     </Card>
   );

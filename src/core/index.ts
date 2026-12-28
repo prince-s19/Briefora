@@ -9,6 +9,8 @@ export * from './label';
 export * from './extract';
 export * from './verify';
 export * from './brief';
+export * from './brief-status';
+export * from './intake/request-guard';
 export * from './questions';
 export * from './scope';
 

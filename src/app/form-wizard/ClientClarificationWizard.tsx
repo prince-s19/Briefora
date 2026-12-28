@@ -75,11 +75,46 @@ function formatCombinedAnswer(selectedOptions: string[], customNote: string): st
 }
 
 function getQuestionHelperText(slot: string | undefined, questionText: string): string {
-  const haystack = `${slot ?? ''} ${questionText}`.toLowerCase();
+  const s = slot?.trim().toLowerCase();
+  if (s === 'sign_off') {
+    return 'Let us know who gives final approval so nothing stalls near launch.';
+  }
+  if (s === 'hosting') {
+    return 'Tell us whether you already have hosting or want us to set it up for you.';
+  }
+  if (s === 'domain') {
+    return 'Let us know if you already own a web address (like yourbakery.in) or need one.';
+  }
+  if (s === 'deadline') {
+    return 'A rough target is completely fine — pick an option below or write your preferred date.';
+  }
+  if (s === 'currency' || s === 'payment_trigger') {
+    return 'Share a comfortable budget/currency or payment split, or let us know if you want a quote first.';
+  }
+  if (s === 'content_owner') {
+    return 'Let us know whether you have text, logo, and photos ready or would like help creating them.';
+  }
+  if (s === 'revisions') {
+    return 'Helps keep expectations aligned — pick how many feedback rounds work best.';
+  }
+  if (s === 'pages' || s === 'features') {
+    return 'Plain English is great — pick any options that fit or describe your must-haves.';
+  }
+
+  const haystack = questionText.toLowerCase();
+  if (/sign[- ]?off|approve|approval/.test(haystack)) {
+    return 'Let us know who gives final approval so nothing stalls near launch.';
+  }
+  if (/host|hosting|server/.test(haystack)) {
+    return 'Tell us whether you already have hosting or want us to set it up for you.';
+  }
+  if (/domain|url|dns/.test(haystack)) {
+    return 'Let us know if you already own a web address or need a new one.';
+  }
   if (/deadline|date|timeline|launch|when|delivery/.test(haystack)) {
     return 'A rough target is completely fine — pick an option below or write your preferred date.';
   }
-  if (/budget|price|cost|pay|advance|rate|deposit/.test(haystack)) {
+  if (/budget|price|cost|pay|advance|rate|deposit|currency/.test(haystack)) {
     return 'Share a comfortable range or let us know if you would like a quote first.';
   }
   if (/logo|brand|image|photo|content|copy|text|asset/.test(haystack)) {
@@ -98,7 +133,7 @@ function getQuestionOptions(question: ClientQuestionItem): string[] {
   if (question.options && question.options.length > 0) {
     return question.options.map((opt) => opt.trim()).filter((opt) => opt.length > 0);
   }
-  return deriveQuestionOptions(question.text);
+  return deriveQuestionOptions(question.text, question.slot, question.doubtPhrase);
 }
 
 function hasPrefilledContext(payload: ClientLinkPayload): boolean {
@@ -466,10 +501,10 @@ export function ClientClarificationWizard({
             <VStack gap={5} width="100%">
               <VStack gap={2}>
                 <HStack gap={2} vAlign="center" wrap="wrap">
-                  <Badge label={`Question ${String(step + 1)}`} variant="neutral" />
-                  {activeQuestion.slot ? (
-                    <Badge label={activeQuestion.slot.replace(/_/g, ' ')} variant="info" />
-                  ) : null}
+                  <Badge
+                    label={`Question ${String(step + 1)} of ${String(totalQuestions)}`}
+                    variant="neutral"
+                  />
                 </HStack>
 
                 <Heading level={2} textWrap="pretty" style={{ color: '#111827', lineHeight: 1.3 }}>
@@ -738,8 +773,8 @@ export function ClientClarificationWizard({
         {!isNarrow ? (
           <Text type="supporting" style={{ color: '#6B7280', whiteSpace: 'nowrap' }}>
             {isReviewStep
-              ? `Step ${String(totalQuestions + 1)} of ${String(totalQuestions + 1)} · Review`
-              : `Step ${String(step + 1)} of ${String(totalQuestions + 1)}`}
+              ? 'Review & send'
+              : `Question ${String(step + 1)} of ${String(totalQuestions)}`}
           </Text>
         ) : null}
 

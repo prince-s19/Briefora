@@ -1,3 +1,4 @@
+import type { FreelancerTermsSnapshot } from './brief-status';
 import { maskPersonalData } from './mask';
 
 /**
@@ -103,6 +104,7 @@ export interface ExportDocumentOptions {
   signatureImageDataUrl?: string;
   includeVerifiedSeal?: boolean;
   generatedAtIso?: string;
+  freelancerTerms?: FreelancerTermsSnapshot;
 }
 
 export const DEFAULT_EXPORT_DOCUMENT_OPTIONS: ExportDocumentOptions = {
@@ -369,11 +371,14 @@ export function buildWhatsAppBriefTemplate(
   }
 
   const copy = WHATSAPP_STRINGS[lang];
-  const title = brief.projectTitle.trim() || copy.toBeConfirmed;
+  const rawTitle = brief.projectTitle.trim();
+  const title =
+    rawTitle.length > 0 && !/^(?:general chats|unsaved chat)$/i.test(rawTitle)
+      ? rawTitle
+      : 'Project brief';
+  const rawClient = brief.clientLabel?.trim() ?? '';
   const clientSuffix =
-    brief.clientLabel !== undefined && brief.clientLabel.trim().length > 0
-      ? ` (${brief.clientLabel.trim()})`
-      : '';
+    rawClient.length > 0 && !/^independent$/i.test(rawClient) ? ` (${rawClient})` : '';
 
   const confirmedLines: string[] = [];
   const scopeItems = cleanNonEmptyStrings(brief.scopeConfirmed);
@@ -399,7 +404,8 @@ export function buildWhatsAppBriefTemplate(
   const nonEmptyQuestions = brief.questions.filter((q) => q.question.trim().length > 0);
   if (nonEmptyQuestions.length > 0) {
     nonEmptyQuestions.forEach((q, idx) => {
-      questionLines.push(`${String(idx + 1)}. ${q.question.trim()}`);
+      const cleanQ = q.question.replace(/\s*\(affects price or date\)/gi, '').trim();
+      questionLines.push(`${String(idx + 1)}. ${cleanQ}`);
     });
   } else {
     questionLines.push(`- ${copy.noQuestions}`);

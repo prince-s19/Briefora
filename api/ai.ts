@@ -24,7 +24,7 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview';
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 9_000;
 export const DEFAULT_TOTAL_UPSTREAM_BUDGET_MS = 14_000;
-export const ANALYSIS_TEMPERATURE = 0.1;
+export const ANALYSIS_TEMPERATURE = 0;
 export const REPLY_TEMPERATURE = 0.5;
 
 export type AiTask = AiRequest['task'];

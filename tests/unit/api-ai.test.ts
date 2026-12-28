@@ -95,7 +95,7 @@ describe('POST /api/ai (BP §11, §17, §18, Appendix B)', () => {
     );
     expect(reviewPrompts.userPrompt).toContain('<style_profile>');
     expect(reviewPrompts.userPrompt).toContain('<project_memory>');
-    expect(reviewPrompts.temperature).toBe(0.1);
+    expect(reviewPrompts.temperature).toBe(0);
 
     const scopePrompts = buildAiPrompts({
       task: 'scope',
@@ -109,7 +109,7 @@ describe('POST /api/ai (BP §11, §17, §18, Appendix B)', () => {
     expect(scopePrompts.userPrompt).toContain(
       '<client_message>\nCan you also add a blog?\n</client_message>',
     );
-    expect(scopePrompts.temperature).toBe(0.1);
+    expect(scopePrompts.temperature).toBe(0);
 
     const replyPrompts = buildAiPrompts({
       task: 'reply',

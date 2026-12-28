@@ -443,7 +443,7 @@ function buildPrefilledQuestionsFromAnalysis(analysis: AnalyzeRequestResult) {
 
     const doubtPhrase = matchingClaim?.quote.trim() ?? '';
     const doubtReason = matchingClaim?.reason.trim() ?? '';
-    const options = deriveQuestionOptions(qText);
+    const options = deriveQuestionOptions(qText, matchingClaim?.slot, doubtPhrase);
 
     return {
       id: `q${String(idx + 1)}`,

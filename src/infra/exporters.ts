@@ -557,6 +557,17 @@ export function exportBriefToMarkdown(
     }
   }
 
+  if (safeOpts.freelancerTerms) {
+    const terms = safeOpts.freelancerTerms;
+    lines.push(
+      '',
+      '## Your terms (not from client)',
+      `- Source: ${terms.source === 'user' ? 'Your configured settings' : 'Your default settings'}`,
+      `- Billing currency & rate: ${terms.currency} ${String(terms.hourlyRate)}/hr`,
+      `- Revision policy: ${String(terms.includedRevisions)} included revision rounds${terms.extraRoundFee !== undefined ? ` (extra round fee: ${terms.currency} ${String(terms.extraRoundFee)})` : ''}`,
+    );
+  }
+
   return lines.join('\n');
 }
 
@@ -595,6 +606,15 @@ export function exportBriefToPlainText(
       ? safeBrief.questions.map((q, idx) => `${String(idx + 1)}. ${q.question}`)
       : ['None']),
   ];
+  if (safeOpts.freelancerTerms) {
+    const terms = safeOpts.freelancerTerms;
+    parts.push(
+      '',
+      'YOUR TERMS (NOT FROM CLIENT):',
+      `- Billing currency & rate: ${terms.currency} ${String(terms.hourlyRate)}/hr (${terms.source})`,
+      `- Revision policy: ${String(terms.includedRevisions)} included revision rounds`,
+    );
+  }
   return parts.join('\n');
 }
 
@@ -687,6 +707,17 @@ export function formatEvidencePackMarkdown(
       }
       lines.push(`- ${details.join(' | ')}`);
     }
+  }
+
+  if (safeOpts.freelancerTerms) {
+    const terms = safeOpts.freelancerTerms;
+    lines.push(
+      '',
+      '## Your terms (not from client)',
+      `- Source: ${terms.source === 'user' ? 'Your configured settings' : 'Your default settings'}`,
+      `- Billing currency & rate: ${terms.currency} ${String(terms.hourlyRate)}/hr`,
+      `- Revision policy: ${String(terms.includedRevisions)} included revision rounds${terms.extraRoundFee !== undefined ? ` (extra round fee: ${terms.currency} ${String(terms.extraRoundFee)})` : ''}`,
+    );
   }
 
   return lines.join('\n');

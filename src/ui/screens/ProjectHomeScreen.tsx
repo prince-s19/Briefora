@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { getBriefStatus } from '@/core';
 import {
   AlertCircle,
   AlertTriangle,
@@ -105,36 +106,20 @@ export function ProjectHomeScreen({
     void refresh();
   }, [refresh]);
 
+  const briefStatus = useMemo(
+    () => (activeAnalysis ? getBriefStatus(activeAnalysis.claims) : null),
+    [activeAnalysis],
+  );
+
   const latestCounts = useMemo(() => {
-    const claims = activeAnalysis?.claims ?? [];
-    const confirmed = claims.filter((c) => c.label === 'Confirmed').length;
-    const unclear = claims.filter((c) => c.label === 'Unclear').length;
-    const missing = claims.filter((c) => c.label === 'Missing').length;
-    return {
-      total: claims.length,
-      confirmed,
-      unclear,
-      missing,
-    };
-  }, [activeAnalysis]);
+    if (!briefStatus) {
+      return { total: 0, confirmed: 0, unclear: 0, missing: 0 };
+    }
+    return briefStatus.counts;
+  }, [briefStatus]);
 
-  const readyChecklistCount = useMemo(() => {
-    if (!activeAnalysis) {
-      return 0;
-    }
-    return activeAnalysis.brief.checklist.filter((item) => item.status === 'confirmed').length;
-  }, [activeAnalysis]);
-
-  const readinessPercent = useMemo(() => {
-    if (!activeAnalysis) {
-      return 0;
-    }
-    const items = activeAnalysis.brief.checklist;
-    if (items.length === 0) {
-      return 0;
-    }
-    return Math.round((readyChecklistCount / items.length) * 100);
-  }, [activeAnalysis, readyChecklistCount]);
+  const readyChecklistCount = briefStatus?.counts.confirmed ?? 0;
+  const readinessPercent = briefStatus?.readinessPercent ?? 0;
 
   const unpaidHours = useMemo(() => {
     if (!history) {
@@ -155,9 +140,11 @@ export function ProjectHomeScreen({
   const snapshotCount = history?.snapshots.length ?? 0;
   const changeCount = history?.changeRequests.length ?? 0;
   const questionCount = activeAnalysis?.brief.questions.length ?? 0;
-  const checklistCount = activeAnalysis?.brief.checklist.length ?? 0;
-  const latestSnapshotVersion = history?.snapshots[0]?.version ?? 0;
-  const isReadyToQuote = activeAnalysis?.brief.readiness === 'ready_to_quote';
+  const checklistCount = briefStatus?.counts.total ?? 0;
+  const latestSnapshotVersion =
+    history?.snapshots[0]?.version ??
+    (activeAnalysis ? Math.max(1, activeAnalysis.snapshot.version) : 0);
+  const isReadyToQuote = briefStatus?.readiness === 'ready_to_quote';
 
   const healthTone: BentoTone =
     requestCount === 0
