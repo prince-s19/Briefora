@@ -292,6 +292,7 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
       const rect = nav.getBoundingClientRect();
       const pill = nav.querySelector<HTMLElement>('.briefora-phone-nav-pill');
       const pillRect = pill?.getBoundingClientRect();
+      const slots = Array.from(nav.querySelectorAll<HTMLElement>('.briefora-phone-nav-slot'));
       const buttons = Array.from(nav.querySelectorAll('button')).map((button) => {
         const buttonRect = button.getBoundingClientRect();
         return { width: buttonRect.width, height: buttonRect.height };
@@ -305,6 +306,22 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
           pillRect.height >= 58 &&
           pillRect.width > pillRect.height &&
           getComputedStyle(pill).borderRadius !== '0px',
+        everyItemHasNestedPill:
+          slots.length === 5 &&
+          slots.every((slot) => {
+            const slotRect = slot.getBoundingClientRect();
+            const button = slot.querySelector('button');
+            const buttonRect = button?.getBoundingClientRect();
+            return (
+              slotRect.height >= 48 &&
+              slotRect.width > slotRect.height &&
+              buttonRect !== undefined &&
+              buttonRect.width >= 44 &&
+              buttonRect.height >= 44 &&
+              buttonRect.left >= slotRect.left &&
+              buttonRect.right <= slotRect.right
+            );
+          }),
         targetsMeetMinimum: buttons.every((button) => button.width >= 44 && button.height >= 44),
         noHorizontalOverflow:
           document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -313,6 +330,7 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     expect(navLayout).toEqual({
       insideViewport: true,
       pillIsRounded: true,
+      everyItemHasNestedPill: true,
       targetsMeetMinimum: true,
       noHorizontalOverflow: true,
     });

@@ -1696,23 +1696,25 @@ export function App() {
                 width="20%"
                 className="briefora-phone-nav-item min-w-0"
               >
-                <Button
-                  label={item.label}
-                  isIconOnly
-                  icon={
-                    item.icon === 'send' ? (
-                      <Send size={18} aria-hidden="true" />
-                    ) : (
-                      <Icon icon={item.icon as IconProps['icon']} size="sm" />
-                    )
-                  }
-                  variant={selected ? 'primary' : 'ghost'}
-                  size="sm"
-                  width={44}
-                  onClick={() => {
-                    handleNavigate(item.screen);
-                  }}
-                />
+                <span className={`briefora-phone-nav-slot${selected ? ' is-selected' : ''}`}>
+                  <Button
+                    label={item.label}
+                    isIconOnly
+                    icon={
+                      item.icon === 'send' ? (
+                        <Send size={18} aria-hidden="true" />
+                      ) : (
+                        <Icon icon={item.icon as IconProps['icon']} size="sm" />
+                      )
+                    }
+                    variant={selected ? 'primary' : 'ghost'}
+                    size="sm"
+                    width={44}
+                    onClick={() => {
+                      handleNavigate(item.screen);
+                    }}
+                  />
+                </span>
               </VStack>
             );
           })}
