@@ -108,6 +108,7 @@ const WORKSPACE_SCREENS: readonly AppScreen[] = [
 ];
 
 const UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings', 'landing'];
+const PROJECT_UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings'];
 
 function getNavScreenLabel(screenId: AppScreen): string {
   return screenId === 'landing' ? 'Welcome Page' : SCREEN_LABELS[screenId];
@@ -1034,7 +1035,10 @@ export function App() {
         }
       >
         <VStack gap={0.5} width="100%">
-          {UTILITY_SCREENS.map((screenId) => (
+          {(state.isInsideProject && state.activeProject !== null
+            ? PROJECT_UTILITY_SCREENS
+            : UTILITY_SCREENS
+          ).map((screenId) => (
             <SideNavItem
               key={screenId}
               label={getNavScreenLabel(screenId)}
@@ -1045,11 +1049,13 @@ export function App() {
               }}
             />
           ))}
-          <SideNavItem
-            label="Product Tour"
-            icon={<Icon icon={TourCompassIcon} size="sm" />}
-            onClick={handleReplayTour}
-          />
+          {!(state.isInsideProject && state.activeProject !== null) ? (
+            <SideNavItem
+              label="Product Tour"
+              icon={<Icon icon={TourCompassIcon} size="sm" />}
+              onClick={handleReplayTour}
+            />
+          ) : null}
         </VStack>
       </Collapsible>
     </VStack>
@@ -1140,7 +1146,10 @@ export function App() {
       )}
 
       <SideNavSection title="Tools & Settings">
-        {UTILITY_SCREENS.map((screenId) => {
+        {(state.isInsideProject && state.activeProject !== null
+          ? PROJECT_UTILITY_SCREENS
+          : UTILITY_SCREENS
+        ).map((screenId) => {
           const tourTargetId =
             screenId === 'client_link'
               ? 'tour-nav-client-link'
@@ -1168,13 +1177,15 @@ export function App() {
             item
           );
         })}
-        <div id="tour-nav-tour" className="w-full">
-          <SideNavItem
-            label="Product Tour"
-            icon={<Icon icon={TourCompassIcon} size="sm" />}
-            onClick={handleReplayTour}
-          />
-        </div>
+        {!(state.isInsideProject && state.activeProject !== null) ? (
+          <div id="tour-nav-tour" className="w-full">
+            <SideNavItem
+              label="Product Tour"
+              icon={<Icon icon={TourCompassIcon} size="sm" />}
+              onClick={handleReplayTour}
+            />
+          </div>
+        ) : null}
       </SideNavSection>
     </>
   );

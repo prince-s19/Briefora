@@ -749,8 +749,8 @@ export function ClientLinkScreen({
                   subtext="BRIEF"
                   footer="BRIEFORA"
                   tone="primary"
-                  rotate={-6}
-                  className="size-20"
+                  rotate={-8}
+                  className="w-20 h-auto sm:w-24"
                 />
               </div>
             </header>

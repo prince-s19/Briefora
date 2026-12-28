@@ -10,47 +10,37 @@ export interface StampSealProps extends React.HTMLAttributes<HTMLDivElement> {
   className?: string;
 }
 
+const HOLOGRAPHIC_SEAL_SRC = '/assets/brand/briefora_holographic_seal.png';
+const HOLOGRAPHIC_SEAL_WIDTH = 1267;
+const HOLOGRAPHIC_SEAL_HEIGHT = 1136;
+
 export function StampSeal({
-  text = 'ADMITTED',
-  subtext = 'OFFICIAL STUB',
-  footer = 'VERIFIED',
-  tone = 'accent',
+  text = 'VERIFIED',
+  subtext = 'BRIEF',
+  footer = 'BRIEFORA',
   rotate = -8,
   className,
   ...props
 }: StampSealProps) {
+  const label = [subtext, text, footer].filter(Boolean).join(' · ');
+
   return (
     <div
       style={{ transform: `rotate(${String(rotate)}deg)` }}
       className={cn(
-        'relative inline-flex size-24 select-none flex-col items-center justify-center rounded-full border-2 p-1 text-center transition-transform hover:scale-105',
-        tone === 'accent' && 'border-accent text-accent',
-        tone === 'primary' && 'border-primary text-primary',
-        tone === 'destructive' &&
-          'border-[var(--color-border-error)] text-[var(--color-text-error)]',
+        'relative inline-flex size-24 select-none items-center justify-center transition-transform hover:scale-105',
         className,
       )}
       {...props}
     >
-      {/* Inner dashed ring */}
-      <div
-        className={cn(
-          'flex size-full flex-col items-center justify-center rounded-full border border-dashed p-1',
-          tone === 'accent' && 'border-accent',
-          tone === 'primary' && 'border-primary',
-          tone === 'destructive' && 'border-[var(--color-border-error)]',
-        )}
-      >
-        <span className="font-mono text-[8px] leading-tight uppercase tracking-widest opacity-80">
-          ★ {subtext} ★
-        </span>
-        <span className="my-0.5 font-mono text-[11px] leading-none font-black uppercase tracking-[0.18em]">
-          {text}
-        </span>
-        <span className="font-mono text-[7px] leading-tight uppercase tracking-wider opacity-70">
-          {footer}
-        </span>
-      </div>
+      <img
+        src={HOLOGRAPHIC_SEAL_SRC}
+        width={HOLOGRAPHIC_SEAL_WIDTH}
+        height={HOLOGRAPHIC_SEAL_HEIGHT}
+        alt={label}
+        draggable={false}
+        className="h-auto w-full object-contain"
+      />
     </div>
   );
 }

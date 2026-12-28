@@ -339,7 +339,7 @@ export function ESignatureControls({
                 footer="LOCAL RECORD"
                 tone="primary"
                 rotate={-8}
-                className="size-20"
+                className="w-20 h-auto sm:w-24"
               />
             </div>
           ) : null}
