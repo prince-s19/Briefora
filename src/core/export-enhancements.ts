@@ -743,25 +743,30 @@ const SHORT_MONTHS = [
 ] as const;
 
 /**
- * Format a timestamp deterministically in UTC as e.g. `"26 Dec 2026, 02:15 PM"`.
+ * Format a timestamp in the user's local timezone as e.g. `"28 Dec 2026, 09:50 AM"`.
+ * Pass `timeZone: 'utc'` only when deterministic UTC output is explicitly needed.
  * Never returns `"Invalid Date"`. Returns `"Date unavailable"` for invalid inputs.
  */
-export function formatReportDateTime(isoOrDate?: string | number | Date): string {
+export function formatReportDateTime(
+  isoOrDate?: string | number | Date,
+  timeZone: 'local' | 'utc' = 'local',
+): string {
   const date = isoOrDate === undefined ? new Date() : new Date(isoOrDate);
   const time = date.getTime();
   if (!Number.isFinite(time)) {
     return 'Date unavailable';
   }
 
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  const month = SHORT_MONTHS[date.getUTCMonth()] ?? 'Jan';
-  const year = String(date.getUTCFullYear());
+  const useUtc = timeZone === 'utc';
+  const day = String(useUtc ? date.getUTCDate() : date.getDate()).padStart(2, '0');
+  const month = SHORT_MONTHS[useUtc ? date.getUTCMonth() : date.getMonth()] ?? 'Jan';
+  const year = String(useUtc ? date.getUTCFullYear() : date.getFullYear());
 
-  const hours24 = date.getUTCHours();
+  const hours24 = useUtc ? date.getUTCHours() : date.getHours();
   const period = hours24 >= 12 ? 'PM' : 'AM';
   const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
   const hourStr = String(hours12).padStart(2, '0');
-  const minuteStr = String(date.getUTCMinutes()).padStart(2, '0');
+  const minuteStr = String(useUtc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0');
 
   return `${day} ${month} ${year}, ${hourStr}:${minuteStr} ${period}`;
 }

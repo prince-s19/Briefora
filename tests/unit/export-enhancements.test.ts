@@ -409,11 +409,38 @@ describe('export-enhancements pure core helpers (#1–#11)', () => {
       );
     });
 
-    it('formats report date/time deterministically in UTC and guards invalid dates', () => {
-      expect(formatReportDateTime('2026-12-26T14:15:00Z')).toBe('26 Dec 2026, 02:15 PM');
-      expect(formatReportDateTime('2026-01-05T00:07:00Z')).toBe('05 Jan 2026, 12:07 AM');
-      expect(formatReportDateTime(new Date('2026-07-04T12:00:00Z'))).toBe('04 Jul 2026, 12:00 PM');
-      expect(formatReportDateTime(Date.UTC(2026, 11, 26, 9, 5))).toBe('26 Dec 2026, 09:05 AM');
+    it('formats report date/time in local timezone by default, supports explicit UTC, and guards invalid dates', () => {
+      const sample = new Date('2026-12-26T14:15:00Z');
+      const localHour24 = sample.getHours();
+      const localPeriod = localHour24 >= 12 ? 'PM' : 'AM';
+      const localHour12 = String(localHour24 % 12 === 0 ? 12 : localHour24 % 12).padStart(2, '0');
+      const localMin = String(sample.getMinutes()).padStart(2, '0');
+      const localDay = String(sample.getDate()).padStart(2, '0');
+      const localMonths = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      const expectedLocal = `${localDay} ${localMonths[sample.getMonth()] ?? 'Jan'} ${String(sample.getFullYear())}, ${localHour12}:${localMin} ${localPeriod}`;
+
+      expect(formatReportDateTime('2026-12-26T14:15:00Z')).toBe(expectedLocal);
+      expect(formatReportDateTime('2026-12-26T14:15:00Z', 'utc')).toBe('26 Dec 2026, 02:15 PM');
+      expect(formatReportDateTime('2026-01-05T00:07:00Z', 'utc')).toBe('05 Jan 2026, 12:07 AM');
+      expect(formatReportDateTime(new Date('2026-07-04T12:00:00Z'), 'utc')).toBe(
+        '04 Jul 2026, 12:00 PM',
+      );
+      expect(formatReportDateTime(Date.UTC(2026, 11, 26, 9, 5), 'utc')).toBe(
+        '26 Dec 2026, 09:05 AM',
+      );
       expect(formatReportDateTime('not-a-date')).toBe('Date unavailable');
       expect(formatReportDateTime(Number.NaN)).toBe('Date unavailable');
       expect(formatReportDateTime()).not.toContain('Invalid');

@@ -19,6 +19,7 @@ export interface WorkflowGuideBarProps {
   currentScreen: AppScreen;
   hasAnalysis: boolean;
   questionCount: number;
+  completedScreens?: readonly AppScreen[];
   onNavigate: (screen: AppScreen) => void;
   onStartChat: () => void;
 }
@@ -34,18 +35,26 @@ export function WorkflowGuideBar({
   currentScreen,
   hasAnalysis,
   questionCount,
+  completedScreens = [],
   onNavigate,
   onStartChat,
 }: WorkflowGuideBarProps) {
+  const completedSet = new Set<AppScreen>(completedScreens);
   const steps: GuideStep[] = [
-    { screen: 'request', label: '1. Chat', shortLabel: 'Chat', done: hasAnalysis },
+    {
+      screen: 'request',
+      label: '1. Chat',
+      shortLabel: 'Chat',
+      done: hasAnalysis || completedSet.has('request'),
+    },
     {
       screen: 'review',
       label: '2. Review',
       shortLabel: 'Review',
       done:
         hasAnalysis &&
-        (currentScreen === 'brief' ||
+        (completedSet.has('review') ||
+          currentScreen === 'brief' ||
           currentScreen === 'client_link' ||
           currentScreen === 'changes'),
     },
@@ -53,15 +62,32 @@ export function WorkflowGuideBar({
       screen: 'brief',
       label: '3. Brief',
       shortLabel: 'Brief',
-      done: hasAnalysis && (currentScreen === 'client_link' || currentScreen === 'changes'),
+      done:
+        hasAnalysis &&
+        (completedSet.has('brief') ||
+          currentScreen === 'client_link' ||
+          currentScreen === 'changes'),
     },
-    { screen: 'client_link', label: '4. Client Form', shortLabel: 'Client Form', done: false },
-    { screen: 'changes', label: '5. Changes', shortLabel: 'Changes', done: false },
+    {
+      screen: 'client_link',
+      label: '4. Client Form',
+      shortLabel: 'Client Form',
+      done:
+        hasAnalysis &&
+        (completedSet.has('client_link') || (questionCount === 0 && currentScreen === 'changes')),
+    },
+    {
+      screen: 'changes',
+      label: '5. Changes',
+      shortLabel: 'Changes',
+      done: hasAnalysis && completedSet.has('changes'),
+    },
   ];
 
   const activeIdx = steps.findIndex((step) => step.screen === currentScreen);
   const activeValue = activeIdx >= 0 ? currentScreen : '';
   const activeStep = activeIdx >= 0 ? steps[activeIdx] : undefined;
+  const doneCount = steps.filter((step) => step.done).length;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -93,9 +119,19 @@ export function WorkflowGuideBar({
     const isActive = step.screen === activeValue;
     return {
       id: step.screen,
-      label: step.label,
-      description: isActive ? 'Current step' : step.done ? 'Done' : undefined,
-      icon: step.done ? <Icon icon="check" size="xsm" color="green" /> : undefined,
+      label: step.done ? `${step.label} ✓` : step.label,
+      description: isActive
+        ? step.done
+          ? 'Current step · Done'
+          : 'Current step'
+        : step.done
+          ? 'Completed'
+          : 'Pending',
+      icon: step.done ? (
+        <Icon icon="check" size="xsm" color="green" />
+      ) : (
+        <Icon icon="chevronRight" size="xsm" color="secondary" />
+      ),
       onClick: () => {
         handleSelectStep(step.screen);
       },
@@ -171,8 +207,9 @@ export function WorkflowGuideBar({
           <DropdownMenu
             button={{
               label: activeStep
-                ? `Step ${String(activeIdx + 1)}/5 · ${activeStep.shortLabel}`
-                : 'Workflow Steps (5)',
+                ? `Step ${String(activeIdx + 1)}/5 · ${activeStep.shortLabel}${activeStep.done ? ' ✓' : ` (${String(doneCount)}/5)`}`
+                : `Workflow Steps (${String(doneCount)}/5)`,
+              icon: activeStep?.done ? <Icon icon="check" size="xsm" color="green" /> : undefined,
               variant: 'secondary',
               size: 'sm',
             }}

@@ -826,7 +826,16 @@
   }
 
   /* Section Card */
+  .bento-grid-2 > *,
+  .bento-grid-3 > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .bento-section {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     border-top-width: 3px;
     padding: 22px;
     gap: 16px;
@@ -1198,7 +1207,7 @@
 
     .bento-grid-2,
     .bento-grid-3 {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 10px;
     }
 

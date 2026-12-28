@@ -452,10 +452,20 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 Free · No Login · Private on Your Device
               </p>
 
-              {/* Hidden on <640px phones because the sticky top header already displays the Briefora brand. */}
-              <div data-gsap="hero-brand" className="mb-5 hidden w-full justify-center sm:flex">
+              {/* Theme-aware official Briefora wordmark (auto switches light/dark via CSS). */}
+              <div data-gsap="hero-brand" className="mb-4 flex w-full justify-center sm:mb-5">
                 <span
-                  className="inline-flex"
+                  className="inline-flex max-w-full justify-center sm:hidden"
+                  style={{ filter: 'url(#briefora-wordmark-alpha-clean)' }}
+                >
+                  <BrieforaWordmark
+                    height={60}
+                    alt="Briefora"
+                    className="max-w-full justify-center"
+                  />
+                </span>
+                <span
+                  className="hidden sm:inline-flex"
                   style={{ filter: 'url(#briefora-wordmark-alpha-clean)' }}
                 >
                   <BrieforaWordmark height={108} alt="Briefora" />

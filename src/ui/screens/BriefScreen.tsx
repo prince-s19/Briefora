@@ -453,16 +453,18 @@ function ToBeConfirmedBox({ slotName }: { slotName: string }) {
     <Card
       variant="transparent"
       padding={2}
-      className="border border-dashed border-strong rounded-lg"
+      className="w-full min-w-0 max-w-full box-border rounded-lg border border-dashed border-strong"
       role="note"
       aria-label={`${slotName}: ${TO_BE_CONFIRMED_LABEL}`}
     >
-      <HStack gap={2} vAlign="center">
-        <Info size={15} aria-hidden="true" className="shrink-0 opacity-70" />
-        <Text type="supporting" color="secondary">
-          {slotName}: {TO_BE_CONFIRMED_LABEL}
-        </Text>
-      </HStack>
+      <div className="flex w-full min-w-0 items-start gap-2">
+        <Info size={15} aria-hidden="true" className="mt-0.5 shrink-0 opacity-70" />
+        <div className="min-w-0 flex-1 break-words">
+          <Text type="supporting" color="secondary">
+            {slotName}: {TO_BE_CONFIRMED_LABEL}
+          </Text>
+        </div>
+      </div>
     </Card>
   );
 }
@@ -1486,45 +1488,57 @@ export function BriefScreen({
                   />
                 }
               >
-                <div className="bento-grid-3">
-                  <VStack gap={1.5}>
+                <div className="bento-grid-3 w-full min-w-0">
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <Text type="label" weight="semibold" color="secondary">
                       Client Responsibilities
                     </Text>
                     {brief.clientResponsibilities.length === 0 ? (
                       <ToBeConfirmedBox slotName="Responsibilities" />
                     ) : (
-                      <List edge="flush" density="compact">
+                      <ul className="m-0 flex min-w-0 list-none flex-col gap-1.5 p-0">
                         {brief.clientResponsibilities.map((item, idx) => (
-                          <ListItem key={`${item}-${String(idx)}`} label={item} />
+                          <li
+                            key={`${item}-${String(idx)}`}
+                            className="min-w-0 break-words text-sm leading-relaxed text-primary"
+                          >
+                            {item}
+                          </li>
                         ))}
-                      </List>
+                      </ul>
                     )}
-                  </VStack>
-                  <VStack gap={1.5}>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <Text type="label" weight="semibold" color="secondary">
                       Style Notes
                     </Text>
                     {styleEmpty ? (
                       <ToBeConfirmedBox slotName="Style" />
                     ) : (
-                      <Text>{brief.styleNotes}</Text>
+                      <p className="m-0 min-w-0 break-words text-sm leading-relaxed text-primary">
+                        {brief.styleNotes}
+                      </p>
                     )}
-                  </VStack>
-                  <VStack gap={1.5}>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <Text type="label" weight="semibold" color="secondary">
                       Other Notes
                     </Text>
                     {brief.otherNotes.length === 0 ? (
                       <ToBeConfirmedBox slotName="Other notes" />
                     ) : (
-                      <List edge="flush" density="compact">
+                      <ul className="m-0 flex min-w-0 list-none flex-col gap-1.5 p-0">
                         {brief.otherNotes.map((item, idx) => (
-                          <ListItem key={`${item}-${String(idx)}`} label={item} />
+                          <li
+                            key={`${item}-${String(idx)}`}
+                            className="min-w-0 break-words text-sm leading-relaxed text-primary"
+                          >
+                            {item}
+                          </li>
                         ))}
-                      </List>
+                      </ul>
                     )}
-                  </VStack>
+                  </div>
                 </div>
               </BentoSectionCard>
             ) : null}

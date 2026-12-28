@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createDefaultExporterHooks, createDefaultParserHooks } from '@/infra/document-adapters';
+import { formatReportDateTime } from '@/core/export-enhancements';
 import {
   exportBriefToMarkdown,
   exportBriefToPlainText,
@@ -468,7 +469,7 @@ describe('Lazy document adapters (F03, F14, F21, F28)', () => {
     const typedParsed = await extractPdfText(typedBytes);
     expect(typedParsed.fullText).toContain('Prince S');
     expect(typedParsed.fullText).toContain('Meera Bakes Pvt Ltd');
-    expect(typedParsed.fullText).toContain('26 Dec 2026, 02:15 PM');
+    expect(typedParsed.fullText).toContain(formatReportDateTime('2026-12-26T14:15:00.000Z'));
     expect(typedParsed.fullText).toContain('Partly Ready to Quote');
     expect(typedParsed.fullText).toContain('VERIFIED');
     expect(typedParsed.fullText).toContain('not a legal notarization');
@@ -496,7 +497,7 @@ describe('Lazy document adapters (F03, F14, F21, F28)', () => {
     const evParsed = await extractPdfText(evBytes);
     expect(evParsed.fullText).toContain('Change Order Accepted');
     expect(evParsed.fullText).not.toContain('change_accepted');
-    expect(evParsed.fullText).toContain('26 Dec 2026, 02:15 PM');
+    expect(evParsed.fullText).toContain(formatReportDateTime('2026-12-26T14:15:00.000Z'));
   }, 30_000);
 
   it('exports Evidence Pack DOCX with chronological oldest-first events and financial totals (Brand Kit v2)', async () => {

@@ -352,6 +352,29 @@ export function App() {
   const [resolvedClaimsByRequest, setResolvedClaimsByRequest] = useState<
     Record<string, ReadonlySet<string>>
   >({});
+  const [visitedWorkflowByProject, setVisitedWorkflowByProject] = useState<
+    Record<string, AppScreen[]>
+  >({});
+
+  const activeProjectId = state.activeProject?.id ?? null;
+  useEffect(() => {
+    if (!activeProjectId || !state.isInsideProject) return;
+    const s = state.screen;
+    if (
+      s !== 'request' &&
+      s !== 'review' &&
+      s !== 'brief' &&
+      s !== 'client_link' &&
+      s !== 'changes'
+    ) {
+      return;
+    }
+    setVisitedWorkflowByProject((prev) => {
+      const existing = prev[activeProjectId] ?? [];
+      if (existing.includes(s)) return prev;
+      return { ...prev, [activeProjectId]: [...existing, s] };
+    });
+  }, [activeProjectId, state.isInsideProject, state.screen]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -1524,6 +1547,7 @@ export function App() {
           currentScreen={state.screen}
           hasAnalysis={state.latestAnalysis !== null}
           questionCount={state.latestAnalysis?.brief.questions.length ?? 0}
+          completedScreens={visitedWorkflowByProject[state.activeProject.id] ?? []}
           onNavigate={handleNavigate}
           onStartChat={handleStartNewChat}
         />
