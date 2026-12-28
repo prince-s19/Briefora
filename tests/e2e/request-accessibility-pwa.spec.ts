@@ -284,6 +284,8 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
 
     const navLayout = await bottomNav.evaluate((nav) => {
       const rect = nav.getBoundingClientRect();
+      const pill = nav.querySelector<HTMLElement>('.briefora-phone-nav-pill');
+      const pillRect = pill?.getBoundingClientRect();
       const buttons = Array.from(nav.querySelectorAll('button')).map((button) => {
         const buttonRect = button.getBoundingClientRect();
         return { width: buttonRect.width, height: buttonRect.height };
@@ -291,6 +293,12 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
       return {
         insideViewport:
           rect.left >= -0.5 && rect.right <= document.documentElement.clientWidth + 0.5,
+        pillIsRounded:
+          pillRect !== undefined &&
+          pill !== null &&
+          pillRect.height >= 58 &&
+          pillRect.width > pillRect.height &&
+          getComputedStyle(pill).borderRadius !== '0px',
         targetsMeetMinimum: buttons.every((button) => button.width >= 44 && button.height >= 44),
         noHorizontalOverflow:
           document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -298,6 +306,7 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     });
     expect(navLayout).toEqual({
       insideViewport: true,
+      pillIsRounded: true,
       targetsMeetMinimum: true,
       noHorizontalOverflow: true,
     });

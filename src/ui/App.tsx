@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
+import { Send } from 'lucide-react';
 import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -1655,8 +1656,8 @@ export function App() {
 
   const renderShell = () => {
     const renderPhoneBottomNav = () => (
-      <LayoutFooter hasDivider height={72} padding={1} label="Primary navigation" role="navigation">
-        <HStack width="100%" hAlign="around" vAlign="center">
+      <LayoutFooter height={78} padding={0} label="Primary navigation" role="navigation">
+        <HStack width="100%" hAlign="around" vAlign="center" className="briefora-phone-nav-pill">
           {(
             [
               {
@@ -1667,7 +1668,7 @@ export function App() {
               {
                 screen: 'request',
                 label: 'Request',
-                icon: 'upload',
+                icon: 'send',
               },
               {
                 screen: 'brief',
@@ -1688,11 +1689,23 @@ export function App() {
           ).map((item) => {
             const selected = state.screen === item.screen;
             return (
-              <VStack key={item.screen} hAlign="center" gap={0.5} width="20%" className="min-w-0">
+              <VStack
+                key={item.screen}
+                hAlign="center"
+                gap={0}
+                width="20%"
+                className="briefora-phone-nav-item min-w-0"
+              >
                 <Button
                   label={item.label}
                   isIconOnly
-                  icon={<Icon icon={item.icon} size="sm" />}
+                  icon={
+                    item.icon === 'send' ? (
+                      <Send size={18} aria-hidden="true" />
+                    ) : (
+                      <Icon icon={item.icon as IconProps['icon']} size="sm" />
+                    )
+                  }
                   variant={selected ? 'primary' : 'ghost'}
                   size="sm"
                   width={44}
@@ -1700,9 +1713,6 @@ export function App() {
                     handleNavigate(item.screen);
                   }}
                 />
-                <Text type="supporting" color={selected ? 'primary' : 'secondary'} maxLines={1}>
-                  {item.label}
-                </Text>
               </VStack>
             );
           })}
