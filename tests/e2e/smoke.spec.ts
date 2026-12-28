@@ -52,7 +52,7 @@ test('starts on landing page -> Get Started -> Chat -> analyze -> review -> brie
   await expect(page.getByRole('heading', { name: 'Deliverables Checklist' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Ranked Client Questions/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Create client link' }).click();
+  await page.getByRole('button', { name: 'Generate link', exact: true }).click();
   await expect(page.locator('input[value*="#q="]').first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open Form in New Tab' })).toHaveAttribute(
     'target',

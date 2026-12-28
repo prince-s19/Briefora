@@ -5,7 +5,10 @@
  */
 
 const REQUEST_INTENT_CUES =
-  /\b(?:website|site|app|store|shop|landing|page|pages|logo|design|redesign|build|create|develop|need|want|looking|budget|price|cost|quote|deadline|launch|deliver|feature|features|hosting|domain|wordpress|shopify|react|bakery|portfolio|ecommerce|e-commerce|payment|whatsapp)\b|[₹$€£]/i;
+  /\b(?:website|site|app|store|shop|landing|page|pages|logo|design|redesign|build|create|develop|need|want|looking|help|project|work|budget|price|cost|quote|deadline|launch|deliver|feature|features|hosting|domain|wordpress|shopify|react|bakery|portfolio|ecommerce|e-commerce|payment|whatsapp)\b|[₹$€£]/i;
+
+const OBVIOUS_SMALL_TALK_RE =
+  /^(?:(?:ok(?:ay)?|thanks?|thank|you|see|talk|catch|later|soon|tomorrow|bro|dude|man|bye|good|morning|afternoon|evening|take|care|will|do|sounds|great|nice|perfect|cheers|regards|got|it|understood|noted|sure|yep|yeah|no|problem|day)[\s,!.?'-]*)+$/i;
 
 export interface RequestGuardResult {
   isValidRequest: boolean;
@@ -23,6 +26,18 @@ export function validateClientRequestText(rawText: string): RequestGuardResult {
   }
 
   const words = trimmed.split(/\s+/).filter((w) => w.length > 0);
+  if (
+    words.length <= 12 &&
+    !REQUEST_INTENT_CUES.test(trimmed) &&
+    OBVIOUS_SMALL_TALK_RE.test(trimmed)
+  ) {
+    return {
+      isValidRequest: false,
+      notice:
+        "This doesn't look like a client request yet. Paste the message your client sent you, or try a sample.",
+    };
+  }
+
   if (words.length < 6 && !REQUEST_INTENT_CUES.test(trimmed)) {
     return {
       isValidRequest: false,

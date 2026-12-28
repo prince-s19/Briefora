@@ -255,7 +255,10 @@ export function Tour({
 
   const isMobile = vp.w < 640;
   const maxCardW = Math.max(240, vp.w - 24);
-  const safeCardW = Math.min(Math.max(cardSize.w, isMobile ? Math.min(348, maxCardW) : 320), maxCardW);
+  const safeCardW = Math.min(
+    Math.max(cardSize.w, isMobile ? Math.min(348, maxCardW) : 320),
+    maxCardW,
+  );
   const safeCardH = Math.max(cardSize.h, 176);
   const gap = 14;
   let place: TourPlacement = step.placement ?? 'auto';
@@ -372,8 +375,24 @@ export function Tour({
             <motion.div
               key="tour-spotlight"
               className="pointer-events-none absolute rounded-xl"
-              initial={reduce ? false : { opacity: 0, top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
-              animate={{ opacity: 1, top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
+              initial={
+                reduce
+                  ? false
+                  : {
+                      opacity: 0,
+                      top: spot.top,
+                      left: spot.left,
+                      width: spot.width,
+                      height: spot.height,
+                    }
+              }
+              animate={{
+                opacity: 1,
+                top: spot.top,
+                left: spot.left,
+                width: spot.width,
+                height: spot.height,
+              }}
               transition={reduce ? { duration: 0 } : SPRING}
               style={{
                 boxShadow: `0 0 0 9999px ${overlayInk}`,

@@ -2,7 +2,7 @@ import { indexedDB as fakeIndexedDB, IDBKeyRange as fakeIDBKeyRange } from 'fake
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRequestInput, parseWhatsAppExport, ParserNotAvailableError } from '@/infra/parsers';
 import { createStore, type BrieforaStore } from '@/infra/store';
-import { analyzeRequest, applyConfidenceGate } from '@/services/analysis';
+import { analyzeRequest, applyConfidenceGate, NoActionableDetailsError } from '@/services/analysis';
 import { createProject } from '@/services/project';
 
 function createTestStore(): BrieforaStore {
@@ -154,6 +154,43 @@ describe('analysis service, confidence gating, and WhatsApp parser (F03-F12)', (
     expect(res.brief.questions.length).toBeGreaterThan(0);
     expect(res.brief.questions[0]?.impactsPriceOrDate).toBe(true);
     expect(res.brief.readiness).toBe('not_ready');
+  });
+
+  it('does not persist an empty analysis until the user confirms clarification questions', async () => {
+    const store = createTestStore();
+    stores.push(store);
+    const project = await createProject(store, {
+      name: 'Vague request',
+      clientLabel: 'Client',
+      language: 'en',
+      hourlyRate: 1000,
+    });
+    const fetchEmptyReview: typeof fetch = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ task: 'review', output: { points: [] } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    const request = {
+      projectId: project.id,
+      input: 'Can you help me with something?',
+      aiOptions: { fetchFn: fetchEmptyReview, isOnline: () => true },
+      confidenceOptions: { isOnline: () => false },
+    } as const;
+
+    await expect(analyzeRequest(store, request)).rejects.toBeInstanceOf(NoActionableDetailsError);
+    expect(await store.listRequests(project.id)).toHaveLength(0);
+    expect(await store.listSnapshots(project.id)).toHaveLength(0);
+
+    const confirmed = await analyzeRequest(store, {
+      ...request,
+      confirmNoActionableDetails: true,
+    });
+    expect(confirmed.claims).toHaveLength(0);
+    expect(confirmed.brief.questions.length).toBeGreaterThan(0);
+    expect(await store.listRequests(project.id)).toHaveLength(1);
+    expect(await store.listSnapshots(project.id)).toHaveLength(1);
   });
 
   it('runs real src/core engine by default for full PII masking, >=95% fuzzy verification, and multilingual lexicons', async () => {

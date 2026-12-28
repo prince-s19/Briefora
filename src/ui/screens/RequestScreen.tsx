@@ -35,7 +35,11 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Token } from '@astryxdesign/core/Token';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
-import { analyzeRequest, type AnalyzeRequestResult } from '@/services/analysis';
+import {
+  analyzeRequest,
+  NoActionableDetailsError,
+  type AnalyzeRequestResult,
+} from '@/services/analysis';
 import type { switchProject } from '@/services/project';
 import { PlusIcon } from '@/ui/components/NavIcons';
 
@@ -82,6 +86,8 @@ interface ChatTurn {
   isAiRun?: boolean;
   switchedOffline?: boolean;
   error?: string;
+  needsConfirmation?: boolean;
+  confirmationInput?: string;
 }
 
 const STARTER_PROMPTS = [
@@ -335,6 +341,7 @@ interface ChatMessageStreamProps {
   ) => Promise<void>;
   onCreateProjectFromChat?: (analysis: AnalyzeRequestResult) => void;
   onEditPrompt?: (turnId: string, newText: string) => void;
+  onContinueWithoutDetails?: (input: string) => void;
   onSelectPromptVersion?: (turnId: string, versionIndex: number) => void;
 }
 
@@ -354,6 +361,7 @@ function ChatMessageStream({
   onAddAnalysisToProject,
   onCreateProjectFromChat,
   onEditPrompt,
+  onContinueWithoutDetails,
   onSelectPromptVersion,
 }: ChatMessageStreamProps) {
   const layoutContext = useChatLayoutContext();
@@ -457,6 +465,25 @@ function ChatMessageStream({
 
               {turn.error !== undefined ? (
                 <Banner status="error" role="alert" title={turn.error} />
+              ) : null}
+
+              {turn.needsConfirmation ? (
+                <VStack gap={2} role="status" aria-live="polite">
+                  <Text>
+                    No actionable details were found. Continue to create a brief with clarification
+                    questions, or edit the request in the composer below.
+                  </Text>
+                  <Button
+                    label="Continue with clarification questions"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      if (turn.confirmationInput !== undefined) {
+                        onContinueWithoutDetails?.(turn.confirmationInput);
+                      }
+                    }}
+                  />
+                </VStack>
               ) : null}
 
               {turn.analysis !== undefined ? (
@@ -677,9 +704,12 @@ export function RequestScreen({
   const switchedOfflineRef = useRef(false);
   const dictationVolumeRef = useRef(0);
   const draftRef = useRef('');
+  const preserveDraftAfterSubmitRef = useRef(false);
   const lastAutoAnalyzeNonceRef = useRef<number | undefined>(undefined);
   const lastPrefillTextRef = useRef<string | undefined>(undefined);
-  const handleSendMessageRef = useRef<(rawValue: string) => Promise<void>>(() => Promise.resolve());
+  const handleSendMessageRef = useRef<
+    (rawValue: string, confirmNoActionableDetails?: boolean) => Promise<void>
+  >(() => Promise.resolve());
   const clientNamesId = useId();
   const freelancerNamesId = useId();
 
@@ -860,7 +890,7 @@ export function RequestScreen({
     );
   }
 
-  async function handleSendMessage(rawValue: string) {
+  async function handleSendMessage(rawValue: string, confirmNoActionableDetails = false) {
     setComposerError(null);
     if (dictation.isListening) {
       dictation.stop();
@@ -874,6 +904,8 @@ export function RequestScreen({
     if (pendingBinaryFile === null) {
       const guard = validateClientRequestText(trimmed);
       if (!guard.isValidRequest) {
+        draftRef.current = trimmed;
+        setDraft(trimmed);
         setComposerError(
           guard.notice ??
             "This doesn't look like a client request yet. Paste the message your client sent you, or try a sample.",
@@ -955,6 +987,7 @@ export function RequestScreen({
         ...(clientNames.length > 0 ? { clientNames } : {}),
         ...(freelancerNames.length > 0 ? { freelancerNames } : {}),
         aiEnabled: useAi,
+        ...(confirmNoActionableDetails ? { confirmNoActionableDetails: true } : {}),
         ...(aiAbortController !== null
           ? {
               aiOptions: { signal: aiAbortController.signal },
@@ -994,6 +1027,25 @@ export function RequestScreen({
       onAnalysisComplete(result);
     } catch (err) {
       if (runIdRef.current !== currentRunId) {
+        return;
+      }
+      if (err instanceof NoActionableDetailsError) {
+        draftRef.current = combinedValue;
+        setDraft(combinedValue);
+        setTurns((prev) =>
+          prev.map((turn) =>
+            turn.id === assistantTurnId
+              ? {
+                  ...turn,
+                  isPending: false,
+                  text: '',
+                  needsConfirmation: true,
+                  confirmationInput: combinedValue,
+                  toolCalls: [],
+                }
+              : turn,
+          ),
+        );
         return;
       }
       const message = err instanceof Error ? err.message : 'Failed to analyse client request.';
@@ -1197,8 +1249,20 @@ export function RequestScreen({
         >
           <ChatComposer
             value={draft}
-            onChange={setDraft}
+            onChange={(nextDraft) => {
+              if (nextDraft.length > 0) {
+                preserveDraftAfterSubmitRef.current = false;
+              } else if (preserveDraftAfterSubmitRef.current) {
+                preserveDraftAfterSubmitRef.current = false;
+                return;
+              }
+              draftRef.current = nextDraft;
+              setDraft(nextDraft);
+            }}
             onSubmit={(val) => {
+              if (!validateClientRequestText(val).isValidRequest) {
+                preserveDraftAfterSubmitRef.current = true;
+              }
               void handleSendMessage(val);
             }}
             onStop={handleStop}
@@ -1381,6 +1445,9 @@ export function RequestScreen({
             onOpenBrief={onOpenBrief}
             onAddAnalysisToProject={onAddAnalysisToProject}
             onCreateProjectFromChat={onCreateProjectFromChat}
+            onContinueWithoutDetails={(input) => {
+              void handleSendMessage(input, true);
+            }}
             onEditPrompt={(turnId, newText) => {
               setTurns((prev) =>
                 prev.map((t) => {

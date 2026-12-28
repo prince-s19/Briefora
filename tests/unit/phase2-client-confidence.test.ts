@@ -95,12 +95,7 @@ describe('Phase 2 P0 Client Loop & Client-Safe Outputs (FX-04, FX-05, FX-14)', (
       throw new Error('Expected saved request after analysis');
     }
     const updatedClaims = await store.listClaims(project.id, latestReq.id);
-    const restored = reconstructAnalysisResult(
-      project,
-      latestReq,
-      updatedClaims,
-      applied.snapshot,
-    );
+    const restored = reconstructAnalysisResult(project, latestReq, updatedClaims, applied.snapshot);
     const afterStatus = getBriefStatus(restored.claims);
 
     // Hosting and domain moved from Missing -> Confirmed

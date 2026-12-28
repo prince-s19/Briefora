@@ -267,7 +267,8 @@ export function createConfidenceHandler(
   deps: ConfidenceHandlerDeps = {},
 ): (request: Request) => Promise<Response> {
   const fetchFn = deps.fetch ?? globalThis.fetch;
-  let lastUpstreamStatus: number | undefined;
+  const upstreamStatus: { value?: number } = {};
+  const getUpstreamStatus = (): number | undefined => upstreamStatus.value;
   const transport =
     deps.transport ??
     createHttpJevTransport(fetchFn, {
@@ -275,7 +276,7 @@ export function createConfidenceHandler(
       ...(deps.retryDelayMs !== undefined ? { retryDelayMs: deps.retryDelayMs } : {}),
       ...(deps.sleep !== undefined ? { sleep: deps.sleep } : {}),
       onUpstreamStatus: (status) => {
-        lastUpstreamStatus = status;
+        upstreamStatus.value = status;
       },
     });
   const now = deps.now ?? (() => Date.now());
@@ -435,8 +436,8 @@ export function createConfidenceHandler(
       );
     }
 
-    let lastProvider: 'laya' | 'openrouter' | 'jev' = providers[0]!.name;
-    lastUpstreamStatus = undefined;
+    let lastProvider: 'laya' | 'openrouter' | 'jev' = providers.at(-1)?.name ?? 'laya';
+    upstreamStatus.value = undefined;
 
     for (const provider of providers) {
       lastProvider = provider.name;
@@ -468,6 +469,7 @@ export function createConfidenceHandler(
     }
 
     circuitBreaker.recordFailure(now());
+    const lastUpstreamStatus = getUpstreamStatus();
     return finish(
       502,
       {

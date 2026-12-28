@@ -44,6 +44,7 @@ Governing blueprint sections: `BP §1`, `§5`, `§6`, `§8.2`, `§18.1`, `§19`,
 - **Phone (`< 640 px`):** One column. Bottom tab bar (`Projects`, `Request`, `Brief`, `Changes`, plus `Settings`). Review cards stack vertically. Sticky action bar for copy and export. Zero horizontal overflow at `360 px`.
 - **Tablet (`640–1024 px`):** Two columns — project/item list on the left, active request/review/brief on the right.
 - **Desktop (`> 1024 px`):** Three columns — projects sidebar, original text with highlighted quote spans, and review/brief/checklist panel, with keyboard shortcuts for copy, next item, and label filter.
+- On coarse-pointer devices, interactive controls have hit areas at least `44 × 44` CSS pixels without changing the approved visual design.
 
 ---
 

@@ -99,7 +99,7 @@ const THEME_COLORS: Readonly<Record<'light' | 'dark', string>> = {
 
 /**
  * Swaps browser favicons and `<meta name="theme-color">` in place for the effective
- * light/dark surface mode while keeping `/site.webmanifest` intact for PWA installability.
+ * light/dark surface mode while leaving the generated PWA manifest canonical.
  */
 function syncFaviconsAndThemeColor(effectiveMode: 'light' | 'dark'): void {
   if (typeof document === 'undefined') {
