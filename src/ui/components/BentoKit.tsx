@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { InfoTip } from '@astryxdesign/core/InfoTip';
+import { Stack } from '@astryxdesign/core/Layout';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { motion, useReducedMotion } from 'framer-motion';
 
 /**
@@ -160,26 +164,37 @@ export function BentoActionTile({
   loading = false,
   onClick,
 }: BentoActionTileProps) {
-  const reduce = useReducedMotion();
+  const isBlocked = disabled || loading;
+  const actionLabel = loading ? 'Working…' : (ctaLabel ?? title);
 
   return (
-    <motion.button
-      type="button"
+    <ClickableCard
+      label={title}
       onClick={onClick}
-      disabled={disabled || loading}
-      className={`bento-card bento-action bento-tone-${tone} bento-clickable`}
-      whileHover={reduce || disabled || loading ? undefined : { y: -2 }}
-      whileTap={reduce || disabled || loading ? undefined : { scale: 0.99 }}
-      transition={{ duration: 0.16 }}
+      isDisabled={isBlocked}
+      width="100%"
+      padding={4}
     >
-      <div className="bento-action-top">
-        <span className="bento-icon-chip bento-icon-chip-lg">{icon}</span>
-        {badgeText ? <span className="bento-pill">{badgeText}</span> : null}
-      </div>
-      <div className="bento-action-title">{loading ? 'Working…' : title}</div>
-      <div className="bento-action-desc">{description}</div>
-      {ctaLabel ? <div className="bento-action-cta">{ctaLabel} →</div> : null}
-    </motion.button>
+      <Stack direction="vertical" gap={3}>
+        <div className={`bento-action-top bento-tone-${tone}`}>
+          <span className="bento-icon-chip bento-icon-chip-lg">{icon}</span>
+          {badgeText ? <span className="bento-pill">{badgeText}</span> : null}
+        </div>
+        <Stack direction="vertical" gap={1}>
+          <Heading level={4}>{loading ? 'Working…' : title}</Heading>
+          <Text type="body" color="secondary">
+            {description}
+          </Text>
+        </Stack>
+        <Button
+          label={actionLabel}
+          onClick={onClick}
+          variant="primary"
+          isDisabled={isBlocked}
+          width="100%"
+        />
+      </Stack>
+    </ClickableCard>
   );
 }
 
