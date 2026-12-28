@@ -89,7 +89,7 @@ export function EditPromptBubble({
     <div className="pedit-inline">
       {editing ? (
         <motion.div
-          layout={!reduce}
+          layout={false}
           transition={reduce ? { duration: 0 } : MORPH}
           className="pedit-inline__editor"
         >
@@ -115,9 +115,6 @@ export function EditPromptBubble({
             <motion.button
               type="button"
               className="pedit-inline__btn"
-              whileHover={reduce ? undefined : { scale: 1.02 }}
-              whileTap={reduce ? undefined : { scale: 0.97 }}
-              transition={reduce ? { duration: 0 } : MORPH}
               onClick={() => {
                 setEditing(false);
               }}
@@ -128,9 +125,6 @@ export function EditPromptBubble({
               type="button"
               className="pedit-inline__btn pedit-inline__btn--primary"
               disabled={!canSave || disabled}
-              whileHover={reduce ? undefined : { scale: 1.02 }}
-              whileTap={reduce ? undefined : { scale: 0.97 }}
-              transition={reduce ? { duration: 0 } : MORPH}
               onClick={handleSave}
             >
               Save &amp; resend

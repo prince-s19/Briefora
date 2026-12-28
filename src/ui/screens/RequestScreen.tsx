@@ -1436,12 +1436,36 @@ export function RequestScreen({
   return (
     <section
       aria-label={`Chat workspace — ${displayProjectName}`}
-      className="flex h-full max-h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
+      className="relative flex h-full max-h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
     >
+      {turns.length > 0 ? (
+        <button
+          type="button"
+          aria-label="Scroll to bottom"
+          className="briefora-chat-scroll-control"
+          onClick={() => {
+            const log = document.querySelector<HTMLElement>('[role="log"]');
+            let container: HTMLElement | null = log;
+            while (container) {
+              if (container.scrollHeight > container.clientHeight + 1) {
+                container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+                break;
+              }
+              container = container.parentElement;
+            }
+            if (!container) {
+              window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+            }
+          }}
+        >
+          <Icon icon="chevronDown" size="sm" />
+        </button>
+      ) : null}
       <ChatLayout
         density="compact"
         composer={composer}
         emptyState={emptyState}
+        scrollButton={null}
         className="min-h-0 flex-1"
       >
         {turns.length > 0 ? (
