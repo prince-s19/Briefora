@@ -168,13 +168,7 @@ export function BentoActionTile({
   const actionLabel = loading ? 'Working…' : (ctaLabel ?? title);
 
   return (
-    <ClickableCard
-      label={title}
-      onClick={onClick}
-      isDisabled={isBlocked}
-      width="100%"
-      padding={4}
-    >
+    <ClickableCard label={title} onClick={onClick} isDisabled={isBlocked} width="100%" padding={4}>
       <Stack direction="vertical" gap={3}>
         <div className={`bento-action-top bento-tone-${tone}`}>
           <span className="bento-icon-chip bento-icon-chip-lg">{icon}</span>

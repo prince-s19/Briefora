@@ -3,6 +3,9 @@ coverage/
 playwright-report/
 test-results/
 node_modules/
+.github/modernize/.runtime/
+reports-brandkit/
+reports/brand-kit-v2-samples/
 Docs-references/
 AGENTS.md
 src/astryx-themes.ts
