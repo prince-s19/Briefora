@@ -180,6 +180,7 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
 
     await page.getByRole('button', { name: 'Edit prompt' }).click();
     await expect(page.getByRole('textbox', { name: 'Edit sent prompt' })).toBeVisible();
+    await page.waitForTimeout(500);
 
     for (const width of [360, 390, 820, 1280]) {
       await page.setViewportSize({ width, height: 844 });
@@ -219,17 +220,22 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
           footerTargetsMeetMinimum: buttons.every(
             (button) => button.width >= 44 && button.height >= 44,
           ),
+          footerTargetSizes: buttons.map((button) => ({
+            width: button.width,
+            height: button.height,
+          })),
           pageHasNoHorizontalOverflow:
             document.documentElement.scrollWidth <= document.documentElement.clientWidth,
         };
       });
 
-      expect(layout, `sent prompt editor at ${String(width)}px`).toEqual({
-        editorFitsParent: true,
-        buttonsDoNotOverlap: true,
-        footerTargetsMeetMinimum: true,
-        pageHasNoHorizontalOverflow: true,
-      });
+      expect(layout.editorFitsParent, `editor fits at ${String(width)}px`).toBe(true);
+      expect(layout.buttonsDoNotOverlap, `buttons do not overlap at ${String(width)}px`).toBe(true);
+      expect(
+        layout.footerTargetsMeetMinimum,
+        `footer targets at ${String(width)}px: ${JSON.stringify(layout.footerTargetSizes)}`,
+      ).toBe(true);
+      expect(layout.pageHasNoHorizontalOverflow, `no overflow at ${String(width)}px`).toBe(true);
     }
   });
 
@@ -310,6 +316,39 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
       targetsMeetMinimum: true,
       noHorizontalOverflow: true,
     });
+  });
+
+  test('keeps the full mobile workspace logo and renders a compact scroll-to-bottom control', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem('briefora_product_tour_seen_v1', '1');
+    });
+    await page.setViewportSize({ width: 360, height: 844 });
+    await page.goto('/#/chat');
+
+    const headerLogo = page
+      .getByRole('navigation', { name: 'Workspace header' })
+      .getByRole('button', { name: 'Go to Briefora landing page' })
+      .locator('img:visible');
+    await expect(headerLogo).toBeVisible();
+    expect((await headerLogo.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24);
+
+    await page
+      .getByRole('textbox', { name: 'Message input' })
+      .fill('Need a simple landing page for our bakery. Deadline ASAP. Budget INR 12000.');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+    await expect(page.getByRole('button', { name: 'Edit prompt' })).toBeVisible();
+    await page.mouse.move(180, 400);
+    await page.mouse.wheel(0, -700);
+
+    const scrollControl = page.getByRole('button', { name: 'Scroll to bottom' });
+    await expect(scrollControl).toBeVisible();
+    const controlBox = await scrollControl.boundingBox();
+    expect(controlBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(controlBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(scrollControl).toHaveCount(1);
   });
 
   test('serves exactly one canonical generated PWA manifest', async ({ page }) => {

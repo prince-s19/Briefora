@@ -108,6 +108,58 @@
   }
 }
 
+#root .astryx-chat-layout-scroll-button button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--color-border-default, #e5e5e5);
+  border-radius: 999px;
+  background: var(--color-background-popover, #ffffff);
+  color: var(--color-text-primary, #0a0a0a);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.16),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+:where(html[data-theme='dark'], html[data-color-scheme='dark'])
+  #root
+  .astryx-chat-layout-scroll-button
+  button {
+  border-color: #262626;
+  background: #111111;
+  color: #fafafa;
+}
+
+.briefora-chat-scroll-control {
+  position: absolute;
+  z-index: 70;
+  right: 16px;
+  bottom: 190px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border-default, #e5e5e5);
+  border-radius: 999px;
+  background: var(--color-background-popover, #ffffff);
+  color: var(--color-text-primary, #0a0a0a);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.16),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.briefora-chat-scroll-control:active {
+  transform: scale(0.94);
+}
+
+:where(html[data-theme='dark'], html[data-color-scheme='dark']) .briefora-chat-scroll-control {
+  border-color: #262626;
+  background: #111111;
+  color: #fafafa;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Landing page Framer Glossy Button (Stark monochrome specular layers)       */
 /* Scoped strictly to LandingScreen — zero effect on other app pages.         */

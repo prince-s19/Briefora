@@ -1829,7 +1829,7 @@ export function App() {
                     onClick={handleGoLanding}
                     className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
-                    <BrieforaCombinationLogo height={20} />
+                    <BrieforaCombinationLogo height={26} />
                   </button>
                   <Text type="supporting" color="secondary" maxLines={1}>
                     {state.isInsideProject && state.activeProject
