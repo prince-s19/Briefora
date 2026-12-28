@@ -28,15 +28,26 @@ export type TourProps = {
 
 type Rect = { top: number; left: number; width: number; height: number };
 
-const SPRING = { type: 'spring' as const, stiffness: 320, damping: 32, mass: 0.7 };
+const SPRING = { type: 'spring' as const, stiffness: 360, damping: 32, mass: 0.65 };
 
 function getVisibleTargetRect(selector?: string): { el: HTMLElement; rect: Rect } | null {
   if (!selector) return null;
-  const el = document.querySelector<HTMLElement>(selector);
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0) return null;
-  return { el, rect: { top: r.top, left: r.left, width: r.width, height: r.height } };
+  const openDialog = document.querySelector('dialog.astryx-mobile-nav[open]');
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>(selector));
+  // Prefer visible targets inside the active mobile nav dialog when it is open.
+  const ordered = openDialog
+    ? [
+        ...candidates.filter((el) => openDialog.contains(el)),
+        ...candidates.filter((el) => !openDialog.contains(el)),
+      ]
+    : candidates;
+  for (const el of ordered) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      return { el, rect: { top: r.top, left: r.left, width: r.width, height: r.height } };
+    }
+  }
+  return null;
 }
 
 export function Tour({
@@ -158,12 +169,14 @@ export function Tour({
     });
 
     measure();
-    const t1 = window.setTimeout(measure, reduce ? 0 : 120);
-    const t2 = window.setTimeout(measure, reduce ? 0 : 320);
-    const t3 = window.setTimeout(measure, reduce ? 0 : 540);
+    const t0 = window.setTimeout(measure, reduce ? 0 : 40);
+    const t1 = window.setTimeout(measure, reduce ? 0 : 140);
+    const t2 = window.setTimeout(measure, reduce ? 0 : 300);
+    const t3 = window.setTimeout(measure, reduce ? 0 : 520);
     window.addEventListener('scroll', measure, true);
     window.addEventListener('resize', measure);
     return () => {
+      window.clearTimeout(t0);
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);

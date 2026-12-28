@@ -36,8 +36,17 @@ export function createHealthHandler(getEnv: () => ProxyEnv = readProcessEnv) {
           model: modelCheck.groqModel,
         },
         confidence: {
-          configured: Boolean(env.LAYA_API_KEY?.trim() || env.JEV_API_KEY?.trim()),
-          provider: env.LAYA_API_KEY?.trim() ? 'laya' : env.JEV_API_KEY?.trim() ? 'jev' : 'none',
+          configured: Boolean(
+            env.LAYA_API_KEY?.trim() || env.OPENROUTER_API_KEY?.trim() || env.JEV_API_KEY?.trim(),
+          ),
+          provider: env.LAYA_API_KEY?.trim()
+            ? 'laya'
+            : env.OPENROUTER_API_KEY?.trim()
+              ? 'openrouter'
+              : env.JEV_API_KEY?.trim()
+                ? 'jev'
+                : 'none',
+          fallbackConfigured: Boolean(env.LAYA_API_KEY?.trim() && env.OPENROUTER_API_KEY?.trim()),
           thresholdsCalibrated: false,
         },
       },

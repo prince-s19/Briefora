@@ -36,8 +36,9 @@ export interface ProxyLogEntry {
   status: number;
   duration_ms: number;
   task?: AiTask;
-  provider?: 'gemini' | 'groq' | 'none';
+  provider?: 'gemini' | 'groq' | 'laya' | 'openrouter' | 'jev' | 'none';
   code?: ApiErrorCode;
+  upstream_status?: number;
 }
 
 export type ProxyLogger = (entry: ProxyLogEntry) => void;
@@ -51,6 +52,9 @@ export interface ProxyEnv {
   LAYA_API_URL?: string;
   LAYA_API_KEY?: string;
   LAYA_MODEL?: string;
+  OPENROUTER_API_URL?: string;
+  OPENROUTER_API_KEY?: string;
+  OPENROUTER_JEV_MODEL?: string;
   JEV_API_URL?: string;
   JEV_API_KEY?: string;
   JEV_MODEL?: string;

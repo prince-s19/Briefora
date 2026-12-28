@@ -287,6 +287,13 @@ const BRIEFORA_FULL_TOUR_STEPS: TourStep[] = [
   },
 ];
 
+const TOOLS_TOUR_TARGETS = new Set([
+  '#tour-nav-client-link',
+  '#tour-nav-share',
+  '#tour-nav-settings',
+  '#tour-nav-tour',
+]);
+
 const SIDEBAR_TOUR_TARGETS = new Set([
   '#tour-nav-chat',
   '#tour-nav-history',
@@ -747,12 +754,11 @@ export function App() {
     };
   }, [state.loading, state.screen, state.projects.length, tour]);
 
-  const baseTourSteps =
+  const activeTourSteps =
     tourMode === 'full' ? BRIEFORA_FULL_TOUR_STEPS : BRIEFORA_WELCOME_TOUR_STEPS;
-  const activeTourSteps = isPhone
-    ? baseTourSteps.filter((step) => !step.target || !SIDEBAR_TOUR_TARGETS.has(step.target))
-    : baseTourSteps;
   const activeTourTarget = tour.open ? activeTourSteps[tour.index]?.target : undefined;
+  const isToolsTourActive =
+    tour.open && activeTourTarget !== undefined && TOOLS_TOUR_TARGETS.has(activeTourTarget);
 
   useEffect(() => {
     if (!tour.open) {
@@ -760,7 +766,9 @@ export function App() {
     }
     const needsSidebar =
       activeTourTarget !== undefined && SIDEBAR_TOUR_TARGETS.has(activeTourTarget);
-    if (!isPhone && needsSidebar) {
+    if (isPhone) {
+      setIsMobileMenuOpen(needsSidebar);
+    } else if (needsSidebar) {
       setIsSideNavCollapsed(false);
     }
     return undefined;
@@ -963,18 +971,22 @@ export function App() {
             }
           >
             <VStack gap={0.5} width="100%">
-              <SideNavItem
-                label="New Chat"
-                icon={<Icon icon={PlusIcon} size="sm" />}
-                isSelected={state.screen === 'request'}
-                onClick={handleStartIndependentChat}
-              />
-              <SideNavItem
-                label="Chat History"
-                icon={<Icon icon="clock" size="sm" />}
-                isSelected={state.screen === 'chat_history'}
-                onClick={handleOpenIndependentHistory}
-              />
+              <div id="tour-nav-chat" className="w-full">
+                <SideNavItem
+                  label="New Chat"
+                  icon={<Icon icon={PlusIcon} size="sm" />}
+                  isSelected={state.screen === 'request'}
+                  onClick={handleStartIndependentChat}
+                />
+              </div>
+              <div id="tour-nav-history" className="w-full">
+                <SideNavItem
+                  label="Chat History"
+                  icon={<Icon icon="clock" size="sm" />}
+                  isSelected={state.screen === 'chat_history'}
+                  onClick={handleOpenIndependentHistory}
+                />
+              </div>
             </VStack>
           </Collapsible>
 
@@ -987,30 +999,35 @@ export function App() {
             }
           >
             <VStack gap={0.5} width="100%">
-              <SideNavItem
-                label="New Project"
-                icon={<Icon icon={PlusIcon} size="sm" />}
-                isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
-                onClick={handleOpenNewProject}
-              />
-              <SideNavItem
-                label="All Projects"
-                icon={<Icon icon="viewColumns" size="sm" />}
-                isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
-                endContent={
-                  state.projects.length > 0 ? (
-                    <Badge label={state.projects.length} variant="neutral" />
-                  ) : undefined
-                }
-                onClick={handleOpenProjectsList}
-              />
+              <div id="tour-nav-new-project" className="w-full">
+                <SideNavItem
+                  label="New Project"
+                  icon={<Icon icon={PlusIcon} size="sm" />}
+                  isSelected={state.screen === 'projects' && projectsViewMode === 'create'}
+                  onClick={handleOpenNewProject}
+                />
+              </div>
+              <div id="tour-nav-projects" className="w-full">
+                <SideNavItem
+                  label="All Projects"
+                  icon={<Icon icon="viewColumns" size="sm" />}
+                  isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
+                  endContent={
+                    state.projects.length > 0 ? (
+                      <Badge label={state.projects.length} variant="neutral" />
+                    ) : undefined
+                  }
+                  onClick={handleOpenProjectsList}
+                />
+              </div>
             </VStack>
           </Collapsible>
         </>
       )}
 
       <Collapsible
-        defaultIsOpen={false}
+        key={isToolsTourActive ? 'mobile-tools-tour-open' : 'mobile-tools-default'}
+        defaultIsOpen={isToolsTourActive}
         trigger={
           <Text type="supporting" weight="semibold" color="secondary">
             Tools &amp; Settings
@@ -1021,23 +1038,42 @@ export function App() {
           {(state.isInsideProject && state.activeProject !== null
             ? PROJECT_UTILITY_SCREENS
             : UTILITY_SCREENS
-          ).map((screenId) => (
-            <SideNavItem
-              key={screenId}
-              label={getNavScreenLabel(screenId)}
-              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
-              isSelected={state.screen === screenId}
-              onClick={() => {
-                handleNavigate(screenId);
-              }}
-            />
-          ))}
+          ).map((screenId) => {
+            const tourTargetId =
+              screenId === 'client_link'
+                ? 'tour-nav-client-link'
+                : screenId === 'share'
+                  ? 'tour-nav-share'
+                  : screenId === 'settings'
+                    ? 'tour-nav-settings'
+                    : undefined;
+            const item = (
+              <SideNavItem
+                key={screenId}
+                label={getNavScreenLabel(screenId)}
+                icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+                isSelected={state.screen === screenId}
+                onClick={() => {
+                  handleNavigate(screenId);
+                }}
+              />
+            );
+            return tourTargetId ? (
+              <div key={screenId} id={tourTargetId} className="w-full">
+                {item}
+              </div>
+            ) : (
+              item
+            );
+          })}
           {!(state.isInsideProject && state.activeProject !== null) ? (
-            <SideNavItem
-              label="Product Tour"
-              icon={<Icon icon={TourCompassIcon} size="sm" />}
-              onClick={handleReplayTour}
-            />
+            <div id="tour-nav-tour" className="w-full">
+              <SideNavItem
+                label="Product Tour"
+                icon={<Icon icon={TourCompassIcon} size="sm" />}
+                onClick={handleReplayTour}
+              />
+            </div>
           ) : null}
         </VStack>
       </Collapsible>
@@ -1788,7 +1824,9 @@ export function App() {
               endContent={
                 <HStack gap={3} vAlign="center" className="shrink-0">
                   {networkStatusIndicator}
-                  <ThemeToggle mode={themeMode} onChange={setThemeMode} size="sm" />
+                  <div id="tour-theme-toggle" className="inline-flex">
+                    <ThemeToggle mode={themeMode} onChange={setThemeMode} size="sm" />
+                  </div>
                 </HStack>
               }
             />
@@ -1958,7 +1996,7 @@ export function App() {
       <Theme theme={BRIEFORA_THEME_PRESETS[themePreset]} mode={themeMode}>
         {renderShell()}
         <Tour
-          steps={tourMode === 'full' ? BRIEFORA_FULL_TOUR_STEPS : BRIEFORA_WELCOME_TOUR_STEPS}
+          steps={activeTourSteps}
           open={tour.open}
           onOpenChange={(nextOpen) => {
             tour.setOpen(nextOpen);

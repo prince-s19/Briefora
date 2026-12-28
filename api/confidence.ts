@@ -32,12 +32,14 @@ import {
  */
 
 export const DEFAULT_LAYA_API_URL = 'https://api.laya.studio/v1/systemone';
+export const DEFAULT_OPENROUTER_DECISIONS_URL = 'https://openrouter.ai/api/v1/decisions';
 export const DEFAULT_CONFIDENCE_TIMEOUT_MS = 4_500;
 export const DEFAULT_MAX_ATTEMPTS = 2;
 export const DEFAULT_RETRY_DELAY_MS = 200;
 export const DEFAULT_CIRCUIT_FAILURE_THRESHOLD = 3;
 export const DEFAULT_CIRCUIT_COOLDOWN_MS = 30_000;
 const DEFAULT_SYSTEM_ONE_MODEL = 'jev-latest';
+export const DEFAULT_OPENROUTER_JEV_MODEL = 'typesafe/jev-1.13';
 const SYSTEM_ONE_QUESTION_KEY = 'quote_backs_claim';
 // Laya reads the first 512 (English) / 1,024 (multilingual) tokens per question;
 // put decisive fields first and cap surrounding client context so quotes never truncate.
@@ -125,7 +127,8 @@ function isValidHttpUrl(rawUrl: string): boolean {
 
 function isSystemOneEndpoint(rawUrl: string): boolean {
   try {
-    return new URL(rawUrl).pathname.includes('/v1/systemone');
+    const pathname = new URL(rawUrl).pathname;
+    return pathname.includes('/v1/systemone') || pathname.includes('/api/v1/decisions');
   } catch {
     return false;
   }
@@ -149,6 +152,10 @@ function buildSystemOnePayload(request: ConfidenceRequest, model: string): Recor
       [SYSTEM_ONE_QUESTION_KEY]: {
         type: 'noul',
         instructions: 'Does the quote directly support and back up the claim stated above?',
+        criteria: {
+          true: 'The quote directly supports and backs up the claim',
+          false: 'The quote does not support the claim or is missing',
+        },
       },
     },
   };
@@ -188,6 +195,7 @@ export function createHttpJevTransport(
     maxAttempts?: number;
     retryDelayMs?: number;
     sleep?: (ms: number) => Promise<void>;
+    onUpstreamStatus?: (status: number) => void;
   },
 ): JevTransport {
   const maxAttempts = Math.max(1, options?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
@@ -219,6 +227,7 @@ export function createHttpJevTransport(
           });
 
           if (!response.ok) {
+            options?.onUpstreamStatus?.(response.status);
             if (!isRetryableStatus(response.status)) {
               throw new NonRetryableUpstreamError(response.status);
             }
@@ -258,12 +267,16 @@ export function createConfidenceHandler(
   deps: ConfidenceHandlerDeps = {},
 ): (request: Request) => Promise<Response> {
   const fetchFn = deps.fetch ?? globalThis.fetch;
+  let lastUpstreamStatus: number | undefined;
   const transport =
     deps.transport ??
     createHttpJevTransport(fetchFn, {
       ...(deps.maxAttempts !== undefined ? { maxAttempts: deps.maxAttempts } : {}),
       ...(deps.retryDelayMs !== undefined ? { retryDelayMs: deps.retryDelayMs } : {}),
       ...(deps.sleep !== undefined ? { sleep: deps.sleep } : {}),
+      onUpstreamStatus: (status) => {
+        lastUpstreamStatus = status;
+      },
     });
   const now = deps.now ?? (() => Date.now());
   const logger = deps.logger ?? defaultProxyLogger;
@@ -284,7 +297,12 @@ export function createConfidenceHandler(
     const finish = (
       status: number,
       body: unknown,
-      options?: { code?: ApiErrorCode; headers?: Record<string, string> },
+      options?: {
+        code?: ApiErrorCode;
+        provider?: 'laya' | 'openrouter' | 'jev' | 'none';
+        upstream_status?: number;
+        headers?: Record<string, string>;
+      },
     ): Response => {
       const entry: ProxyLogEntry = {
         endpoint: '/api/confidence',
@@ -292,6 +310,10 @@ export function createConfidenceHandler(
         status,
         duration_ms: Math.max(0, now() - startMs),
         ...(options?.code !== undefined ? { code: options.code } : {}),
+        ...(options?.provider !== undefined ? { provider: options.provider } : {}),
+        ...(options?.upstream_status !== undefined
+          ? { upstream_status: options.upstream_status }
+          : {}),
       };
       logger(entry);
       return jsonResponse(status, body, options?.headers);
@@ -348,23 +370,56 @@ export function createConfidenceHandler(
       );
     }
 
-    // Prefer Laya Studio (LAYA_API_KEY), keeping optional TypeSafe Jev rollback (JEV_API_KEY).
+    // Ordered provider chain: Laya Studio (primary) -> OpenRouter Decisions API (typesafe/jev-1.13) -> legacy Jev.
+    const providers: Array<{
+      name: 'laya' | 'openrouter' | 'jev';
+      url: string;
+      apiKey: string;
+      model: string;
+    }> = [];
+
     const layaKey = env.LAYA_API_KEY?.trim() ?? '';
+    if (layaKey) {
+      const layaUrl = env.LAYA_API_URL?.trim() || DEFAULT_LAYA_API_URL;
+      if (isValidHttpUrl(layaUrl)) {
+        providers.push({
+          name: 'laya',
+          url: layaUrl,
+          apiKey: layaKey,
+          model: env.LAYA_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL,
+        });
+      }
+    }
+
+    const openRouterKey = env.OPENROUTER_API_KEY?.trim() ?? '';
+    if (openRouterKey) {
+      const openRouterUrl = env.OPENROUTER_API_URL?.trim() || DEFAULT_OPENROUTER_DECISIONS_URL;
+      if (isValidHttpUrl(openRouterUrl)) {
+        providers.push({
+          name: 'openrouter',
+          url: openRouterUrl,
+          apiKey: openRouterKey,
+          model: env.OPENROUTER_JEV_MODEL?.trim() || DEFAULT_OPENROUTER_JEV_MODEL,
+        });
+      }
+    }
+
     const jevKey = env.JEV_API_KEY?.trim() ?? '';
+    const jevUrl = env.JEV_API_URL?.trim() ?? '';
+    if (jevKey && jevUrl && isValidHttpUrl(jevUrl)) {
+      providers.push({
+        name: 'jev',
+        url: jevUrl,
+        apiKey: jevKey,
+        model: env.JEV_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL,
+      });
+    }
 
-    const activeUrl = layaKey
-      ? env.LAYA_API_URL?.trim() || DEFAULT_LAYA_API_URL
-      : (env.JEV_API_URL?.trim() ?? '');
-    const activeKey = layaKey || jevKey;
-    const activeModel = layaKey
-      ? env.LAYA_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL
-      : env.JEV_MODEL?.trim() || DEFAULT_SYSTEM_ONE_MODEL;
-
-    if (!activeUrl || !activeKey || !isValidHttpUrl(activeUrl)) {
+    if (providers.length === 0) {
       return finish(
         503,
         { error: 'Confidence scorer is not configured', code: 'not_configured' } satisfies ApiError,
-        { code: 'not_configured' },
+        { code: 'not_configured', provider: 'none' },
       );
     }
 
@@ -380,44 +435,51 @@ export function createConfidenceHandler(
       );
     }
 
-    let rawResponse: unknown;
-    try {
-      rawResponse = await transport.score(parsedRequest.data, {
-        url: activeUrl,
-        apiKey: activeKey,
-        timeoutMs,
-        ...(isSystemOneEndpoint(activeUrl) ? { model: activeModel } : {}),
-      });
-    } catch {
-      circuitBreaker.recordFailure(now());
-      return finish(
-        502,
-        { error: 'Confidence provider failed', code: 'upstream_failed' } satisfies ApiError,
-        { code: 'upstream_failed' },
-      );
+    let lastProvider: 'laya' | 'openrouter' | 'jev' = providers[0]!.name;
+    lastUpstreamStatus = undefined;
+
+    for (const provider of providers) {
+      lastProvider = provider.name;
+      let rawResponse: unknown;
+      try {
+        rawResponse = await transport.score(parsedRequest.data, {
+          url: provider.url,
+          apiKey: provider.apiKey,
+          timeoutMs,
+          ...(isSystemOneEndpoint(provider.url) ? { model: provider.model } : {}),
+        });
+      } catch {
+        continue;
+      }
+
+      const parsedResponse = ConfidenceResponseSchema.safeParse(rawResponse);
+      if (parsedResponse.success) {
+        circuitBreaker.recordSuccess();
+        const result: ConfidenceResponse = { score: parsedResponse.data.score };
+        return finish(200, result, {
+          provider: provider.name,
+          headers: {
+            'X-Briefora-Circuit': 'closed',
+            'X-Briefora-Thresholds': 'uncalibrated',
+            'X-Briefora-Confidence-Provider': provider.name,
+          },
+        });
+      }
     }
 
-    const parsedResponse = ConfidenceResponseSchema.safeParse(rawResponse);
-    if (!parsedResponse.success) {
-      circuitBreaker.recordFailure(now());
-      return finish(
-        502,
-        {
-          error: 'Confidence provider failed or returned invalid output',
-          code: 'upstream_failed',
-        } satisfies ApiError,
-        { code: 'upstream_failed' },
-      );
-    }
-
-    circuitBreaker.recordSuccess();
-    const result: ConfidenceResponse = { score: parsedResponse.data.score };
-    return finish(200, result, {
-      headers: {
-        'X-Briefora-Circuit': 'closed',
-        'X-Briefora-Thresholds': 'uncalibrated',
+    circuitBreaker.recordFailure(now());
+    return finish(
+      502,
+      {
+        error: 'Confidence provider failed or returned invalid output',
+        code: 'upstream_failed',
+      } satisfies ApiError,
+      {
+        code: 'upstream_failed',
+        provider: lastProvider,
+        ...(lastUpstreamStatus !== undefined ? { upstream_status: lastUpstreamStatus } : {}),
       },
-    });
+    );
   };
 }
 

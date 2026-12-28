@@ -78,6 +78,7 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
         method: 'POST',
         status: 200,
         duration_ms: 36,
+        provider: 'jev',
       },
     ]);
   });
@@ -292,5 +293,64 @@ describe('POST /api/confidence (BP §11, §17, §18; ASK_USER Q-002)', () => {
     );
     expect(limitedRes.status).toBe(429);
     expect(ApiErrorSchema.parse(await limitedRes.json()).code).toBe('rate_limited');
+  });
+
+  it('falls back from Laya Studio to OpenRouter Decisions API (typesafe/jev-1.13) and logs upstream_status on failure', async () => {
+    const logs: ProxyLogEntry[] = [];
+    const calls: Array<{ url: string; model?: string }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const body = init?.body ? (JSON.parse(String(init.body)) as { model?: string }) : {};
+      calls.push({ url, model: body.model });
+
+      if (url.includes('api.laya.studio')) {
+        return new Response(JSON.stringify({ error: { code: 'invalid_key' } }), { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({
+          answers: {
+            quote_backs_claim: { type: 'noul', noul: 0.91 },
+          },
+        }),
+        { status: 200 },
+      );
+    }) as typeof globalThis.fetch;
+
+    const handler = createConfidenceHandler({
+      env: {
+        LAYA_API_KEY: 'lsk_test_bad',
+        OPENROUTER_API_KEY: 'sk-or-test-fallback',
+      },
+      fetch: fetchMock,
+      logger: (entry) => logs.push(entry),
+      now: () => 50_000,
+    });
+
+    const res = await handler(makeConfidenceRequest(validPayload));
+    expect(res.status).toBe(200);
+    expect(ConfidenceResponseSchema.parse(await res.json()).score).toBeCloseTo(0.91, 5);
+    expect(res.headers.get('X-Briefora-Confidence-Provider')).toBe('openrouter');
+    expect(calls).toEqual([
+      { url: 'https://api.laya.studio/v1/systemone', model: 'jev-latest' },
+      { url: 'https://openrouter.ai/api/v1/decisions', model: 'typesafe/jev-1.13' },
+    ]);
+    expect(logs[0]?.provider).toBe('openrouter');
+
+    const failLogs: ProxyLogEntry[] = [];
+    const failFetch = vi.fn(async () => new Response('unauthorized', { status: 401 })) as typeof globalThis.fetch;
+    const failHandler = createConfidenceHandler({
+      env: {
+        LAYA_API_KEY: 'lsk_test_bad',
+        OPENROUTER_API_KEY: 'sk-or-test-bad',
+      },
+      fetch: failFetch,
+      logger: (entry) => failLogs.push(entry),
+      now: () => 60_000,
+    });
+
+    const failRes = await failHandler(makeConfidenceRequest(validPayload));
+    expect(failRes.status).toBe(502);
+    expect(failLogs[0]?.upstream_status).toBe(401);
+    expect(failLogs[0]?.provider).toBe('openrouter');
   });
 });
