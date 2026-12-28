@@ -257,6 +257,30 @@ export async function renderQrPosterPng(input: QrPosterInput): Promise<QrPosterR
     ctx.fillText('Briefora', width / 2, 156);
   }
 
+  // Official holographic seal placed straight at the top-right near the Briefora logo + wordmark
+  const sealSrc = input.sealUrl ?? DEFAULT_BRIEFORA_SEAL_URL;
+  try {
+    const sealImg = await loadImage(sealSrc);
+    const natW = sealImg.naturalWidth || 1;
+    const natH = sealImg.naturalHeight || 1;
+    const maxSealDim = 104;
+    const scale = Math.min(maxSealDim / natW, maxSealDim / natH);
+    const sealW = Math.round(natW * scale);
+    const sealH = Math.round(natH * scale);
+    const sealX = width - 120 - sealW;
+    const sealY = Math.round(156 - sealH / 2);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(17, 24, 39, 0.14)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 3;
+    ctx.drawImage(sealImg, sealX, sealY, sealW, sealH);
+    ctx.restore();
+  } catch {
+    // Skip seal gracefully if image fails to load in offline/headless contexts.
+  }
+
   // Subtle top divider
   ctx.strokeStyle = '#ECEEF2';
   ctx.lineWidth = 2;
@@ -324,32 +348,6 @@ export async function renderQrPosterPng(input: QrPosterInput): Promise<QrPosterR
   const qrX = Math.round((width - qrSize) / 2);
   const qrY = Math.round(qrFrameY + (qrFrameSize - qrSize) / 2);
   ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-
-  // Tilted official holographic seal stamped cleanly on the bottom-right corner of the QR frame
-  const sealSrc = input.sealUrl ?? DEFAULT_BRIEFORA_SEAL_URL;
-  try {
-    const sealImg = await loadImage(sealSrc);
-    const natW = sealImg.naturalWidth || 1;
-    const natH = sealImg.naturalHeight || 1;
-    const maxSealDim = 152;
-    const scale = Math.min(maxSealDim / natW, maxSealDim / natH);
-    const sealW = Math.round(natW * scale);
-    const sealH = Math.round(natH * scale);
-    const sealCenterX = qrFrameX + qrFrameSize - 18;
-    const sealCenterY = qrFrameY + qrFrameSize - 8;
-
-    ctx.save();
-    ctx.translate(sealCenterX, sealCenterY);
-    ctx.rotate((-12 * Math.PI) / 180);
-    ctx.shadowColor = 'rgba(17, 24, 39, 0.16)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 4;
-    ctx.drawImage(sealImg, -sealW / 2, -sealH / 2, sealW, sealH);
-    ctx.restore();
-  } catch {
-    // Skip seal gracefully if image fails to load in offline/headless contexts.
-  }
 
   // Primary instruction caption
   ctx.fillStyle = '#111827';

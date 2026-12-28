@@ -173,6 +173,11 @@ export function Tour({
     const t1 = window.setTimeout(measure, reduce ? 0 : 140);
     const t2 = window.setTimeout(measure, reduce ? 0 : 300);
     const t3 = window.setTimeout(measure, reduce ? 0 : 520);
+    const openDialog = document.querySelector('dialog.astryx-mobile-nav[open]');
+    const onTransitionEnd = () => {
+      measure();
+    };
+    openDialog?.addEventListener('transitionend', onTransitionEnd);
     window.addEventListener('scroll', measure, true);
     window.addEventListener('resize', measure);
     return () => {
@@ -180,6 +185,7 @@ export function Tour({
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      openDialog?.removeEventListener('transitionend', onTransitionEnd);
       window.removeEventListener('scroll', measure, true);
       window.removeEventListener('resize', measure);
     };
@@ -364,9 +370,10 @@ export function Tour({
 
           {spot ? (
             <motion.div
+              key="tour-spotlight"
               className="pointer-events-none absolute rounded-xl"
-              initial={false}
-              animate={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
+              initial={reduce ? false : { opacity: 0, top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
+              animate={{ opacity: 1, top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
               transition={reduce ? { duration: 0 } : SPRING}
               style={{
                 boxShadow: `0 0 0 9999px ${overlayInk}`,
@@ -396,8 +403,9 @@ export function Tour({
             </motion.div>
           ) : (
             <motion.div
+              key="tour-backdrop-only"
               className="pointer-events-none absolute inset-0"
-              initial={{ opacity: 0 }}
+              initial={reduce ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: reduce ? 0 : 0.25 }}
               style={{ background: overlayInk }}
