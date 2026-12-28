@@ -112,23 +112,29 @@ export function EditPromptBubble({
             }}
           />
           <div className="pedit-inline__footer">
-            <button
+            <motion.button
               type="button"
               className="pedit-inline__btn"
+              whileHover={reduce ? undefined : { scale: 1.02 }}
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              transition={reduce ? { duration: 0 } : MORPH}
               onClick={() => {
                 setEditing(false);
               }}
             >
               Cancel
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               className="pedit-inline__btn pedit-inline__btn--primary"
               disabled={!canSave || disabled}
+              whileHover={reduce ? undefined : { scale: 1.02 }}
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              transition={reduce ? { duration: 0 } : MORPH}
               onClick={handleSave}
             >
               Save &amp; resend
-            </button>
+            </motion.button>
           </div>
         </motion.div>
       ) : (
@@ -137,54 +143,66 @@ export function EditPromptBubble({
           <div className="pedit-inline__actions">
             {totalVersions > 1 && onSelectVersion ? (
               <>
-                <button
+                <motion.button
                   type="button"
                   className="pedit-inline__icon"
                   aria-label="Previous prompt version"
                   disabled={activeIdx <= 0}
+                  whileHover={reduce ? undefined : { scale: 1.02 }}
+                  whileTap={reduce ? undefined : { scale: 0.97 }}
+                  transition={reduce ? { duration: 0 } : MORPH}
                   onClick={() => {
                     onSelectVersion(Math.max(0, activeIdx - 1));
                   }}
                 >
                   <ChevronLeft size={14} />
-                </button>
+                </motion.button>
                 <span className="pedit-inline__count">
                   {activeIdx + 1}/{totalVersions}
                 </span>
-                <button
+                <motion.button
                   type="button"
                   className="pedit-inline__icon"
                   aria-label="Next prompt version"
                   disabled={activeIdx >= totalVersions - 1}
+                  whileHover={reduce ? undefined : { scale: 1.02 }}
+                  whileTap={reduce ? undefined : { scale: 0.97 }}
+                  transition={reduce ? { duration: 0 } : MORPH}
                   onClick={() => {
                     onSelectVersion(Math.min(totalVersions - 1, activeIdx + 1));
                   }}
                 >
                   <ChevronRight size={14} />
-                </button>
+                </motion.button>
               </>
             ) : null}
-            <button
+            <motion.button
               type="button"
               className="pedit-inline__icon"
               aria-label="Copy prompt"
               title="Copy prompt"
+              whileHover={reduce ? undefined : { scale: 1.02 }}
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              transition={reduce ? { duration: 0 } : MORPH}
               onClick={() => {
                 void handleCopy();
               }}
             >
               {copied ? <Check size={13} /> : <Copy size={13} />}
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               className="pedit-inline__icon"
               aria-label="Edit prompt"
               title="Edit prompt"
               disabled={disabled}
+              whileHover={reduce ? undefined : { scale: 1.02 }}
+              whileTap={reduce ? undefined : { scale: 0.97 }}
+              transition={reduce ? { duration: 0 } : MORPH}
               onClick={startEdit}
             >
               <Pencil size={13} />
-            </button>
+            </motion.button>
           </div>
         </>
       )}

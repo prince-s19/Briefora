@@ -19,7 +19,7 @@ import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/Dropdo
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Icon, type IconProps } from '@astryxdesign/core/Icon';
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout';
+import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { MobileNav } from '@astryxdesign/core/MobileNav';
 import { Section } from '@astryxdesign/core/Section';
 import {
@@ -1654,6 +1654,62 @@ export function App() {
   );
 
   const renderShell = () => {
+    const renderPhoneBottomNav = () => (
+      <LayoutFooter hasDivider height={72} padding={1} label="Primary navigation" role="navigation">
+        <HStack width="100%" hAlign="around" vAlign="center">
+          {(
+            [
+              {
+                screen: 'projects',
+                label: 'Projects',
+                icon: 'viewColumns',
+              },
+              {
+                screen: 'request',
+                label: 'Request',
+                icon: 'upload',
+              },
+              {
+                screen: 'brief',
+                label: 'Brief',
+                icon: 'copy',
+              },
+              {
+                screen: 'changes',
+                label: 'Changes',
+                icon: 'arrowsUpDown',
+              },
+              {
+                screen: 'settings',
+                label: 'Settings',
+                icon: 'wrench',
+              },
+            ] as const
+          ).map((item) => {
+            const selected = state.screen === item.screen;
+            return (
+              <VStack key={item.screen} hAlign="center" gap={0.5} width="20%" className="min-w-0">
+                <Button
+                  label={item.label}
+                  isIconOnly
+                  icon={<Icon icon={item.icon} size="sm" />}
+                  variant={selected ? 'primary' : 'ghost'}
+                  size="sm"
+                  width={44}
+                  onClick={() => {
+                    handleNavigate(item.screen);
+                  }}
+                />
+                <Text type="supporting" color={selected ? 'primary' : 'secondary'} maxLines={1}>
+                  {item.label}
+                </Text>
+              </VStack>
+            );
+          })}
+        </HStack>
+      </LayoutFooter>
+    );
+
     // Landing screen: clean full-width editorial overview with minimal top bar and ThemeToggle.
     if (state.screen === 'landing') {
       return (
@@ -1780,6 +1836,7 @@ export function App() {
         >
           <Layout
             height="fill"
+            footer={renderPhoneBottomNav()}
             content={
               <LayoutContent
                 padding={0}

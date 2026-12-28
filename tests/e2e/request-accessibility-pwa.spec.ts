@@ -75,7 +75,7 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     await expect(page.getByText('10 ranked questions ready', { exact: true })).toBeVisible();
   });
 
-  test('keeps core-screen touch targets at least 44px and supports keyboard navigation', async ({
+  test('keeps core-screen touch targets at least 44px across layouts and supports keyboard navigation', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -114,8 +114,10 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
       ).toBe(true);
     }
 
+    await expectTouchTargets(360);
     await expectTouchTargets(390);
     await expectTouchTargets(820);
+    await expectTouchTargets(1280);
     await page.setViewportSize({ width: 390, height: 844 });
 
     await page.getByRole('button', { name: /AI: On/ }).click();
@@ -127,8 +129,10 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     await page.getByRole('button', { name: 'Open full Review' }).click();
 
     await expect(page.getByRole('heading', { name: /Review Extracted Points/ })).toBeVisible();
+    await expectTouchTargets(360);
     await expectTouchTargets(390);
     await expectTouchTargets(820);
+    await expectTouchTargets(1280);
     await page.setViewportSize({ width: 390, height: 844 });
 
     const proceed = page.getByRole('button', { name: 'Proceed to brief' });
@@ -137,8 +141,166 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     }
     await proceed.click();
     await expect(page.getByRole('heading', { name: /Project Brief/ })).toBeVisible();
+    await expectTouchTargets(360);
     await expectTouchTargets(390);
     await expectTouchTargets(820);
+    await expectTouchTargets(1280);
+  });
+
+  test('keeps sent-message editing controls inside the chat bubble at every layout width', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem('briefora_product_tour_seen_v1', '1');
+    });
+    await page.goto('/#/chat');
+    await page.getByRole('button', { name: /AI: On/ }).click();
+
+    await page
+      .getByRole('textbox', { name: 'Message input' })
+      .fill('Need 5 pages: home, menu, gallery, about, and contact. Budget INR 15000.');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit prompt' }).waitFor();
+
+    for (const width of [360, 390, 820, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const actionTargets = await page
+        .locator('.pedit-inline__actions .pedit-inline__icon')
+        .evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const rect = button.getBoundingClientRect();
+            return { width: rect.width, height: rect.height };
+          }),
+        );
+      expect(
+        actionTargets.filter((target) => target.width < 44 || target.height < 44),
+        `sent prompt action targets at ${String(width)}px`,
+      ).toEqual([]);
+    }
+
+    await page.getByRole('button', { name: 'Edit prompt' }).click();
+    await expect(page.getByRole('textbox', { name: 'Edit sent prompt' })).toBeVisible();
+
+    for (const width of [360, 390, 820, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const layout = await page.locator('.pedit-inline__editor').evaluate((editor) => {
+        const editorRect = editor.getBoundingClientRect();
+        const parentRect = editor.parentElement?.getBoundingClientRect();
+        const buttons = Array.from(
+          editor.querySelectorAll<HTMLButtonElement>('.pedit-inline__footer button'),
+        ).map((button) => {
+          const rect = button.getBoundingClientRect();
+          return {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+          };
+        });
+        const buttonsDoNotOverlap = buttons.every((button, index) =>
+          buttons.slice(index + 1).every((other) => {
+            return (
+              button.right <= other.left ||
+              other.right <= button.left ||
+              button.bottom <= other.top ||
+              other.bottom <= button.top
+            );
+          }),
+        );
+
+        return {
+          editorFitsParent:
+            parentRect !== undefined &&
+            editorRect.left >= parentRect.left - 0.5 &&
+            editorRect.right <= parentRect.right + 0.5,
+          buttonsDoNotOverlap,
+          footerTargetsMeetMinimum: buttons.every(
+            (button) => button.width >= 44 && button.height >= 44,
+          ),
+          pageHasNoHorizontalOverflow:
+            document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        };
+      });
+
+      expect(layout, `sent prompt editor at ${String(width)}px`).toEqual({
+        editorFitsParent: true,
+        buttonsDoNotOverlap: true,
+        footerTargetsMeetMinimum: true,
+        pageHasNoHorizontalOverflow: true,
+      });
+    }
+  });
+
+  test('keeps every workspace screen free of horizontal overflow on phone, tablet, and desktop', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem('briefora_product_tour_seen_v1', '1');
+    });
+
+    for (const screen of [
+      'chat',
+      'projects',
+      'history',
+      'review',
+      'brief',
+      'changes',
+      'client',
+      'share',
+      'settings',
+    ]) {
+      await page.goto(`/#/${screen}`);
+      await expect(page.locator('#root')).toBeVisible();
+
+      for (const width of [360, 820, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const dimensions = await page.evaluate(() => ({
+          viewport: document.documentElement.clientWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth,
+        }));
+        expect(
+          dimensions.document <= dimensions.viewport && dimensions.body <= dimensions.viewport,
+          `${screen} at ${String(width)}px: ${JSON.stringify(dimensions)}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  test('shows the approved five-item primary navigation on phones', async ({ page }) => {
+    await page.addInitScript(() => {
+      globalThis.localStorage.setItem('briefora_product_tour_seen_v1', '1');
+    });
+    await page.goto('/#/chat');
+    await page.setViewportSize({ width: 360, height: 844 });
+
+    const bottomNav = page.getByRole('navigation', { name: 'Primary navigation' });
+    await expect(bottomNav).toBeVisible();
+    for (const label of ['Projects', 'Request', 'Brief', 'Changes', 'Settings']) {
+      await expect(bottomNav.getByRole('button', { name: label })).toBeVisible();
+    }
+
+    const navLayout = await bottomNav.evaluate((nav) => {
+      const rect = nav.getBoundingClientRect();
+      const buttons = Array.from(nav.querySelectorAll('button')).map((button) => {
+        const buttonRect = button.getBoundingClientRect();
+        return { width: buttonRect.width, height: buttonRect.height };
+      });
+      return {
+        insideViewport:
+          rect.left >= -0.5 && rect.right <= document.documentElement.clientWidth + 0.5,
+        targetsMeetMinimum: buttons.every((button) => button.width >= 44 && button.height >= 44),
+        noHorizontalOverflow:
+          document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      };
+    });
+    expect(navLayout).toEqual({
+      insideViewport: true,
+      targetsMeetMinimum: true,
+      noHorizontalOverflow: true,
+    });
   });
 
   test('serves exactly one canonical generated PWA manifest', async ({ page }) => {
