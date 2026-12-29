@@ -1121,7 +1121,7 @@ export function BriefScreen({
       <BentoPageHeader
         eyebrow={`Brief & Exports · Client: ${brief.clientLabel}`}
         title={`Project Brief — ${brief.projectTitle}`}
-        subtitle="Verified scope summary, ranked questions, and one-click client-ready downloads."
+        subtitle="Verified scope summary, questions, and exports."
         badge={
           <Badge
             label={getReadinessText(brief.readiness)}
@@ -1549,7 +1549,7 @@ export function BriefScreen({
             <BentoSectionCard
               tone="blue"
               title="Quick Downloads & Client Share"
-              description="One-click client-ready exports and no-server-storage answer links."
+              description="Export files or create a private client link."
               icon={<Download size={18} aria-hidden="true" />}
               headerRight={
                 <Button

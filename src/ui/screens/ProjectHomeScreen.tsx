@@ -346,25 +346,25 @@ export function ProjectHomeScreen({
         <BentoActionTile
           tone="blue"
           title="Open AI Chat"
-          description="Paste text, dictate by voice, or upload PDF, DOCX, or WhatsApp exports."
+          description="Paste, dictate, or upload files."
           icon={<MessageSquare size={22} aria-hidden="true" />}
           badgeText={pluralize(requestCount, 'chat')}
-          ctaLabel="Start or continue chat"
+          ctaLabel="Open chat"
           onClick={onOpenChat}
         />
         <BentoActionTile
           tone="neutral"
           title="Chat History"
-          description="Browse and reopen every encrypted chat saved inside this project."
+          description="Saved chats in this project."
           icon={<History size={22} aria-hidden="true" />}
           badgeText={String(requestCount)}
-          ctaLabel="View saved chats"
+          ctaLabel="View chats"
           onClick={onOpenChatHistory}
         />
         <BentoActionTile
           tone="green"
           title="Review Claims"
-          description="Inspect verified quotes, vague wording warnings, and confidence scores."
+          description="Check quotes & scores."
           icon={<ShieldCheck size={22} aria-hidden="true" />}
           badgeText={pluralize(latestCounts.total, 'point')}
           ctaLabel="Review quotes"
@@ -375,7 +375,7 @@ export function ProjectHomeScreen({
         <BentoActionTile
           tone="blue"
           title="Brief & Downloads"
-          description="Edit scope details and export PDF, DOCX, Markdown, or WhatsApp text."
+          description="Edit & export your brief."
           icon={<FileText size={22} aria-hidden="true" />}
           badgeText={pluralize(checklistCount, 'item')}
           ctaLabel="Open brief"
@@ -386,10 +386,10 @@ export function ProjectHomeScreen({
         <BentoActionTile
           tone="blue"
           title="Client Link & QR"
-          description="Share ranked questions as a simple client question form link or QR poster — nothing is stored on a server."
+          description="Question link & QR poster."
           icon={<Link2 size={22} aria-hidden="true" />}
           badgeText={pluralize(questionCount, 'question')}
-          ctaLabel="Create client link"
+          ctaLabel="Create link"
           onClick={onOpenClientLink}
         />
         <BentoActionTile
@@ -397,8 +397,8 @@ export function ProjectHomeScreen({
           title="Changes & Evidence"
           description={
             unpaidHours > 0
-              ? `${pluralize(unpaidHours, 'unpaid unplanned hr')} tracked. Check new scope changes.`
-              : 'Compare later messages against your snapshot and export evidence PDFs.'
+              ? `${pluralize(unpaidHours, 'unpaid hr')} tracked.`
+              : 'Scope checks & change orders.'
           }
           icon={<GitPullRequest size={22} aria-hidden="true" />}
           badgeText={`${String(changeCount)} logged`}

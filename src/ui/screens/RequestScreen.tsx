@@ -1305,21 +1305,19 @@ const AUTO_DISMISS_ERROR_MS = 5000;
         colorVariant="colorful"
         strength={
           isAnalyzing
-            ? 0.92
+            ? 0.98
             : isComposerFocused || draft.trim().length > 0
               ? effectTheme === 'dark'
-                ? 0.8
-                : 0.72
-              : 0.35
+                ? 0.92
+                : 0.88
+              : effectTheme === 'dark'
+                ? 0.68
+                : 0.62
         }
-        brightness={effectTheme === 'dark' ? 1.35 : 1.15}
-        saturation={effectTheme === 'dark' ? 1.3 : 1.5}
+        brightness={effectTheme === 'dark' ? 1.65 : 1.35}
+        saturation={effectTheme === 'dark' ? 1.55 : 1.75}
         theme={effectTheme}
-        active={
-          !prefersReducedMotion &&
-          !dictation.isListening &&
-          (isAnalyzing || isComposerFocused || draft.trim().length > 0)
-        }
+        active={!prefersReducedMotion && !dictation.isListening}
         onFocus={() => {
           setIsComposerFocused(true);
         }}
@@ -1373,7 +1371,7 @@ const AUTO_DISMISS_ERROR_MS = 5000;
               placeholder={
                 dictation.isListening
                   ? 'Listening… speak your client request'
-                  : 'Paste a client request, attach a file, or dictate…'
+                  : 'Paste request, attach file, or dictate…'
               }
               drawer={composerDrawer}
               headerActions={
@@ -1514,8 +1512,8 @@ const AUTO_DISMISS_ERROR_MS = 5000;
           className="hidden text-center sm:block"
         >
           {isStandalone
-            ? 'Start right away — no project needed. Personal details are masked on device, and you can add any chat to a project anytime.'
-            : `Scoped strictly to ${displayProjectName}. Paste text, attach a file, or dictate by voice — every Confirmed point needs a verified quote.`}
+            ? 'Paste, attach, or dictate. Personal details stay masked on device.'
+            : `${displayProjectName} · Every Confirmed point needs a verified quote.`}
         </Text>
       </VStack>
 

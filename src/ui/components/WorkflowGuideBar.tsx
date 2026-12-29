@@ -3,7 +3,6 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { HStack } from '@astryxdesign/core/Stack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
-import { Text } from '@astryxdesign/core/Text';
 import type { AppScreen } from '@/ui/state/app-state';
 
 /**
@@ -186,9 +185,6 @@ export function WorkflowGuideBar({
 
       {nextAction ? (
         <HStack gap={2} vAlign="center" wrap="wrap" className="shrink-0">
-          <Text type="supporting" color="secondary" className="hidden md:inline">
-            {nextAction.hint}
-          </Text>
           <Button
             type="button"
             size="sm"

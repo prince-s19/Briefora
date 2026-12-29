@@ -7,7 +7,20 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
-import { Send } from 'lucide-react';
+import {
+  FileText,
+  FolderKanban,
+  GitCompareArrows,
+  History,
+  Home,
+  Link2,
+  MessageSquare,
+  Send,
+  Settings,
+  Share2,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { MotionConfig } from 'framer-motion';
 import { AppShell } from '@astryxdesign/core/AppShell';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -19,7 +32,7 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Heading } from '@astryxdesign/core/Heading';
-import { Icon, type IconProps } from '@astryxdesign/core/Icon';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { MobileNav } from '@astryxdesign/core/MobileNav';
 import { Section } from '@astryxdesign/core/Section';
@@ -37,7 +50,7 @@ import { TopNav } from '@astryxdesign/core/TopNav';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useHotkeys, useMediaQuery } from '@astryxdesign/core/hooks';
 import { BrieforaCombinationLogo, BrieforaSymbol } from '@/ui/components/BrieforaBrand';
-import { HomeIcon, PlusIcon } from '@/ui/components/NavIcons';
+import { PlusIcon } from '@/ui/components/NavIcons';
 import { WorkflowGuideBar } from '@/ui/components/WorkflowGuideBar';
 import { ThemeToggle, useThemeMode, useThemePreset } from '@/ui/components/ThemeToggle';
 import { Tour, useTour, type TourStep } from '@/components/ui/product-tour';
@@ -116,19 +129,32 @@ function getNavScreenLabel(screenId: AppScreen): string {
   return screenId === 'landing' ? 'Welcome Page' : SCREEN_LABELS[screenId];
 }
 
-const SCREEN_ICONS: Record<AppScreen, IconProps['icon']> = {
-  landing: 'info',
-  project_home: HomeIcon,
-  projects: 'viewColumns',
-  request: 'upload',
-  chat_history: 'clock',
-  review: 'search',
-  brief: 'copy',
-  changes: 'arrowsUpDown',
-  client_link: 'externalLink',
-  share: 'chevronRight',
-  settings: 'wrench',
-};
+function renderScreenIcon(screenId: AppScreen, size = 16) {
+  switch (screenId) {
+    case 'landing':
+      return <Sparkles size={size} aria-hidden="true" />;
+    case 'project_home':
+      return <Home size={size} aria-hidden="true" />;
+    case 'projects':
+      return <FolderKanban size={size} aria-hidden="true" />;
+    case 'request':
+      return <MessageSquare size={size} aria-hidden="true" />;
+    case 'chat_history':
+      return <History size={size} aria-hidden="true" />;
+    case 'review':
+      return <ShieldCheck size={size} aria-hidden="true" />;
+    case 'brief':
+      return <FileText size={size} aria-hidden="true" />;
+    case 'changes':
+      return <GitCompareArrows size={size} aria-hidden="true" />;
+    case 'client_link':
+      return <Link2 size={size} aria-hidden="true" />;
+    case 'share':
+      return <Share2 size={size} aria-hidden="true" />;
+    case 'settings':
+      return <Settings size={size} aria-hidden="true" />;
+  }
+}
 
 function focusNextFocusableItem(): void {
   if (typeof document === 'undefined') {
@@ -951,7 +977,7 @@ export function App() {
                 <SideNavItem
                   key={screenId}
                   label={getNavScreenLabel(screenId)}
-                  icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+                  icon={renderScreenIcon(screenId, 16)}
                   isSelected={state.screen === screenId}
                   onClick={() => {
                     handleNavigate(screenId);
@@ -1052,7 +1078,7 @@ export function App() {
               <SideNavItem
                 key={screenId}
                 label={getNavScreenLabel(screenId)}
-                icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+                icon={renderScreenIcon(screenId, 16)}
                 isSelected={state.screen === screenId}
                 onClick={() => {
                   handleNavigate(screenId);
@@ -1110,7 +1136,7 @@ export function App() {
             <SideNavItem
               key={screenId}
               label={getNavScreenLabel(screenId)}
-              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+              icon={renderScreenIcon(screenId, 16)}
               isSelected={state.screen === screenId}
               onClick={() => {
                 handleNavigate(screenId);
@@ -1151,7 +1177,7 @@ export function App() {
             <div id="tour-nav-projects" className="w-full">
               <SideNavItem
                 label="All Projects"
-                icon={<Icon icon="viewColumns" size="sm" />}
+                icon={<FolderKanban size={16} aria-hidden="true" />}
                 isSelected={state.screen === 'projects' && projectsViewMode === 'list'}
                 endContent={
                   state.projects.length > 0 ? (
@@ -1182,7 +1208,7 @@ export function App() {
             <SideNavItem
               key={screenId}
               label={getNavScreenLabel(screenId)}
-              icon={<Icon icon={SCREEN_ICONS[screenId]} size="sm" />}
+              icon={renderScreenIcon(screenId, 16)}
               isSelected={state.screen === screenId}
               onClick={() => {
                 handleNavigate(screenId);
@@ -1703,10 +1729,10 @@ export function App() {
                   }}
                 >
                   <span className="briefora-phone-nav-icon" aria-hidden="true">
-                    {item.icon === 'send' ? (
+                    {item.screen === 'request' ? (
                       <Send size={20} strokeWidth={selected ? 2.25 : 1.85} />
                     ) : (
-                      <Icon icon={item.icon as IconProps['icon']} size="sm" />
+                      renderScreenIcon(item.screen, 20)
                     )}
                   </span>
                   <span className="briefora-phone-nav-label" aria-hidden="true">

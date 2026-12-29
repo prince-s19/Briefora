@@ -26,7 +26,6 @@ import { copyTextToClipboard } from '@/services/runtime';
 import {
   exportShareBundle,
   importShareBundle,
-  SHARE_EXPORT_WARNING,
   type BrieforaStore,
   type DecryptedProject,
   type EncryptedPayload,
@@ -255,17 +254,16 @@ export function ShareImportScreen({
           title="Export / Back Up Project"
           description={
             project
-              ? `Create an encrypted backup of ${project.name} to move it safely to another browser or device.`
-              : 'Select an active project to create an encrypted backup and transfer link.'
+              ? `Encrypted backup for ${project.name}.`
+              : 'Select a project to export an encrypted backup.'
           }
-          icon={<UploadCloud size={18} aria-hidden="true" />}
+          icon={<DownloadCloud size={18} aria-hidden="true" />}
           headerRight={project ? <Badge label="Encrypted" variant="info" /> : undefined}
         >
           <aside aria-label={tr('shareImport.warningHeading')}>
             <Banner
               status="warning"
-              title="Anyone with both the link and file can read the project"
-              description={SHARE_EXPORT_WARNING}
+              title="Anyone with the link and file can read this project."
               collapsible={false}
             />
           </aside>
@@ -370,7 +368,7 @@ export function ShareImportScreen({
           tone="green"
           title="Restore Project from Backup"
           description="Paste your backup link and upload or paste the matching backup file to restore a project on this device."
-          icon={<DownloadCloud size={18} aria-hidden="true" />}
+          icon={<UploadCloud size={18} aria-hidden="true" />}
           headerRight={<Badge label="On-Device" variant="success" />}
         >
           <form
@@ -416,7 +414,7 @@ export function ShareImportScreen({
                 <Button
                   type="submit"
                   variant="primary"
-                  icon={<DownloadCloud size={16} aria-hidden="true" />}
+                  icon={<UploadCloud size={16} aria-hidden="true" />}
                   label="Import Project"
                   isDisabled={isImporting}
                   isLoading={isImporting}

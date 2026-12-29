@@ -475,7 +475,7 @@ export function ProjectsScreen({
         eyebrow="Workspaces"
         title="All Projects"
         badge={<Badge label={pluralize(projects.length, 'project')} variant="neutral" />}
-        subtitle="Open a project to manage its Home, Chat History, Brief, and Change Orders. Every project stays private and separated on this device."
+        subtitle="Private workspaces stored on this device."
         actions={
           <Button
             type="button"

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type SyntheticEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Eye, Link2, QrCode, ShieldCheck, Sparkles } from 'lucide-react';
+import { Eye, Link2 } from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -1033,53 +1033,10 @@ export function ClientLinkScreen({
       <BentoPageHeader
         eyebrow="Client Question Form"
         title="Client Question Form"
-        subtitle="Share a simple question form with your client. No login or server storage needed."
+        subtitle="No login or server storage needed."
         infoTip="Your questions stay inside the link address after the # symbol, so browsers never upload them to a server."
         badge={project ? <Badge label={project.name} variant="info" /> : undefined}
       />
-
-      <div className="bento-grid-3">
-        <div className="bento-card bento-tone-blue">
-          <div className="bento-action-top">
-            <span className="bento-icon-chip">
-              <QrCode size={17} aria-hidden="true" />
-            </span>
-            <span className="bento-pill">QR &amp; Link</span>
-          </div>
-          <div className="bento-action-title">Scan or Share QR Poster</div>
-          <div className="bento-action-desc">
-            Send a private question link over WhatsApp or email, or download a printable QR poster.
-          </div>
-        </div>
-
-        <div className="bento-card bento-tone-green">
-          <div className="bento-action-top">
-            <span className="bento-icon-chip">
-              <ShieldCheck size={17} aria-hidden="true" />
-            </span>
-            <span className="bento-pill">Verified</span>
-          </div>
-          <div className="bento-action-title">One-Time Client Submit</div>
-          <div className="bento-action-desc">
-            Clients complete a clean step-by-step form, lock their response, and receive a reply
-            code to send back.
-          </div>
-        </div>
-
-        <div className="bento-card bento-tone-violet">
-          <div className="bento-action-top">
-            <span className="bento-icon-chip">
-              <Sparkles size={17} aria-hidden="true" />
-            </span>
-            <span className="bento-pill">AI Review</span>
-          </div>
-          <div className="bento-action-title">Review Answers with AI</div>
-          <div className="bento-action-desc">
-            Paste the reply code your client sent back to update your scope or review answers inside
-            AI chat.
-          </div>
-        </div>
-      </div>
 
       <Banner
         status="info"

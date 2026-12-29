@@ -223,22 +223,11 @@
   width: 100%;
 }
 
-.briefora-composer-shell > div,
-.briefora-composer-shell > div > div {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-.briefora-composer-shell > div > div {
-  border-radius: 24px !important;
-  padding: 12px 14px 10px !important;
-  gap: 8px !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.1) !important;
-  box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.06),
-    0 1px 3px rgba(15, 23, 42, 0.04) !important;
+/* Keep Astryx's native ChatComposer & ChatComposerDrawer stacking intact so drawers never clip. */
+.briefora-composer-shell [role='textbox'] {
+  padding-top: 6px !important;
+  padding-bottom: 10px !important;
+  min-height: 36px;
 }
 
 .briefora-composer-project-chip {
@@ -313,17 +302,6 @@
 .briefora-composer-ai-pill:focus-visible {
   outline: 2px solid #18181b;
   outline-offset: 2px;
-}
-
-:where(html[data-theme='dark'], html[data-color-scheme='dark'])
-  .briefora-composer-shell
-  > div
-  > div {
-  background: #16161a !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.36),
-    0 2px 6px rgba(0, 0, 0, 0.24) !important;
 }
 
 :where(html[data-theme='dark'], html[data-color-scheme='dark'])
