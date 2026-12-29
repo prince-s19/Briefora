@@ -606,7 +606,7 @@ const ENGLISH_SECTION_LABELS: Record<keyof BilingualSectionLabels, string> = {
   briefTitle: 'Project Brief',
   proposalTitle: 'Proposal / Quotation Summary',
   confirmedScope: 'Confirmed Scope',
-  payment: 'Confirmed Payment',
+  payment: 'Budget & Payment Terms',
   timeline: 'Timeline',
   clientResponsibilities: 'Client Responsibilities',
   styleNotes: 'Style',

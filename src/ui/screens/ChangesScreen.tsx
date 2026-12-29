@@ -515,7 +515,7 @@ export function ChangesScreen({
   const [orderQuote, setOrderQuote] = useState<string>('');
   const [orderReason, setOrderReason] = useState<string>('');
   const [orderVerdict, setOrderVerdict] = useState<ScopeVerdict>('out_of_scope');
-  const [hoursInput, setHoursInput] = useState<string>('1');
+  const [hoursInput, setHoursInput] = useState<string>('');
   const [includeExtraRound, setIncludeExtraRound] = useState<boolean>(false);
 
   const [unplannedItem, setUnplannedItem] = useState<string>('');
@@ -1723,149 +1723,151 @@ export function ChangesScreen({
           ) : null}
 
           <Card variant="muted" padding={3}>
-            <Collapsible
-              defaultIsOpen={false}
-              trigger={
-                <HStack gap={2} vAlign="center" wrap="wrap">
-                  <Activity size={15} aria-hidden="true" />
-                  <Text type="label" weight="semibold">
-                    Advanced: Automated Policy &amp; Scope Trace
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Activity size={15} aria-hidden="true" />
+                    <Text type="label" weight="semibold">
+                      Advanced: Automated Policy &amp; Scope Trace
+                    </Text>
+                  </HStack>
+                }
+              >
+                <VStack gap={3}>
+                  <Text type="supporting" color="secondary">
+                    Optional local trace: intake → extraction → quote check → risk → deterministic
+                    code pricing, stored encrypted with a 6-call tool budget.
                   </Text>
-                  <InfoTip
-                    size="xsm"
-                    label="About Automated Policy & Scope Trace"
-                    content="Runs an optional local step-by-step scope check (intake, extraction, quote check, risk policy, and code pricing) with a 6-call tool budget, saved encrypted on this device for replay."
-                  />
-                </HStack>
-              }
-            >
-              <VStack gap={3}>
-                <Text type="supporting" color="secondary">
-                  Optional local trace: intake → extraction → quote check → risk → deterministic
-                  code pricing, stored encrypted with a 6-call tool budget.
-                </Text>
 
-                <HStack gap={2} wrap="wrap">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    label="Run traced scope agent"
-                    isDisabled={busyAction !== null || newMessage.trim().length === 0}
-                    isLoading={busyAction === 'run_scope_agent'}
-                    onClick={() => {
-                      void handleRunScopeAgent();
-                    }}
-                  />
-                  {scopeAgentRun ? (
+                  <HStack gap={2} wrap="wrap">
                     <Button
-                      label="Replay stored run"
+                      type="button"
                       variant="secondary"
                       size="sm"
-                      isDisabled={busyAction !== null}
-                      isLoading={busyAction === 'replay_scope_agent'}
+                      label="Run traced scope agent"
+                      isDisabled={busyAction !== null || newMessage.trim().length === 0}
+                      isLoading={busyAction === 'run_scope_agent'}
                       onClick={() => {
-                        void handleReplayScopeRun();
+                        void handleRunScopeAgent();
                       }}
                     />
-                  ) : null}
-                </HStack>
-
-                {scopeAgentRun ? (
-                  <VStack gap={3}>
-                    <div className="bento-grid-3">
-                      <Card variant="muted" padding={3}>
-                        <VStack gap={1}>
-                          <Text type="label" color="secondary">
-                            Policy decision
-                          </Text>
-                          <Text weight="bold">
-                            {scopeAgentRun.policyDecision.decision} (rule{' '}
-                            {String(scopeAgentRun.policyDecision.rule)})
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card variant="muted" padding={3}>
-                        <VStack gap={1}>
-                          <Text type="label" color="secondary">
-                            Tool calls used
-                          </Text>
-                          <Text weight="bold" hasTabularNumbers>
-                            {String(scopeAgentRun.toolCallsUsed)} / 6
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card variant="muted" padding={3}>
-                        <VStack gap={1}>
-                          <Text type="label" color="secondary">
-                            Computed amount
-                          </Text>
-                          <Text weight="bold" hasTabularNumbers>
-                            {project.currency} {String(scopeAgentRun.amount)}
-                          </Text>
-                        </VStack>
-                      </Card>
-                    </div>
-
-                    <Text type="supporting" color="secondary">
-                      {scopeAgentRun.policyDecision.reason}
-                    </Text>
-
-                    <Text type="supporting" color="secondary">
-                      {formatScopeConfidenceDisplay(scopeAgentRun.confidenceDisplay)}
-                    </Text>
-
-                    {scopeReplayResult ? (
-                      <Banner
-                        status={scopeReplayResult.identical ? 'success' : 'error'}
-                        role={scopeReplayResult.identical ? 'status' : 'alert'}
-                        title={
-                          scopeReplayResult.identical
-                            ? `Replay identical: ${scopeReplayResult.verdict}, ${project.currency} ${String(scopeReplayResult.amount)}, ${scopeReplayResult.policyDecision.decision}`
-                            : 'Replay diverged from stored run output.'
-                        }
-                        collapsible={false}
+                    {scopeAgentRun ? (
+                      <Button
+                        label="Replay stored run"
+                        variant="secondary"
+                        size="sm"
+                        isDisabled={busyAction !== null}
+                        isLoading={busyAction === 'replay_scope_agent'}
+                        onClick={() => {
+                          void handleReplayScopeRun();
+                        }}
                       />
                     ) : null}
+                  </HStack>
 
-                    <Collapsible
-                      defaultIsOpen={false}
-                      trigger={
-                        <Text type="label" weight="semibold">
-                          Execution trace ({pluralize(scopeAgentRun.trace.length, 'step')})
-                        </Text>
-                      }
-                    >
-                      <List hasDividers edge="flush" density="compact">
-                        {scopeAgentRun.trace.map((rec, index) => (
-                          <ListItem
-                            key={`${rec.step}-${rec.toolName}-${String(index)}`}
-                            label={
-                              <HStack gap={2} vAlign="center" wrap="wrap">
-                                <Code>{rec.step}</Code>
-                                <Text type="supporting">{rec.toolName}</Text>
-                                <Badge label={rec.status} variant="neutral" />
-                              </HStack>
-                            }
-                            description={
-                              <Text type="supporting" color="secondary" hasTabularNumbers>
-                                inputHash: {rec.inputHash.slice(0, 12)}… · calls:{' '}
-                                {String(rec.toolCallsUsed)} / 6 · {String(rec.durationMs)} ms
-                              </Text>
-                            }
-                          />
-                        ))}
-                      </List>
-                    </Collapsible>
-                  </VStack>
-                ) : (
-                  <Text type="supporting" color="secondary">
-                    No traced run stored yet. Paste a follow-up message above and choose Run traced
-                    scope agent to record an encrypted, replayable trace.
-                  </Text>
-                )}
-              </VStack>
-            </Collapsible>
+                  {scopeAgentRun ? (
+                    <VStack gap={3}>
+                      <div className="bento-grid-3">
+                        <Card variant="muted" padding={3}>
+                          <VStack gap={1}>
+                            <Text type="label" color="secondary">
+                              Policy decision
+                            </Text>
+                            <Text weight="bold">
+                              {scopeAgentRun.policyDecision.decision} (rule{' '}
+                              {String(scopeAgentRun.policyDecision.rule)})
+                            </Text>
+                          </VStack>
+                        </Card>
+                        <Card variant="muted" padding={3}>
+                          <VStack gap={1}>
+                            <Text type="label" color="secondary">
+                              Tool calls used
+                            </Text>
+                            <Text weight="bold" hasTabularNumbers>
+                              {String(scopeAgentRun.toolCallsUsed)} / 6
+                            </Text>
+                          </VStack>
+                        </Card>
+                        <Card variant="muted" padding={3}>
+                          <VStack gap={1}>
+                            <Text type="label" color="secondary">
+                              Computed amount
+                            </Text>
+                            <Text weight="bold" hasTabularNumbers>
+                              {project.currency} {String(scopeAgentRun.amount)}
+                            </Text>
+                          </VStack>
+                        </Card>
+                      </div>
+
+                      <Text type="supporting" color="secondary">
+                        {scopeAgentRun.policyDecision.reason}
+                      </Text>
+
+                      <Text type="supporting" color="secondary">
+                        {formatScopeConfidenceDisplay(scopeAgentRun.confidenceDisplay)}
+                      </Text>
+
+                      {scopeReplayResult ? (
+                        <Banner
+                          status={scopeReplayResult.identical ? 'success' : 'error'}
+                          role={scopeReplayResult.identical ? 'status' : 'alert'}
+                          title={
+                            scopeReplayResult.identical
+                              ? `Replay identical: ${scopeReplayResult.verdict}, ${project.currency} ${String(scopeReplayResult.amount)}, ${scopeReplayResult.policyDecision.decision}`
+                              : 'Replay diverged from stored run output.'
+                          }
+                          collapsible={false}
+                        />
+                      ) : null}
+
+                      <Collapsible
+                        defaultIsOpen={false}
+                        trigger={
+                          <Text type="label" weight="semibold">
+                            Execution trace ({pluralize(scopeAgentRun.trace.length, 'step')})
+                          </Text>
+                        }
+                      >
+                        <List hasDividers edge="flush" density="compact">
+                          {scopeAgentRun.trace.map((rec, index) => (
+                            <ListItem
+                              key={`${rec.step}-${rec.toolName}-${String(index)}`}
+                              label={
+                                <HStack gap={2} vAlign="center" wrap="wrap">
+                                  <Code>{rec.step}</Code>
+                                  <Text type="supporting">{rec.toolName}</Text>
+                                  <Badge label={rec.status} variant="neutral" />
+                                </HStack>
+                              }
+                              description={
+                                <Text type="supporting" color="secondary" hasTabularNumbers>
+                                  inputHash: {rec.inputHash.slice(0, 12)}… · calls:{' '}
+                                  {String(rec.toolCallsUsed)} / 6 · {String(rec.durationMs)} ms
+                                </Text>
+                              }
+                            />
+                          ))}
+                        </List>
+                      </Collapsible>
+                    </VStack>
+                  ) : (
+                    <Text type="supporting" color="secondary">
+                      No traced run stored yet. Paste a follow-up message above and choose Run
+                      traced scope agent to record an encrypted, replayable trace.
+                    </Text>
+                  )}
+                </VStack>
+              </Collapsible>
+              <InfoTip
+                size="xsm"
+                label="About Automated Policy & Scope Trace"
+                content="Runs an optional local step-by-step scope check (intake, extraction, quote check, risk policy, and code pricing) with a 6-call tool budget, saved encrypted on this device for replay."
+              />
+            </HStack>
           </Card>
         </motion.div>
       ) : null}
@@ -1979,10 +1981,10 @@ export function ChangesScreen({
                             }}
                           />
                         ) : null}
-                        {cr.status === 'draft' || cr.status === 'proposed' ? (
+                        {cr.status === 'proposed' ? (
                           <>
                             <Button
-                              label="Client accepted"
+                              label="Record client acceptance"
                               variant="primary"
                               size="sm"
                               isDisabled={busyAction !== null}
@@ -1992,7 +1994,7 @@ export function ChangesScreen({
                               }}
                             />
                             <Button
-                              label="Client rejected"
+                              label="Record client rejection"
                               variant="destructive"
                               size="sm"
                               isDisabled={busyAction !== null}
@@ -2068,7 +2070,7 @@ export function ChangesScreen({
                     width="100%"
                     value={hoursInput}
                     status={
-                      !changePreview.valid
+                      hoursInput.trim().length > 0 && !changePreview.valid
                         ? { type: 'error', message: changePreview.error }
                         : undefined
                     }
@@ -2091,7 +2093,12 @@ export function ChangesScreen({
                 </div>
 
                 <output htmlFor={`${hoursInputId} ${extraRoundId}`}>
-                  <Card variant={changePreview.valid ? 'muted' : 'red'} padding={3}>
+                  <Card
+                    variant={
+                      changePreview.valid || hoursInput.trim().length === 0 ? 'muted' : 'red'
+                    }
+                    padding={3}
+                  >
                     {changePreview.valid ? (
                       <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
                         <VStack gap={1}>
@@ -2115,6 +2122,10 @@ export function ChangesScreen({
                           ) : null}
                         </VStack>
                       </HStack>
+                    ) : hoursInput.trim().length === 0 ? (
+                      <Text type="supporting" color="secondary">
+                        Enter your estimate to see the change order amount.
+                      </Text>
                     ) : (
                       <HStack gap={2} vAlign="center">
                         <AlertCircle size={16} aria-hidden="true" />
@@ -2145,97 +2156,101 @@ export function ChangesScreen({
 
                 <Divider />
 
-                <Collapsible
-                  defaultIsOpen={false}
-                  trigger={
-                    <HStack gap={2} vAlign="center" wrap="wrap">
-                      <Scale size={14} aria-hidden="true" />
-                      <Text type="label" weight="semibold">
-                        Advanced: Governed Approval Controls
-                      </Text>
-                      <InfoTip
-                        size="xsm"
-                        label="About Governed Approval Controls"
-                        content="Optional multi-step approval workflow with frozen text integrity hashes, two-approver threshold checks, and verified approval history stored on this device."
-                      />
-                    </HStack>
-                  }
-                >
-                  <Card variant="muted" padding={3}>
-                    <VStack gap={3}>
-                      <Banner
-                        status="info"
-                        role="status"
-                        title={SINGLE_DEVICE_LIMITATION_NOTE}
-                        collapsible={false}
-                      />
-                      <div className="bento-grid-2">
-                        <TextInput
-                          label="Submitter / actor name"
-                          width="100%"
-                          value={govActorName}
-                          onChange={setGovActorName}
-                        />
-                        <TextInput
-                          label={`Approval limit (${project.currency}) — 2 approvers above this`}
-                          inputMode="decimal"
-                          width="100%"
-                          value={govApprovalLimitInput}
-                          onChange={setGovApprovalLimitInput}
-                        />
-                      </div>
-                      <div className="bento-grid-2">
-                        <TextInput
-                          label="Approver 1 name"
-                          width="100%"
-                          value={govApproverOne}
-                          placeholder="Required for approval (different from submitter)"
-                          onChange={setGovApproverOne}
-                        />
-                        <TextInput
-                          label="Approver 2 name (required above approval limit)"
-                          width="100%"
-                          value={govApproverTwo}
-                          placeholder="Distinct second approver"
-                          onChange={setGovApproverTwo}
-                        />
-                      </div>
-                      <TextInput
-                        label="Return note (for returning pending order to draft)"
-                        width="100%"
-                        value={govReturnNote}
-                        onChange={setGovReturnNote}
-                      />
-                      <TextInput
-                        label="Client reply evidence (required for accept or reject)"
-                        width="100%"
-                        value={govClientEvidence}
-                        placeholder="Paste reference to client email or message"
-                        onChange={setGovClientEvidence}
-                      />
-                      <TextInput
-                        label="Withdraw reason (optional)"
-                        width="100%"
-                        value={govWithdrawReason}
-                        onChange={setGovWithdrawReason}
-                      />
-                      <HStack gap={2} wrap="wrap">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          label="Create governed draft"
-                          isDisabled={
-                            busyAction !== null || !changePreview.valid || governedService === null
-                          }
-                          isLoading={busyAction === 'gov_create'}
-                          onClick={() => {
-                            void handleCreateGovernedDraft();
-                          }}
-                        />
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Collapsible
+                    defaultIsOpen={false}
+                    trigger={
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <Scale size={14} aria-hidden="true" />
+                        <Text type="label" weight="semibold">
+                          Advanced: Governed Approval Controls
+                        </Text>
                       </HStack>
-                    </VStack>
-                  </Card>
-                </Collapsible>
+                    }
+                  >
+                    <Card variant="muted" padding={3}>
+                      <VStack gap={3}>
+                        <Banner
+                          status="info"
+                          role="status"
+                          title={SINGLE_DEVICE_LIMITATION_NOTE}
+                          collapsible={false}
+                        />
+                        <div className="bento-grid-2">
+                          <TextInput
+                            label="Submitter / actor name"
+                            width="100%"
+                            value={govActorName}
+                            onChange={setGovActorName}
+                          />
+                          <TextInput
+                            label={`Approval limit (${project.currency}) — 2 approvers above this`}
+                            inputMode="decimal"
+                            width="100%"
+                            value={govApprovalLimitInput}
+                            onChange={setGovApprovalLimitInput}
+                          />
+                        </div>
+                        <div className="bento-grid-2">
+                          <TextInput
+                            label="Approver 1 name"
+                            width="100%"
+                            value={govApproverOne}
+                            placeholder="Required for approval (different from submitter)"
+                            onChange={setGovApproverOne}
+                          />
+                          <TextInput
+                            label="Approver 2 name (required above approval limit)"
+                            width="100%"
+                            value={govApproverTwo}
+                            placeholder="Distinct second approver"
+                            onChange={setGovApproverTwo}
+                          />
+                        </div>
+                        <TextInput
+                          label="Return note (for returning pending order to draft)"
+                          width="100%"
+                          value={govReturnNote}
+                          onChange={setGovReturnNote}
+                        />
+                        <TextInput
+                          label="Client reply evidence (required for accept or reject)"
+                          width="100%"
+                          value={govClientEvidence}
+                          placeholder="Paste reference to client email or message"
+                          onChange={setGovClientEvidence}
+                        />
+                        <TextInput
+                          label="Withdraw reason (optional)"
+                          width="100%"
+                          value={govWithdrawReason}
+                          onChange={setGovWithdrawReason}
+                        />
+                        <HStack gap={2} wrap="wrap">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            label="Create governed draft"
+                            isDisabled={
+                              busyAction !== null ||
+                              !changePreview.valid ||
+                              governedService === null
+                            }
+                            isLoading={busyAction === 'gov_create'}
+                            onClick={() => {
+                              void handleCreateGovernedDraft();
+                            }}
+                          />
+                        </HStack>
+                      </VStack>
+                    </Card>
+                  </Collapsible>
+                  <InfoTip
+                    size="xsm"
+                    label="About Governed Approval Controls"
+                    content="Optional multi-step approval workflow with frozen text integrity hashes, two-approver threshold checks, and verified approval history stored on this device."
+                  />
+                </HStack>
               </VStack>
             </form>
           </BentoSectionCard>

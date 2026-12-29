@@ -458,14 +458,20 @@ export async function respondToChangeOrder(
   if (!target) {
     throw new Error(`ChangeRequest "${params.changeRequestId}" not found.`);
   }
+  if (target.status !== 'proposed') {
+    throw new Error('Client response can only be recorded for a proposed change order.');
+  }
 
   const nextHours = params.hoursEst ?? target.hours_est;
-  const nextAmount = computeChangeOrderAmount(
-    nextHours,
-    project.hourly_rate,
-    project.extra_round_fee,
-    params.includeExtraRound ?? false,
-  );
+  const nextAmount =
+    params.hoursEst === undefined && params.includeExtraRound === undefined
+      ? target.amount
+      : computeChangeOrderAmount(
+          nextHours,
+          project.hourly_rate,
+          project.extra_round_fee,
+          params.includeExtraRound ?? false,
+        );
 
   const updated = await store.updateChangeRequest(project.id, target.id, {
     hours_est: nextHours,

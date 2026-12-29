@@ -29,6 +29,8 @@ import {
   SHARE_EXPORT_WARNING,
 } from '@/services/share';
 import { ClientLinkScreen } from '@/ui/screens/ClientLinkScreen';
+import { buildPrefilledQuestionsFromAnalysis } from '@/ui/screens/client-link-prefill';
+import { ClientSharePanel } from '@/ui/components/ClientSharePanel';
 import { ShareImportScreen } from '@/ui/screens/ShareImportScreen';
 
 function createTestStore(): BrieforaStore {
@@ -261,5 +263,113 @@ describe('ClientLink and ShareImport services & Astryx UI (F19, F20, F26)', () =
     expect(shareHtml).toContain('Bakery Redesign');
     expect(shareHtml).toContain('value="#share=testkey123"');
     expect(shareHtml).toContain('class=');
+  });
+
+  it('matches client-link context and answer options to the question slot or exact source quote', () => {
+    const questions = buildPrefilledQuestionsFromAnalysis(
+      [
+        {
+          question: 'Who has final sign-off authority?',
+          slot: 'sign_off',
+          sourceQuote: 'My co-founder signs off',
+        },
+        {
+          question: 'Could you clarify the style request?',
+          sourceQuote: 'Make it look clean',
+        },
+        {
+          question: 'Do you already own the domain name?',
+          slot: 'domain',
+          sourceLabel: 'Missing',
+        },
+      ],
+      [
+        {
+          point: 'Payment schedule',
+          label: 'Unclear',
+          quote: 'Budget is 15k',
+          reason: 'Confirm the final payment before delivery.',
+          slot: 'payment_trigger',
+        },
+        {
+          point: 'Approval owner',
+          label: 'Unclear',
+          quote: 'My co-founder signs off',
+          reason: 'The sign-off owner is not explicit.',
+          slot: 'sign_off',
+        },
+        {
+          point: 'Style',
+          label: 'Unclear',
+          quote: 'Make it look clean',
+          reason: 'The visual style is not specific.',
+        },
+      ],
+    );
+
+    expect(questions[0]).toMatchObject({
+      slot: 'sign_off',
+      doubtPhrase: 'My co-founder signs off',
+      doubtReason: 'The sign-off owner is not explicit.',
+      options: [
+        'Me (I will approve directly)',
+        'Someone else (my manager / founder)',
+        'A team will review together',
+        "I'm not sure yet",
+      ],
+    });
+    expect(questions[0]?.options).not.toContain('50% upfront, 50% on delivery');
+    expect(questions[1]).toMatchObject({
+      doubtPhrase: 'Make it look clean',
+      doubtReason: 'The visual style is not specific.',
+    });
+    expect(questions[2]).toMatchObject({
+      slot: 'domain',
+      options: [
+        'I already own the domain',
+        'I need to buy a new domain',
+        'Please help me pick & connect one',
+        "I'm not sure yet",
+      ],
+    });
+    expect(questions[2]).not.toHaveProperty('doubtPhrase');
+    expect(questions[2]).not.toHaveProperty('doubtReason');
+  });
+
+  it('ignores an app route hash in the client form and shows a QR loading placeholder on first render', async () => {
+    const store = createTestStore();
+    stores.push(store);
+
+    const project = await createProject(store, {
+      name: 'Bakery Redesign',
+      clientLabel: 'Meera',
+      language: 'en',
+      hourlyRate: 1000,
+    });
+
+    const staleRouteHtml = renderToStaticMarkup(
+      createElement(ClientLinkScreen, {
+        store,
+        project,
+        initialHash: '#/history',
+      }),
+    );
+    expect(staleRouteHtml).not.toContain('value="#/history"');
+    expect(staleRouteHtml).not.toContain('Client link could not be decompressed');
+
+    const shareHtml = renderToStaticMarkup(
+      createElement(ClientSharePanel, {
+        store,
+        project,
+        initialLink: {
+          url: 'https://briefora.app/client#q=encoded',
+          questionCount: 1,
+          privacyWarning: CLIENT_LINK_PRIVACY_WARNING,
+        },
+      }),
+    );
+    expect(shareHtml).not.toContain('QR unavailable');
+    expect(shareHtml).toContain('Scan on phone to answer');
+    expect(shareHtml).not.toContain('<img');
   });
 });

@@ -275,6 +275,9 @@ function mapCoreQuestions(
   return coreQuestions.map((q) => ({
     question: q.question,
     impactsPriceOrDate: q.affectsPriceOrDate,
+    ...(q.slot !== undefined ? { slot: q.slot } : {}),
+    sourceLabel: q.sourceLabel,
+    ...(q.sourceQuote !== undefined ? { sourceQuote: q.sourceQuote } : {}),
   }));
 }
 

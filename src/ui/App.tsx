@@ -1715,6 +1715,14 @@ export function App() {
                     }}
                   />
                 </span>
+                <Text
+                  type="supporting"
+                  size="2xs"
+                  weight={selected ? 'semibold' : 'medium'}
+                  aria-hidden="true"
+                >
+                  {item.label}
+                </Text>
               </VStack>
             );
           })}

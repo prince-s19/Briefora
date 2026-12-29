@@ -136,6 +136,16 @@ describe('change orders, scope check, unplanned work, and evidence pack (F14-F18
     expect(drafted.formula).toContain('6 hrs');
     expect(drafted.changeRequest.order_text).toContain(drafted.revisionText);
 
+    await expect(
+      respondToChangeOrder(store, {
+        projectId: project.id,
+        changeRequestId: drafted.changeRequest.id,
+        accepted: true,
+      }),
+    ).rejects.toThrow('Client response can only be recorded for a proposed change order.');
+
+    await store.updateChangeRequest(project.id, drafted.changeRequest.id, { status: 'proposed' });
+
     // Client accepts -> creates Snapshot v2 + audit event with quote & rate used
     const accepted = await respondToChangeOrder(store, {
       projectId: project.id,
@@ -143,6 +153,7 @@ describe('change orders, scope check, unplanned work, and evidence pack (F14-F18
       accepted: true,
     });
     expect(accepted.changeRequest.status).toBe('accepted');
+    expect(accepted.changeRequest.amount).toBe(drafted.changeRequest.amount);
     expect(accepted.snapshot?.version).toBe(2);
     expect(accepted.snapshot?.claims.length).toBe(2);
   });

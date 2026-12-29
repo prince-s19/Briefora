@@ -59,6 +59,7 @@ import {
   type ProvenanceEntry,
 } from '@/services/runtime';
 import { createClientLink } from '@/services/share';
+import { buildPrefilledQuestionsFromAnalysis } from './client-link-prefill';
 import {
   recordDraftEditSignal,
   respondToStyleProposal,
@@ -253,7 +254,7 @@ export function formatBriefAndQuestionsText(
     'CONFIRMED SCOPE:',
     ...formatList(brief.scopeConfirmed),
     '',
-    'CONFIRMED PAYMENT:',
+    'BUDGET & PAYMENT TERMS:',
     ...formatList(brief.paymentConfirmed),
     '',
     `TIMELINE: ${brief.timeline.trim() || TO_BE_CONFIRMED_LABEL}`,
@@ -295,7 +296,7 @@ export function formatBriefMarkdown(brief: ComposedBriefView): string {
     '## Confirmed Scope',
     ...formatList(brief.scopeConfirmed),
     '',
-    '## Confirmed Payment',
+    '## Budget & Payment Terms',
     ...formatList(brief.paymentConfirmed),
     '',
     '## Timeline',
@@ -326,7 +327,7 @@ export function formatBriefMarkdown(brief: ComposedBriefView): string {
 export function prepareClientLinkQuestions(
   questions: ComposedBriefView['questions'],
   selectedIndices?: readonly number[],
-): Array<{ id: string; text: string }> {
+) {
   const ranked = getRankedQuestions(questions);
   const selectedSet = selectedIndices ? new Set(selectedIndices) : null;
 
@@ -336,91 +337,10 @@ export function prepareClientLinkQuestions(
     .map((q, idx) => ({
       id: `q-${String(idx + 1)}`,
       text: q.question.trim().slice(0, 500),
+      ...(q.slot !== undefined ? { slot: q.slot } : {}),
+      ...(q.sourceLabel !== undefined ? { sourceLabel: q.sourceLabel } : {}),
+      ...(q.sourceQuote !== undefined ? { sourceQuote: q.sourceQuote } : {}),
     }));
-}
-
-const DOUBT_STOPWORDS = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'that',
-  'this',
-  'what',
-  'when',
-  'where',
-  'which',
-  'who',
-  'how',
-  'are',
-  'you',
-  'your',
-  'will',
-  'want',
-  'need',
-  'does',
-  'have',
-  'from',
-  'into',
-  'about',
-  'exact',
-  'please',
-  'confirm',
-  'clarify',
-  'client',
-]);
-
-function tokenizeForMatch(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((token) => token.length >= 3 && !DOUBT_STOPWORDS.has(token));
-}
-
-function enrichQuestionsWithDoubts(
-  questions: Array<{ id: string; text: string }>,
-  claims: AnalyzeRequestResult['claims'],
-): Array<{
-  id: string;
-  text: string;
-  slot?: string;
-  doubtPhrase?: string;
-  doubtReason?: string;
-}> {
-  const openClaims = claims.filter((claim) => claim.label !== 'Confirmed');
-  return questions.map((question) => {
-    const qTokens = new Set(tokenizeForMatch(question.text));
-    let bestClaim: AnalyzeRequestResult['claims'][number] | undefined;
-    let bestScore = 0;
-
-    for (const claim of openClaims) {
-      const cTokens = tokenizeForMatch(`${claim.slot ?? ''} ${claim.point} ${claim.quote}`);
-      let score = 0;
-      for (const token of cTokens) {
-        if (qTokens.has(token)) {
-          score += 1;
-        }
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        bestClaim = claim;
-      }
-    }
-
-    if (!bestClaim || bestScore === 0) {
-      return question;
-    }
-
-    const doubtPhrase = bestClaim.quote.trim();
-    const doubtReason = bestClaim.reason.trim();
-    return {
-      ...question,
-      ...(bestClaim.slot !== undefined ? { slot: bestClaim.slot } : {}),
-      ...(doubtPhrase.length > 0 ? { doubtPhrase: doubtPhrase.slice(0, 300) } : {}),
-      ...(doubtReason.length > 0 ? { doubtReason: doubtReason.slice(0, 300) } : {}),
-    };
-  });
 }
 
 function getDefaultClientLinkBaseUrl(): string {
@@ -1052,7 +972,16 @@ export function BriefScreen({
         setErrorMessage('Select or add at least one question before creating a client link.');
         return;
       }
-      const questionsForLink = enrichQuestionsWithDoubts(baseQuestions, analysis.claims);
+      const questionsForLink = buildPrefilledQuestionsFromAnalysis(
+        baseQuestions.map((question) => ({
+          id: question.id,
+          question: question.text,
+          ...(question.slot !== undefined ? { slot: question.slot } : {}),
+          ...(question.sourceLabel !== undefined ? { sourceLabel: question.sourceLabel } : {}),
+          ...(question.sourceQuote !== undefined ? { sourceQuote: question.sourceQuote } : {}),
+        })),
+        analysis.claims,
+      );
       const coBranding = readCoBrandingConfig();
       const effectiveClientName =
         eSignature.clientOrCompanyName.trim() || brief.clientLabel || project.client_label;
@@ -1316,7 +1245,7 @@ export function BriefScreen({
       <AnalysisInsightsCard
         compact
         title="Brief Confidence & Scope Breakdown"
-        subtitle="Live rates across your Deliverables Checklist items."
+        subtitle="These counts cover the standard project checklist; Review counts the points extracted from the request."
         confirmed={checklistCounts.confirmed}
         unclear={checklistCounts.unclear}
         missing={checklistCounts.missing}
@@ -1401,7 +1330,7 @@ export function BriefScreen({
                 <VStack gap={3}>
                   <VStack gap={1.5}>
                     <Text type="label" weight="semibold" color="secondary">
-                      Confirmed Payment
+                      Budget & Payment Terms
                     </Text>
                     {brief.paymentConfirmed.length === 0 ? (
                       <ToBeConfirmedBox slotName="Payment" />

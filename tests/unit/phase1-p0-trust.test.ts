@@ -91,7 +91,7 @@ describe('Phase 1 P0 Data Trust (FX-01, FX-02, FX-03, FX-08, FX-10)', () => {
     });
     expect(md).toContain('Your terms (not from client)');
     expect(md).toContain('2 included revision rounds');
-    // Must not appear inside Confirmed Scope or Confirmed Payment sections
+    // Must not appear inside Confirmed Scope or Budget & Payment Terms sections
     const beforeYourTerms = md.split('Your terms (not from client)')[0] ?? '';
     expect(beforeYourTerms).not.toContain('2 included revision rounds');
 

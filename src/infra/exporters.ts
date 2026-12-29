@@ -10,6 +10,7 @@ import {
   type ProvenanceEntry,
 } from '@/core/export-enhancements';
 import { maskPersonalData } from '@/core/mask';
+import type { TemplateSlot } from '@/shared/schemas';
 import type { AuditEventType } from './store';
 
 /**
@@ -30,7 +31,13 @@ export interface ComposedBriefDocument {
   styleNotes: string;
   otherNotes: string[];
   checklist: Array<{ label: string; status: 'confirmed' | 'unclear' | 'missing'; quote?: string }>;
-  questions: Array<{ question: string; impactsPriceOrDate: boolean }>;
+  questions: Array<{
+    question: string;
+    impactsPriceOrDate: boolean;
+    slot?: TemplateSlot;
+    sourceLabel?: 'Unclear' | 'Missing';
+    sourceQuote?: string;
+  }>;
   readiness: 'not_ready' | 'partly_ready' | 'ready_to_quote';
 }
 
@@ -594,7 +601,7 @@ export function exportBriefToPlainText(
       ? safeBrief.scopeConfirmed.map((item) => `- ${item}`)
       : ['- To be confirmed']),
     '',
-    'PAYMENT:',
+    'BUDGET & PAYMENT TERMS:',
     ...(safeBrief.paymentConfirmed.length > 0
       ? safeBrief.paymentConfirmed.map((item) => `- ${item}`)
       : ['- To be confirmed']),

@@ -5,6 +5,7 @@ import { draftChangeOrder, respondToChangeOrder, trackUnplannedWork } from '@/se
 import { createProject } from '@/services/project';
 import { createClientLink } from '@/services/share';
 import { recordDraftEditSignal } from '@/services/style';
+import { buildPrefilledQuestionsFromAnalysis } from '@/ui/screens/client-link-prefill';
 import {
   createInitialBriefState,
   formatBriefAndQuestionsText,
@@ -102,7 +103,7 @@ describe('BriefScreen pure view-model helpers (P3, F11-F14, F19, F24)', () => {
     const state = createInitialBriefState(makeSampleBrief());
     const text = formatBriefAndQuestionsText(state, [0, 2]);
     expect(text).toContain('PROJECT BRIEF: Bakery Website (Ananya)');
-    expect(text).toContain('CONFIRMED PAYMENT:\n- To be confirmed');
+    expect(text).toContain('BUDGET & PAYMENT TERMS:\n- To be confirmed');
     expect(text).toContain('TIMELINE: To be confirmed');
     expect(text).toContain(
       '1. What exact calendar date is the launch target? (affects price or date)',
@@ -113,7 +114,7 @@ describe('BriefScreen pure view-model helpers (P3, F11-F14, F19, F24)', () => {
     const md = formatBriefMarkdown(state);
     expect(md).toContain('# Project Brief: Bakery Website');
     expect(md).toContain('- **Quote readiness:** Partly ready to quote');
-    expect(md).toContain('## Confirmed Payment\n- To be confirmed');
+    expect(md).toContain('## Budget & Payment Terms\n- To be confirmed');
   });
 
   it('caps client link questions at 20 and clamps text to 500 characters', () => {
@@ -126,6 +127,55 @@ describe('BriefScreen pure view-model helpers (P3, F11-F14, F19, F24)', () => {
     for (const item of prepared) {
       expect(item.text.length).toBeLessThanOrEqual(500);
     }
+  });
+
+  it('preserves question provenance and does not attach a sign-off claim to a pages question', () => {
+    const prepared = prepareClientLinkQuestions([
+      {
+        question: 'Which pages beyond the stated minimum do you need?',
+        impactsPriceOrDate: true,
+        slot: 'pages',
+        sourceLabel: 'Unclear',
+        sourceQuote: 'Homepage and contact page at least.',
+      },
+      {
+        question: 'Who has final sign-off authority?',
+        impactsPriceOrDate: false,
+        slot: 'sign_off',
+        sourceLabel: 'Missing',
+      },
+    ]);
+
+    const questions = buildPrefilledQuestionsFromAnalysis(
+      prepared.map((question) => ({
+        id: question.id,
+        question: question.text,
+        ...(question.slot !== undefined ? { slot: question.slot } : {}),
+        ...(question.sourceLabel !== undefined ? { sourceLabel: question.sourceLabel } : {}),
+        ...(question.sourceQuote !== undefined ? { sourceQuote: question.sourceQuote } : {}),
+      })),
+      [
+        {
+          point: 'No sign-off owner stated',
+          label: 'Missing',
+          quote: '',
+          reason: 'Template slot "sign_off" has no matching claim in the request',
+          slot: 'sign_off',
+        },
+      ],
+    );
+
+    expect(questions[0]).toMatchObject({
+      id: 'q-1',
+      slot: 'pages',
+      options: ['1 page (landing page)', '3–5 pages', '6–10 pages', "I'm not sure yet"],
+    });
+    expect(questions[0]).not.toHaveProperty('doubtReason');
+    expect(questions[1]).toMatchObject({
+      id: 'q-2',
+      slot: 'sign_off',
+      doubtReason: 'Template slot "sign_off" has no matching claim in the request',
+    });
   });
 });
 

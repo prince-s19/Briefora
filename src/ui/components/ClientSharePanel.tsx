@@ -176,9 +176,8 @@ export function ClientSharePanel({
 }: ClientSharePanelProps) {
   const baseId = useId();
   const [activeLink, setActiveLink] = useState<ClientShareLinkInfo | null>(initialLink);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [isQrLoading, setIsQrLoading] = useState<boolean>(false);
-  const [qrError, setQrError] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<{ url: string; dataUrl: string } | null>(null);
+  const [qrError, setQrError] = useState<{ url: string; message: string } | null>(null);
 
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [panelStatus, setPanelStatus] = useState<string | null>(null);
@@ -222,26 +221,25 @@ export function ClientSharePanel({
     if (!activeLink?.url) {
       setQrDataUrl(null);
       setQrError(null);
-      setIsQrLoading(false);
       return undefined;
     }
 
     let cancelled = false;
-    setIsQrLoading(true);
     setQrError(null);
 
     void generateQrDataUrl(activeLink.url, 240)
       .then((dataUrl) => {
         if (!cancelled) {
-          setQrDataUrl(dataUrl);
-          setIsQrLoading(false);
+          setQrDataUrl({ url: activeLink.url, dataUrl });
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setQrDataUrl(null);
-          setQrError(err instanceof Error ? err.message : 'Unable to generate QR code.');
-          setIsQrLoading(false);
+          setQrError({
+            url: activeLink.url,
+            message: err instanceof Error ? err.message : 'Unable to generate QR code.',
+          });
         }
       });
 
@@ -249,6 +247,12 @@ export function ClientSharePanel({
       cancelled = true;
     };
   }, [activeLink?.url]);
+
+  const currentQrDataUrl =
+    activeLink && qrDataUrl?.url === activeLink.url ? qrDataUrl.dataUrl : null;
+  const currentQrError = activeLink && qrError?.url === activeLink.url ? qrError.message : null;
+  const isQrLoading =
+    Boolean(activeLink?.url) && currentQrDataUrl === null && currentQrError === null;
 
   const effectiveProjectTitle = useMemo(
     () => projectTitle?.trim() || project?.name || 'Project Brief',
@@ -525,9 +529,9 @@ export function ClientSharePanel({
                 <div className="flex h-[204px] w-[204px] items-center justify-center rounded-xl border border-strong bg-white p-3 shadow-xs">
                   {isQrLoading ? (
                     <Skeleton width={180} height={180} radius={2} />
-                  ) : qrDataUrl ? (
+                  ) : currentQrDataUrl ? (
                     <img
-                      src={qrDataUrl}
+                      src={currentQrDataUrl}
                       alt={`QR code for ${effectiveProjectTitle} client form`}
                       width={180}
                       height={180}
@@ -535,7 +539,7 @@ export function ClientSharePanel({
                     />
                   ) : (
                     <Text type="supporting" color="secondary" className="text-center">
-                      {qrError ?? 'QR unavailable'}
+                      {currentQrError ?? 'QR unavailable'}
                     </Text>
                   )}
                 </div>

@@ -153,6 +153,10 @@ describe('analysis service, confidence gating, and WhatsApp parser (F03-F12)', (
     expect(res.brief.scopeConfirmed.length).toBe(1);
     expect(res.brief.questions.length).toBeGreaterThan(0);
     expect(res.brief.questions[0]?.impactsPriceOrDate).toBe(true);
+    expect(res.brief.questions.some((question) => question.slot === 'deadline')).toBe(true);
+    expect(
+      res.brief.questions.find((question) => question.slot === 'deadline')?.sourceQuote,
+    ).toBeTruthy();
     expect(res.brief.readiness).toBe('not_ready');
   });
 

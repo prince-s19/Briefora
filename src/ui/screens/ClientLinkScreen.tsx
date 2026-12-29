@@ -28,7 +28,6 @@ import {
   CLIENT_LINK_PRIVACY_WARNING,
   createClientLink,
   decodeClientLinkFromHash,
-  deriveQuestionOptions,
   getFormSubmissionRecord,
   markFormSubmitted,
   MAX_CLIENT_QUESTIONS,
@@ -40,6 +39,7 @@ import {
 import type { UiLanguage } from '@/shared/schemas';
 import { BentoPageHeader, BentoSectionCard, pluralize } from '@/ui/components/BentoKit';
 import { ClientSharePanel } from '@/ui/components/ClientSharePanel';
+import { buildPrefilledQuestionsFromAnalysis } from './client-link-prefill';
 
 export interface ClientLinkScreenProps {
   store: BrieforaStore | null;
@@ -74,10 +74,14 @@ function shouldAutoDecodeHash(rawHash: string): boolean {
   if (trimmed.length === 0) {
     return false;
   }
-  if (trimmed.startsWith('#share=') || trimmed.startsWith('share=')) {
-    return false;
-  }
-  return true;
+  const hashIndex = trimmed.indexOf('#');
+  const fragment = hashIndex >= 0 ? trimmed.slice(hashIndex) : trimmed;
+  return (
+    fragment.startsWith('#q=') ||
+    fragment.startsWith('#BR1:') ||
+    fragment.startsWith('q=') ||
+    fragment.startsWith('BR1:')
+  );
 }
 
 function decodeInitialState(rawHash: string): {
@@ -403,59 +407,6 @@ function AnimatedCheckPopup({
   );
 }
 
-function buildPrefilledQuestionsFromAnalysis(analysis: AnalyzeRequestResult) {
-  const unresolvedClaims = analysis.claims.filter(
-    (c) =>
-      (c.label === 'Unclear' || c.label === 'Missing') &&
-      (c.quote.trim().length > 0 || c.reason.trim().length > 0),
-  );
-
-  return analysis.brief.questions.slice(0, MAX_CLIENT_QUESTIONS).map((q, idx) => {
-    const qText = q.question.trim();
-    const qLower = qText.toLowerCase();
-    const qWords = qLower
-      .split(/\W+/)
-      .filter(
-        (w) =>
-          w.length >= 4 &&
-          ![
-            'what',
-            'when',
-            'which',
-            'would',
-            'could',
-            'there',
-            'their',
-            'about',
-            'please',
-            'confirm',
-            'clarify',
-            'specify',
-          ].includes(w),
-      );
-
-    const matchingClaim = unresolvedClaims.find((c) => {
-      const haystack = `${c.point} ${c.quote} ${c.reason} ${c.slot ?? ''}`.toLowerCase();
-      return (
-        haystack.includes(qLower.slice(0, 20)) || qWords.some((word) => haystack.includes(word))
-      );
-    });
-
-    const doubtPhrase = matchingClaim?.quote.trim() ?? '';
-    const doubtReason = matchingClaim?.reason.trim() ?? '';
-    const options = deriveQuestionOptions(qText, matchingClaim?.slot, doubtPhrase);
-
-    return {
-      id: `q${String(idx + 1)}`,
-      text: qText,
-      ...(matchingClaim?.slot !== undefined ? { slot: matchingClaim.slot } : {}),
-      ...(doubtPhrase.length > 0 ? { doubtPhrase } : {}),
-      ...(doubtReason.length > 0 ? { doubtReason } : {}),
-      ...(options.length > 0 ? { options } : {}),
-    };
-  });
-}
-
 /**
  * Client Answer Link Screen:
  * - Standalone white-themed `#q=` full-page client clarification wizard (zero sidebar/theme clutter)
@@ -655,7 +606,10 @@ export function ClientLinkScreen({
         typeof window !== 'undefined'
           ? `${window.location.origin}${window.location.pathname}`
           : 'https://briefora.app/client';
-      const questions = buildPrefilledQuestionsFromAnalysis(analysis);
+      const questions = buildPrefilledQuestionsFromAnalysis(
+        analysis.brief.questions,
+        analysis.claims,
+      );
       const freelancerName = coBranding.enabled ? coBranding.studioName.trim() : undefined;
       const created = await createClientLink(store, {
         projectId: project.id,

@@ -134,3 +134,11 @@ Blocked: Removing `NOT VERIFIED` from those manual checklist items in the final 
 Default if unanswered: Items remain marked `NOT VERIFIED`.
 Answer:
 ```
+
+```
+Q-014  [Raised by: UI/UX Designer]  [BP §19.1, §20.1; docs/ui-brief.md §4]
+Question: On phone, should the existing pill-shaped bottom navigation remain icon-only, or should it show short visible labels under/alongside Projects, Request, Brief, Changes, and Settings?
+Blocked: Changing the mobile navigation's visual presentation. The current pill treatment is retained until you choose, so this question does not block the other fixes.
+Default if unanswered: Keep the current icon-only pill, matching the existing mobile navigation design.
+Answer: Show short visible labels.
+```

@@ -135,9 +135,19 @@ async function extractPdfText(bytes: Uint8Array): Promise<{ fullText: string; pa
     const content = await page.getTextContent();
     pages.push(content.items.map((it) => ('str' in it ? it.str : '')).join(' '));
   }
+
   await loadingTask.destroy();
   return { fullText: pages.join('\n'), pages };
 }
+
+it('labels client-stated budgets separately from payment terms in brief exports', () => {
+  const markdown = exportBriefToMarkdown(sampleBrief);
+  const plainText = exportBriefToPlainText(sampleBrief);
+
+  expect(markdown).toContain('## Budget & Payment Terms');
+  expect(markdown).not.toContain('## Confirmed Payment');
+  expect(plainText).toContain('BUDGET & PAYMENT TERMS:');
+});
 
 describe('Lazy document adapters (F03, F14, F21, F28)', () => {
   it('registers lazy PDF, DOCX, and Change Order exporter hooks', () => {
@@ -443,7 +453,7 @@ describe('Lazy document adapters (F03, F14, F21, F28)', () => {
     expect(fullText).toContain('Website');
     const titleSection = fullText.split('PREPARED FOR')[0] ?? '';
     expect(titleSection).not.toContain('?');
-    const scopeSection = fullText.split('Confirmed Payment')[0] ?? '';
+    const scopeSection = fullText.split('Budget & Payment Terms')[0] ?? '';
     expect(scopeSection).not.toContain('?');
     expect(/[\u0B80-\u0BFF]/.test(fullText)).toBe(true);
     expect(/[\u0900-\u097F]/.test(fullText)).toBe(true);
