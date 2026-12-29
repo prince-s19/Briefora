@@ -737,7 +737,7 @@ export function RequestScreen({
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
-const AUTO_DISMISS_ERROR_MS = 5000;
+  const AUTO_DISMISS_ERROR_MS = 5000;
 
   const speechLang = useMemo(
     () => detectSpeechLanguage(draft, project.language),
@@ -1425,11 +1425,7 @@ const AUTO_DISMISS_ERROR_MS = 5000;
                 >
                   <span className="briefora-composer-ai-dot" aria-hidden="true" />
                   <span>
-                    {!isOnline
-                      ? 'Offline · Rule-only'
-                      : aiEnabled
-                        ? 'AI On · Masked'
-                        : 'Rule-only'}
+                    {!isOnline ? 'Offline · Rule-only' : aiEnabled ? 'AI On · Masked' : 'Rule-only'}
                   </span>
                 </button>
               }
