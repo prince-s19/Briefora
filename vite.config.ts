@@ -206,6 +206,8 @@ export default defineConfig(({ mode }) => {
             'assets/video/*.mp4',
             'favicon-dark-*.png',
           ],
+          // Never hijack direct API or media file navigations with the SPA index.html fallback.
+          navigateFallbackDenylist: [/^\/api\//, /^\/assets\/video\//, /\.mp4$/i],
           skipWaiting: true,
           clientsClaim: true,
         },
