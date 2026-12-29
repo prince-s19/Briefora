@@ -517,29 +517,20 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                 </div>
 
                 <div className="mx-auto mt-10 w-full max-w-4xl">
-                  <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-                    <div className="relative aspect-video w-full bg-surface">
-                      <iframe
-                        src="https://drive.google.com/file/d/1KDWFv1h2Uf7llnZUi2ylTU94PUxeaCNH/preview"
-                        title="Briefora 60-second launch video"
-                        className="absolute inset-0 h-full w-full border-0"
-                        loading="lazy"
-                        allow="autoplay; fullscreen; picture-in-picture"
-                        allowFullScreen
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
+                  <div className="overflow-hidden rounded-2xl border border-border bg-black shadow-sm">
+                    <video
+                      src="/assets/video/briefora_launch_60s_final_1080p.mp4"
+                      title="Briefora 60-second launch video"
+                      className="block aspect-video w-full object-contain"
+                      controls
+                      playsInline
+                      preload="metadata"
+                    >
+                      Your browser does not support embedded MP4 playback.
+                    </video>
                   </div>
                   <p className="mt-2.5 mb-0 text-center text-xs text-secondary">
-                    60-second walkthrough ·{' '}
-                    <a
-                      href="https://drive.google.com/file/d/1KDWFv1h2Uf7llnZUi2ylTU94PUxeaCNH/view"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-2 hover:text-primary"
-                    >
-                      Watch on Google Drive
-                    </a>
+                    60-second launch walkthrough · 1080p HD
                   </p>
                 </div>
 
