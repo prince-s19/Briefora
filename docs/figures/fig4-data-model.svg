@@ -121,7 +121,7 @@
     <rect x="355" y="446" width="735" height="122" class="box-tint"/>
     <text x="375" y="472" class="label">Permanent Delete (Crypto-Shredding) &amp; Single-Chat Delete</text>
     <text x="375" y="496" class="small">1. Delete entire project → <tspan font-weight="700">Step A:</tspan> delete row from <tspan font-family="Consolas,monospace">keyring</tspan> FIRST (ciphertext instantly unreadable) → <tspan font-weight="700">Step B:</tspan> delete all rows matching <tspan font-family="Consolas,monospace">project_id</tspan>.</text>
-    <text x="375" y="518" class="small">2. Delete single chat (Round 3) → <tspan font-family="Consolas,monospace">store.deleteRequest(projectId, requestId)</tspan> deletes the chat + its linked claims, strictly scoped to <tspan font-family="Consolas,monospace">project_id</tspan>.</text>
+    <text x="375" y="518" class="small">2. Delete single chat → <tspan font-family="Consolas,monospace">store.deleteRequest(projectId, requestId)</tspan> deletes the chat + its linked claims, strictly scoped to <tspan font-family="Consolas,monospace">project_id</tspan>.</text>
     <text x="375" y="540" class="small">3. Encryption format → Every <tspan font-family="Consolas,monospace">[ENC]</tspan> payload stores a fresh random 96-bit IV + AES-256-GCM ciphertext. No plaintext user content ever touches IndexedDB.</text>
 
     <!-- Relationship lines -->
