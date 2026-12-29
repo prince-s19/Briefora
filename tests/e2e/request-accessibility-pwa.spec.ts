@@ -25,6 +25,14 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     await expect(input).toContainText('ok thanks see you tomorrow bro');
     await expect(page.getByText(/Checked 0 points/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open Brief' })).toHaveCount(0);
+
+    await input.fill('Hey, how are you doing today?');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+
+    await expect(page.getByRole('alert')).toContainText(/doesn't look like a client request yet/i);
+    await expect(input).toContainText('Hey, how are you doing today?');
+    await expect(page.getByText(/Checked 0 points/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open Brief' })).toHaveCount(0);
   });
 
   test('dismisses the request guard error without clearing the draft', async ({ page }) => {
@@ -73,6 +81,7 @@ test.describe('request guard, touch targets, and PWA manifest', () => {
     await page.getByRole('button', { name: 'Continue with clarification questions' }).click();
     await expect(page.getByRole('button', { name: 'Open Brief' })).toBeVisible();
     await expect(page.getByText('10 ranked questions ready', { exact: true })).toBeVisible();
+    await expect(page.getByText('Can you help me with something?', { exact: true })).toHaveCount(1);
   });
 
   test('keeps core-screen touch targets at least 44px across layouts and supports keyboard navigation', async ({

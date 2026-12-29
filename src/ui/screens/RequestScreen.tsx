@@ -341,7 +341,7 @@ interface ChatMessageStreamProps {
   ) => Promise<void>;
   onCreateProjectFromChat?: (analysis: AnalyzeRequestResult) => void;
   onEditPrompt?: (turnId: string, newText: string) => void;
-  onContinueWithoutDetails?: (input: string) => void;
+  onContinueWithoutDetails?: (input: string, assistantTurnId: string) => void;
   onSelectPromptVersion?: (turnId: string, versionIndex: number) => void;
 }
 
@@ -479,7 +479,7 @@ function ChatMessageStream({
                     size="sm"
                     onClick={() => {
                       if (turn.confirmationInput !== undefined) {
-                        onContinueWithoutDetails?.(turn.confirmationInput);
+                        onContinueWithoutDetails?.(turn.confirmationInput, turn.id);
                       }
                     }}
                   />
@@ -914,7 +914,11 @@ export function RequestScreen({
     );
   }
 
-  async function handleSendMessage(rawValue: string, confirmNoActionableDetails = false) {
+  async function handleSendMessage(
+    rawValue: string,
+    confirmNoActionableDetails = false,
+    retryAssistantTurnId?: string,
+  ) {
     setComposerError(null);
     if (dictation.isListening) {
       dictation.stop();
@@ -950,7 +954,7 @@ export function RequestScreen({
     switchedOfflineRef.current = false;
 
     const userTurnId = `user-${String(currentRunId)}`;
-    const assistantTurnId = `assistant-${String(currentRunId)}`;
+    const assistantTurnId = retryAssistantTurnId ?? `assistant-${String(currentRunId)}`;
     const now = formatTime();
     const attachedName = selectedFile?.name;
     const inputPayload =
@@ -966,26 +970,51 @@ export function RequestScreen({
     setElapsedSeconds(0);
     setIsAnalyzing(true);
 
-    setTurns((prev) => [
-      ...prev,
-      {
-        id: userTurnId,
-        role: 'user',
-        timestamp: now,
-        text: trimmed.length > 0 ? trimmed : `Attached file: ${attachedName ?? 'document'}`,
-        ...(attachedName !== undefined ? { attachedFileName: attachedName } : {}),
-        ...(sentSourceType !== undefined ? { sourceType: sentSourceType } : {}),
-      },
-      {
-        id: assistantTurnId,
-        role: 'assistant',
-        timestamp: now,
-        text: '',
-        isPending: true,
-        isAiRun: useAi,
-        toolCalls: createInitialToolCalls(useAi),
-      },
-    ]);
+    const userTurn: ChatTurn = {
+      id: userTurnId,
+      role: 'user',
+      timestamp: now,
+      text: trimmed.length > 0 ? trimmed : `Attached file: ${attachedName ?? 'document'}`,
+      ...(attachedName !== undefined ? { attachedFileName: attachedName } : {}),
+      ...(sentSourceType !== undefined ? { sourceType: sentSourceType } : {}),
+    };
+    const assistantTurn: ChatTurn = {
+      id: assistantTurnId,
+      role: 'assistant',
+      timestamp: now,
+      text: '',
+      isPending: true,
+      isAiRun: useAi,
+      toolCalls: createInitialToolCalls(useAi),
+    };
+    setTurns((prev) => {
+      if (retryAssistantTurnId !== undefined) {
+        const retryExists = prev.some(
+          (turn) => turn.id === retryAssistantTurnId && turn.role === 'assistant',
+        );
+        if (retryExists) {
+          return prev.map((turn) => {
+            if (turn.id !== retryAssistantTurnId || turn.role !== 'assistant') {
+              return turn;
+            }
+            const retryTurn = { ...turn };
+            delete retryTurn.analysis;
+            delete retryTurn.error;
+            delete retryTurn.needsConfirmation;
+            delete retryTurn.confirmationInput;
+            delete retryTurn.switchedOffline;
+            return {
+              ...retryTurn,
+              text: '',
+              isPending: true,
+              isAiRun: useAi,
+              toolCalls: createInitialToolCalls(useAi),
+            };
+          });
+        }
+      }
+      return [...prev, userTurn, assistantTurn];
+    });
 
     const stepAdvanceTimer = window.setTimeout(() => {
       if (runIdRef.current !== currentRunId || switchedOfflineRef.current) {
@@ -1505,8 +1534,8 @@ export function RequestScreen({
             onOpenBrief={onOpenBrief}
             onAddAnalysisToProject={onAddAnalysisToProject}
             onCreateProjectFromChat={onCreateProjectFromChat}
-            onContinueWithoutDetails={(input) => {
-              void handleSendMessage(input, true);
+            onContinueWithoutDetails={(input, assistantTurnId) => {
+              void handleSendMessage(input, true, assistantTurnId);
             }}
             onEditPrompt={(turnId, newText) => {
               setTurns((prev) =>

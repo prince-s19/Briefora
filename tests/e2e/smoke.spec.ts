@@ -62,6 +62,48 @@ test('starts on landing page -> Get Started -> Chat -> analyze -> review -> brie
   expect(errors).toEqual([]);
 });
 
+test('restores the project brief after browser back from a client answer link', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.localStorage.setItem('briefora_product_tour_seen_v1', '1');
+  });
+  await page.goto('/#/projects');
+  await page.getByRole('button', { name: 'New Project' }).first().click();
+  await page.getByRole('textbox', { name: 'Project Name' }).fill('History Test Project');
+  await page.getByRole('button', { name: 'Create Project' }).click();
+  await expect(page.getByRole('heading', { name: 'History Test Project' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#\/p\/[^/]+$/);
+
+  const projectId = await page.evaluate(() => {
+    const match = window.location.hash.match(/^#\/p\/([^/]+)/);
+    return match?.[1] ? decodeURIComponent(match[1]) : null;
+  });
+  expect(projectId).not.toBeNull();
+
+  await page.goto(`/#/p/${encodeURIComponent(projectId ?? '')}/chat`);
+  await page.getByRole('button', { name: 'AI: On (masked)' }).click();
+  await page.getByRole('button', { name: 'Try sample' }).first().click();
+  await expect(page.getByRole('button', { name: 'Open full Review' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open full Review' }).click();
+  await page.getByRole('button', { name: 'Set Unclear' }).first().click();
+  await page
+    .getByRole('region', { name: /Review Extracted Points/ })
+    .getByRole('button', { name: /Continue to Brief/i })
+    .click();
+  await expect(page.getByRole('heading', { name: /Project Brief/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Generate link', exact: true }).click();
+  const linkInput = page.locator('input[value*="#q="]').first();
+  await expect(linkInput).toBeVisible();
+  await page.goto(await linkInput.inputValue());
+  await expect(page.getByRole('heading', { name: 'History Test Project' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: /Project Brief/ })).toBeVisible();
+  await expect(page.getByText(/invalid or corrupted data/i)).toHaveCount(0);
+});
+
 test('opens #q= client link directly without creating a project or making server calls', async ({
   page,
 }) => {

@@ -10,6 +10,9 @@ const REQUEST_INTENT_CUES =
 const OBVIOUS_SMALL_TALK_RE =
   /^(?:(?:ok(?:ay)?|thanks?|thank|you|see|talk|catch|later|soon|tomorrow|bro|dude|man|bye|good|morning|afternoon|evening|take|care|will|do|sounds|great|nice|perfect|cheers|regards|got|it|understood|noted|sure|yep|yeah|no|problem|day)[\s,!.?'-]*)+$/i;
 
+const GREETING_ONLY_RE =
+  /^(?:(?:hey|hi|hello|howdy)(?:\s+there)?[\s,!.?]*(?:how are you(?: doing)?(?: today)?[\s,!.?]*)?|how are you(?: doing)?(?: today)?[\s,!.?]*)$/i;
+
 export interface RequestGuardResult {
   isValidRequest: boolean;
   notice?: string;
@@ -29,7 +32,7 @@ export function validateClientRequestText(rawText: string): RequestGuardResult {
   if (
     words.length <= 12 &&
     !REQUEST_INTENT_CUES.test(trimmed) &&
-    OBVIOUS_SMALL_TALK_RE.test(trimmed)
+    (OBVIOUS_SMALL_TALK_RE.test(trimmed) || GREETING_ONLY_RE.test(trimmed))
   ) {
     return {
       isValidRequest: false,
