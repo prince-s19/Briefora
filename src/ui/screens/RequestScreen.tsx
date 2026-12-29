@@ -1413,11 +1413,7 @@ export function RequestScreen({
                   type="button"
                   className={`briefora-composer-ai-pill${!isOnline ? ' is-offline' : aiEnabled ? ' is-on' : ' is-off'}`}
                   aria-label={
-                    !isOnline
-                      ? 'Offline (rule-only mode)'
-                      : aiEnabled
-                        ? 'AI On (masked). Click to switch to rule-only.'
-                        : 'Rule-only mode. Click to enable masked AI.'
+                    !isOnline ? 'Offline (rule-only)' : aiEnabled ? 'AI: On (masked)' : 'Rule-only'
                   }
                   onClick={() => {
                     onToggleAi(!aiEnabled);
