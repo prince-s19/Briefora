@@ -516,6 +516,33 @@ export function LandingScreen({ onGetStarted, isStarting = false }: LandingScree
                   ))}
                 </div>
 
+                <div className="mx-auto mt-10 w-full max-w-4xl">
+                  <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+                    <div className="relative aspect-video w-full bg-surface">
+                      <iframe
+                        src="https://drive.google.com/file/d/1KDWFv1h2Uf7llnZUi2ylTU94PUxeaCNH/preview"
+                        title="Briefora 60-second launch video"
+                        className="absolute inset-0 h-full w-full border-0"
+                        loading="lazy"
+                        allow="autoplay; fullscreen; picture-in-picture"
+                        allowFullScreen
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-2.5 mb-0 text-center text-xs text-secondary">
+                    60-second walkthrough ·{' '}
+                    <a
+                      href="https://drive.google.com/file/d/1KDWFv1h2Uf7llnZUi2ylTU94PUxeaCNH/view"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 hover:text-primary"
+                    >
+                      Watch on Google Drive
+                    </a>
+                  </p>
+                </div>
+
                 <div className="mx-auto mt-8 max-w-xl text-left">
                   <Collapsible
                     defaultIsOpen={false}
