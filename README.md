@@ -26,7 +26,7 @@
 
 <p>
   <a href="https://usebriefora.vercel.app/"><strong>Launch App</strong></a> ·
-  <a href="./public/assets/video/briefora_launch_60s_final_1080p.mp4"><strong>Watch 60s Video</strong></a> ·
+  <a href="https://usebriefora.vercel.app/assets/video/briefora_launch_60s_final_1080p.mp4"><strong>Watch 60s Video</strong></a> ·
   <a href="#system-architecture--as-built-diagrams"><strong>Architecture</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#security--privacy-model"><strong>Security</strong></a>
@@ -42,14 +42,14 @@ Watch Briefora turn a messy client message into a verified, quote-backed brief, 
 
 <div align="center">
 
-<a href="./public/assets/video/briefora_launch_60s_final_1080p.mp4">
+<a href="https://usebriefora.vercel.app/assets/video/briefora_launch_60s_final_1080p.mp4">
   <img src="./docs/screenshots/landing-video-desktop.png" alt="Play Briefora 60-second launch walkthrough (1080p HD)" width="100%" />
 </a>
 
 <br />
 
 <sub>
-  Click the preview to open <code>public/assets/video/briefora_launch_60s_final_1080p.mp4</code> (1080p HD, streamed natively on <a href="https://usebriefora.vercel.app/">usebriefora.vercel.app</a>).
+  Click the preview to stream the original <strong>1080p HD</strong> walkthrough directly from <a href="https://usebriefora.vercel.app/assets/video/briefora_launch_60s_final_1080p.mp4">usebriefora.vercel.app</a> (instant playback, zero download wait).
 </sub>
 
 </div>
