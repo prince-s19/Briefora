@@ -100,7 +100,7 @@ Q-009  [Raised by: Multilingual Specialist]  [Round 3 WP-1; BP §10]
 Question: Please have native Tamil and Hindi speakers review all 68 drafted UI strings in `src/i18n/ta.json` and `src/i18n/hi.json` (metadata in `src/i18n/review-status.json` is set to `needs-native-review`), and report any phrasing corrections.
 Blocked: Changing `review-status.json` from `needs-native-review` to `reviewed`.
 Default if unanswered: Strings remain active with `needs-native-review` disclosure in reports.
-Answer:
+Answer: Deferred by product owner (29 Dec 2026) — Briefora's UI stays English-first for freelancers; multilingual input & AI/rule analysis (English, Tamil, Tanglish, Hindi, Hinglish) and Unicode PDF rendering remain fully supported. Native sign-off for translated UI chrome is optional/post-Round 3.
 ```
 
 ```
@@ -124,7 +124,7 @@ Q-012  [Raised by: DevOps & Reliability Engineer]  [Round 3 WP-8; BP §17]
 Question: To move `/api/ai` and `/api/confidence` off the per-instance in-memory rate limiter in production, provision a free Upstash Redis database (https://console.upstash.com/) and add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to Vercel Project Settings -> Environment Variables -> Production, then redeploy. Confirm when complete (do not paste secrets in chat).
 Blocked: Running `node scripts/check-prod-env.mjs --strict` cleanly against production and removing the `memory-fallback` warning.
 Default if unanswered: In-memory fallback stays active and clearly labelled `X-Briefora-Rate-Limit-Store: memory-fallback`.
-Answer:
+Answer: RESOLVED (29 Dec 2026) — Provisioned Upstash for Redis (`upstash-kv-coffee-battery`, Free plan, `iad1`) via Vercel Native Integration, connected to `briefora` (`KV_REST_API_URL` & `KV_REST_API_TOKEN`), and verified live at `https://usebriefora.vercel.app/api/health` returning `"rateLimiter": "shared"`.
 ```
 
 ```

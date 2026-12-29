@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "status": "needs-native-review",
-  "note": "All 68 Tamil (ta.json) and 68 Hindi (hi.json) UI strings are drafted to remove TODO(i18n) fallbacks and require review by native speakers before claiming verified localisation (ASK_USER.md Q-009).",
+  "status": "en-primary-ui",
+  "note": "English UI is reviewed and primary. Tamil (ta.json) and Hindi (hi.json) UI strings remain drafted as optional; native UI copy sign-off is deferred per product owner decision (29 Dec 2026, ASK_USER.md Q-009). Multilingual client-request analysis (EN, TA, Tanglish, HI, Hinglish) and Unicode PDF rendering remain fully supported.",
   "languages": {
     "en": {
       "status": "reviewed",
