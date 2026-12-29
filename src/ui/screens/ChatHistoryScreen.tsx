@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
-import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
@@ -33,6 +32,7 @@ import {
   type DecryptedProject,
   type DecryptedRequest,
 } from '@/services/runtime';
+import { AutoDismissBanner } from '@/ui/components/AutoDismissBanner';
 import { BentoPageHeader, pluralize } from '@/ui/components/BentoKit';
 import { BrieforaSymbol } from '@/ui/components/BrieforaBrand';
 
@@ -245,8 +245,20 @@ export function ChatHistoryScreen({
         }
       />
 
-      {error ? <Banner status="error" role="alert" title={error} collapsible={false} /> : null}
-      {notice ? <Banner status="success" role="status" title={notice} collapsible={false} /> : null}
+      <AutoDismissBanner
+        message={error}
+        status="error"
+        onDismiss={() => {
+          setError(null);
+        }}
+      />
+      <AutoDismissBanner
+        message={notice}
+        status="success"
+        onDismiss={() => {
+          setNotice(null);
+        }}
+      />
 
       {history !== null && (totalCount > 0 || searchQuery.trim().length > 0) ? (
         <div

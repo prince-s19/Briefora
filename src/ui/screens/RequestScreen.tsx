@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { BorderBeam } from 'border-beam';
 import { VoiceBeam } from 'voice-glow';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -736,12 +737,38 @@ export function RequestScreen({
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
 
+const AUTO_DISMISS_ERROR_MS = 5000;
+
   const speechLang = useMemo(
     () => detectSpeechLanguage(draft, project.language),
     [draft, project.language],
   );
 
   const displayProjectName = useMemo(() => getDisplayProjectName(project.name), [project.name]);
+
+  useEffect(() => {
+    if (!voiceError || voiceError.trim().length === 0) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setVoiceError(null);
+    }, AUTO_DISMISS_ERROR_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [voiceError]);
+
+  useEffect(() => {
+    if (composerError === null) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setComposerError(null);
+    }, AUTO_DISMISS_ERROR_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [composerError]);
 
   useEffect(() => {
     if (!isAnalyzing) {
@@ -1236,9 +1263,29 @@ export function RequestScreen({
         }}
       />
 
-      {voiceError !== null && voiceError.trim().length > 0 ? (
-        <Banner status="warning" role="alert" title={voiceError} />
-      ) : null}
+      <AnimatePresence initial={false}>
+        {voiceError !== null && voiceError.trim().length > 0 ? (
+          <motion.div
+            key="voice-error-banner"
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Banner
+              status="warning"
+              role="alert"
+              title={voiceError}
+              isDismissable
+              dismissLabel="Dismiss voice error"
+              onDismiss={() => {
+                setVoiceError(null);
+              }}
+              collapsible={false}
+            />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       {dictation.isListening ? (
         <Card variant="muted" padding={2} role="status" aria-live="polite">
@@ -1408,19 +1455,29 @@ export function RequestScreen({
           />
         </VoiceBeam>
       </BorderBeam>
-      {composerError !== null ? (
-        <Banner
-          status="error"
-          role="alert"
-          title={composerError}
-          isDismissable
-          dismissLabel="Dismiss request error"
-          onDismiss={() => {
-            setComposerError(null);
-          }}
-          collapsible={false}
-        />
-      ) : null}
+      <AnimatePresence initial={false}>
+        {composerError !== null ? (
+          <motion.div
+            key="composer-error-banner"
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <Banner
+              status="error"
+              role="alert"
+              title={composerError}
+              isDismissable
+              dismissLabel="Dismiss request error"
+              onDismiss={() => {
+                setComposerError(null);
+              }}
+              collapsible={false}
+            />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </VStack>
   );
 

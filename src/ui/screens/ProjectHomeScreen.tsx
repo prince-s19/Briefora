@@ -13,7 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
-import { Banner } from '@astryxdesign/core/Banner';
+import { AutoDismissBanner } from '@/ui/components/AutoDismissBanner';
 import { Button } from '@astryxdesign/core/Button';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -226,7 +226,13 @@ export function ProjectHomeScreen({
         }
       />
 
-      {error ? <Banner status="error" role="alert" title={error} collapsible={false} /> : null}
+      <AutoDismissBanner
+        message={error}
+        status="error"
+        onDismiss={() => {
+          setError(null);
+        }}
+      />
 
       {/* Journey progress is shown in the top WorkflowGuideBar */}
 

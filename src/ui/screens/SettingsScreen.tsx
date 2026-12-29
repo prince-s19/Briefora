@@ -36,6 +36,7 @@ import {
 import { useImperativeAlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
+import { AutoDismissBanner } from '@/ui/components/AutoDismissBanner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
@@ -563,13 +564,21 @@ export function SettingsScreen({
         }
       />
 
-      {errorMessage ? (
-        <Banner status="error" role="alert" aria-live="assertive" title={errorMessage} />
-      ) : null}
+      <AutoDismissBanner
+        message={errorMessage}
+        status="error"
+        onDismiss={() => {
+          setErrorMessage(null);
+        }}
+      />
 
-      {statusMessage ? (
-        <Banner status="success" role="status" aria-live="polite" title={statusMessage} />
-      ) : null}
+      <AutoDismissBanner
+        message={statusMessage}
+        status="success"
+        onDismiss={() => {
+          setStatusMessage(null);
+        }}
+      />
 
       <BentoTabs
         tabs={tabs}

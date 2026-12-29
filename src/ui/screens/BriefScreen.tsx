@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
+import { AutoDismissBanner } from '@/ui/components/AutoDismissBanner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
@@ -1157,12 +1158,20 @@ export function BriefScreen({
       {analysis.aiNotice ? (
         <Banner status="info" role="status" title={analysis.aiNotice} collapsible={false} />
       ) : null}
-      {statusMessage ? (
-        <Banner status="success" role="status" title={statusMessage} collapsible={false} />
-      ) : null}
-      {errorMessage ? (
-        <Banner status="error" role="alert" title={errorMessage} collapsible={false} />
-      ) : null}
+      <AutoDismissBanner
+        message={statusMessage}
+        status="success"
+        onDismiss={() => {
+          setStatusMessage(null);
+        }}
+      />
+      <AutoDismissBanner
+        message={errorMessage}
+        status="error"
+        onDismiss={() => {
+          setErrorMessage(null);
+        }}
+      />
 
       {styleProposal ? (
         <aside role="status" aria-label="Style profile suggestion">

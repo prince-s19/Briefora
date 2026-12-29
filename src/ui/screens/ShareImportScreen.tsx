@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Banner } from '@astryxdesign/core/Banner';
+import { AutoDismissBanner } from '@/ui/components/AutoDismissBanner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
@@ -424,12 +425,20 @@ export function ShareImportScreen({
             </VStack>
           </form>
 
-          {importError ? (
-            <Banner status="error" role="alert" title={importError} collapsible={false} />
-          ) : null}
-          {importStatus ? (
-            <Banner status="success" role="status" title={importStatus} collapsible={false} />
-          ) : null}
+          <AutoDismissBanner
+            message={importError}
+            status="error"
+            onDismiss={() => {
+              setImportError(null);
+            }}
+          />
+          <AutoDismissBanner
+            message={importStatus}
+            status="success"
+            onDismiss={() => {
+              setImportStatus(null);
+            }}
+          />
         </BentoSectionCard>
       </div>
 
