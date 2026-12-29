@@ -1,116 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520">
-      
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#0a0a0a"/>
-    </marker>
-    <style>
-  svg { font-family: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: #ffffff; }
-  .title { font-size: 18px; font-weight: 700; fill: #0a0a0a; letter-spacing: -0.01em; }
-  .subtitle { font-size: 11px; font-weight: 500; fill: #4a4a4a; }
-  .badge { font-size: 10px; font-weight: 700; fill: #0a0a0a; letter-spacing: 0.08em; }
-  .box { fill: #ffffff; stroke: #0a0a0a; stroke-width: 1.5; }
-  .box-dash { fill: #fafafa; stroke: #0a0a0a; stroke-width: 1.4; stroke-dasharray: 6 4; }
-  .box-dark { fill: #0a0a0a; stroke: #0a0a0a; stroke-width: 1.5; }
-  .box-tint { fill: #f3f3f3; stroke: #0a0a0a; stroke-width: 1.4; }
-  .diamond { fill: #ffffff; stroke: #0a0a0a; stroke-width: 1.5; }
-  .label { font-size: 11.5px; font-weight: 600; fill: #0a0a0a; }
-  .label-inv { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
-  .small { font-size: 9.8px; font-weight: 400; fill: #333333; }
-  .small-bold { font-size: 9.8px; font-weight: 700; fill: #0a0a0a; }
-  .mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; font-size: 9.2px; fill: #1a1a1a; }
-  .arrow { fill: none; stroke: #0a0a0a; stroke-width: 1.4; marker-end: url(#arr); }
-  .arrow-dash { fill: none; stroke: #0a0a0a; stroke-width: 1.25; stroke-dasharray: 5 4; marker-end: url(#arr); }
-  .edge-txt { font-size: 9.2px; font-weight: 600; fill: #0a0a0a; }
-  .zone-title { font-size: 10px; font-weight: 700; fill: #0a0a0a; letter-spacing: 0.06em; }
-  .footer { font-size: 9px; fill: #555555; }
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 340" width="1020" height="340"><defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000"/>
+  </marker>
+  <style>
+  svg { font-family: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif; background: #ffffff; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1.4; }
+  .box-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.3; stroke-dasharray: 5 3.5; }
+  .zone { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+  .zone-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.3; stroke-dasharray: 5 4; }
+  .hdr-bar { fill: #000000; }
+  .dia { fill: #ffffff; stroke: #000000; stroke-width: 1.4; }
+  .t-zone { font-size: 10.5px; font-weight: 700; fill: #000000; letter-spacing: 0.03em; }
+  .t-sub { font-size: 9.2px; font-weight: 400; fill: #222222; }
+  .t-bold { font-size: 10.2px; font-weight: 700; fill: #000000; }
+  .t-inv { font-size: 10.2px; font-weight: 700; fill: #ffffff; }
+  .t-body { font-size: 9.2px; font-weight: 400; fill: #000000; }
+  .t-edge { font-size: 8.8px; font-weight: 600; fill: #000000; }
+  .t-note { font-size: 9px; font-style: italic; fill: #222222; }
+  .t-mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.5px; fill: #000000; }
+  .arr { fill: none; stroke: #000000; stroke-width: 1.3; marker-end: url(#ar); }
+  .arr-dash { fill: none; stroke: #000000; stroke-width: 1.2; stroke-dasharray: 4 3; marker-end: url(#ar); }
 </style>
-  </defs>
+</defs>
+  <rect width="1020" height="340" fill="#fff"/>
+  <rect x="20" y="24" width="212" height="128" class="box"/>
+  <text x="126" y="46" text-anchor="middle" class="t-bold">1. Verified Project State</text>
+  <line x1="34" y1="54" x2="218" y2="54" stroke="#ccc"/>
+  <text x="34" y="74" class="t-sub">• Verified claims + quotes</text>
+  <text x="34" y="90" class="t-sub">• Deliverables &amp; ranked Qs</text>
+  <text x="34" y="106" class="t-sub">• Snapshot v(n) + dates</text>
+  <text x="34" y="122" class="t-sub">• SHA-256 chainHead</text>
+  <text x="34" y="138" class="t-sub">• Optional #q= link URL</text>
 
-      
-    <rect x="0" y="0" width="1120" height="100%" fill="#ffffff"/>
-    <line x1="28" y1="68" x2="1092" y2="68" stroke="#0a0a0a" stroke-width="1.5"/>
-    <rect x="28" y="18" width="76" height="20" fill="#ffffff" stroke="#0a0a0a" stroke-width="1.3"/>
-    <text x="66" y="31.5" text-anchor="middle" class="badge">AS-BUILT</text>
-    <text x="116" y="32" class="title">Fig. A8 — Report Generation, Holographic Verification Seal & QR Strip</text>
-    <text x="28" y="56" class="subtitle">Client-side lazy-loaded PDF/DOCX/Ticket generation · Embedded Unicode fonts · Zero-PII offline verification QR</text>
-  
+  <rect x="264" y="24" width="224" height="128" class="box"/>
+  <text x="376" y="46" text-anchor="middle" class="t-bold">2. Local Assets (Lazy)</text>
+  <line x1="278" y1="54" x2="474" y2="54" stroke="#ccc"/>
+  <text x="278" y="74" class="t-sub">• pdf-lib · docx (no server)</text>
+  <text x="278" y="90" class="t-mono">briefora_holographic_seal.png</text>
+  <text x="278" y="106" class="t-mono">NotoSansTamil + Devanagari</text>
+  <text x="278" y="122" class="t-sub">• Briefora logo + wordmark</text>
+  <text x="278" y="138" class="t-sub">• Local QR PNG generator</text>
 
-      <!-- Stage 1: Inputs -->
-      <rect x="28" y="108" width="212" height="148" class="box"/>
-      <rect x="28" y="108" width="212" height="24" fill="#efefef" stroke="#0a0a0a" stroke-width="1.2"/>
-      <text x="134" y="124" text-anchor="middle" class="small-bold">1. Verified Project State</text>
-      <text x="42" y="148" class="small">• Verified claims + exact quotes</text>
-      <text x="42" y="166" class="small">• Deliverables &amp; ranked Qs</text>
-      <text x="42" y="184" class="small">• Snapshot version + timestamps</text>
-      <text x="42" y="202" class="small">• Audit chainHead (SHA-256)</text>
-      <text x="42" y="220" class="small">• Optional #q= client link URL</text>
-      <text x="42" y="238" class="small">• Optional studio branding</text>
+  <rect x="520" y="24" width="256" height="128" class="box"/>
+  <text x="648" y="46" text-anchor="middle" class="t-bold">3. Seals &amp; QR Strip</text>
+  <line x1="534" y1="54" x2="762" y2="54" stroke="#ccc"/>
+  <text x="534" y="74" class="t-bold">Masthead seal (straight)</text>
+  <text x="534" y="88" class="t-sub">31 mm Brief · 25 mm others · QR poster</text>
+  <text x="534" y="106" class="t-bold">Verification stamp (-8° tilt)</text>
+  <text x="534" y="120" class="t-sub">drawTiltedHolographicSeal()</text>
+  <text x="534" y="138" class="t-sub">Framed QR: chainHead (0 PII) + #q=</text>
 
-      <!-- Stage 2: Asset Loader -->
-      <rect x="276" y="108" width="244" height="148" class="box-tint"/>
-      <rect x="276" y="108" width="244" height="24" fill="#e5e5e5" stroke="#0a0a0a" stroke-width="1.2"/>
-      <text x="398" y="124" text-anchor="middle" class="small-bold">2. Local Fonts &amp; Brand Assets</text>
-      <text x="290" y="148" class="small">• Briefora logo + wordmark</text>
-      <text x="290" y="166" class="mono">briefora_holographic_seal.png</text>
-      <text x="290" y="184" class="small">• Embedded Unicode TTF fonts:</text>
-      <text x="298" y="200" class="mono">NotoSansTamil + Devanagari</text>
-      <text x="290" y="218" class="small">• Generates QR PNG bytes locally</text>
-      <text x="290" y="236" class="small">• Lazy-loaded (pdf-lib / docx)</text>
+  <rect x="808" y="24" width="192" height="128" class="box"/>
+  <text x="904" y="46" text-anchor="middle" class="t-bold">4. Export Outputs</text>
+  <line x1="822" y1="54" x2="986" y2="54" stroke="#ccc"/>
+  <text x="822" y="74" class="t-sub">• Project Brief PDF / DOCX</text>
+  <text x="822" y="90" class="t-sub">• Evidence Pack PDF / DOCX</text>
+  <text x="822" y="106" class="t-sub">• Change Order PDF</text>
+  <text x="822" y="122" class="t-sub">• Ticket JSON v1 / Jira CSV</text>
+  <text x="822" y="138" class="t-sub">• Markdown / WhatsApp text</text>
 
-      <!-- Stage 3: Verification Elements -->
-      <rect x="556" y="108" width="276" height="148" class="box"/>
-      <rect x="556" y="108" width="276" height="24" fill="#efefef" stroke="#0a0a0a" stroke-width="1.2"/>
-      <text x="694" y="124" text-anchor="middle" class="small-bold">3. Verification Seals &amp; QR Strip</text>
-      <text x="570" y="148" class="small-bold">A. Masthead Holographic Seal (straight)</text>
-      <text x="578" y="164" class="small">31 mm on Project Brief · 25 mm on others</text>
-      <text x="570" y="184" class="small-bold">B. Verification Stamp Seal (-8° tilt)</text>
-      <text x="578" y="200" class="small">drawTiltedHolographicSeal() or vector</text>
-      <text x="570" y="220" class="small-bold">C. Framed QR Verification Strip</text>
-      <text x="578" y="236" class="small">Audit chainHead (0 PII) + #q= form QR</text>
+  <line x1="232" y1="88" x2="263" y2="88" class="arr"/>
+  <line x1="488" y1="88" x2="519" y2="88" class="arr"/>
+  <line x1="776" y1="88" x2="807" y2="88" class="arr"/>
 
-      <!-- Stage 4: Outputs -->
-      <rect x="868" y="108" width="224" height="148" class="box-dark"/>
-      <text x="980" y="130" text-anchor="middle" class="label-inv">4. Export Formats</text>
-      <line x1="884" y1="140" x2="1076" y2="140" stroke="#666" stroke-width="1"/>
-      <text x="886" y="162" style="font-size:9.8px;fill:#f5f5f5;">• Project Brief PDF / DOCX</text>
-      <text x="886" y="180" style="font-size:9.8px;fill:#f5f5f5;">• Evidence Pack PDF / DOCX</text>
-      <text x="886" y="198" style="font-size:9.8px;fill:#f5f5f5;">• Change Order PDF</text>
-      <text x="886" y="216" style="font-size:9.8px;fill:#f5f5f5;">• Ticket Pack (JSON v1 / Jira CSV)</text>
-      <text x="886" y="234" style="font-size:9.8px;fill:#f5f5f5;">• Markdown / WhatsApp Text</text>
+  <polygon points="648,180 732,216 648,252 564,216" class="dia"/>
+  <text x="648" y="213" text-anchor="middle" class="t-bold">Seal PNG</text>
+  <text x="648" y="226" text-anchor="middle" class="t-bold">loaded?</text>
 
-      <line x1="240" y1="182" x2="275" y2="182" class="arrow"/>
-      <line x1="520" y1="182" x2="555" y2="182" class="arrow"/>
-      <line x1="832" y1="182" x2="867" y2="182" class="arrow"/>
+  <rect x="780" y="194" width="220" height="44" class="box"/>
+  <text x="890" y="213" text-anchor="middle" class="t-bold">Embed Holographic Seal PNG</text>
+  <text x="890" y="227" text-anchor="middle" class="t-sub">Exact aspect ratio preserved</text>
 
-      <!-- Decision fallback for seal PNG -->
-      <polygon points="694,284 786,324 694,364 602,324" class="diamond"/>
-      <text x="694" y="320" text-anchor="middle" class="small-bold">Seal PNG</text>
-      <text x="694" y="334" text-anchor="middle" class="small-bold">available?</text>
+  <rect x="264" y="194" width="260" height="44" class="box-dash"/>
+  <text x="394" y="213" text-anchor="middle" class="t-bold">Fallback: Vector StampSeal</text>
+  <text x="394" y="227" text-anchor="middle" class="t-sub">drawVerifiedSeal() · dashed ring + stars</text>
 
-      <rect x="832" y="298" width="260" height="52" class="box-tint"/>
-      <text x="962" y="320" text-anchor="middle" class="small-bold">Embed Holographic Seal PNG</text>
-      <text x="962" y="337" text-anchor="middle" class="small">Exact aspect ratio preserved</text>
+  <line x1="648" y1="152" x2="648" y2="179" class="arr"/>
+  <line x1="732" y1="216" x2="779" y2="216" class="arr"/>
+  <text x="755" y="209" text-anchor="middle" class="t-edge">yes</text>
+  <line x1="564" y1="216" x2="525" y2="216" class="arr-dash"/>
+  <text x="544" y="209" text-anchor="middle" class="t-edge">no</text>
 
-      <rect x="276" y="298" width="286" height="52" class="box-tint"/>
-      <text x="419" y="320" text-anchor="middle" class="small-bold">Fallback: Native Vector StampSeal</text>
-      <text x="419" y="337" text-anchor="middle" class="small">drawVerifiedSeal() · dashed ring + stars</text>
-
-      <line x1="694" y1="256" x2="694" y2="283" class="arrow"/>
-      <line x1="786" y1="324" x2="831" y2="324" class="arrow"/>
-      <text x="808" y="317" text-anchor="middle" class="edge-txt">YES</text>
-      <line x1="602" y1="324" x2="563" y2="324" class="arrow"/>
-      <text x="582" y="317" text-anchor="middle" class="edge-txt">NO</text>
-
-      <!-- Verification Guarantee Bar -->
-      <rect x="28" y="392" width="1064" height="68" class="box"/>
-      <text x="48" y="416" class="small-bold">Why the Seal &amp; QR Strip Matter for Client Trust (100% Local, Zero Server Upload)</text>
-      <text x="48" y="434" class="small">1. Every report is generated inside the browser using <tspan font-family="Consolas,monospace">pdf-lib</tspan> and <tspan font-family="Consolas,monospace">docx</tspan> — client messages never leave the device to build a PDF.</text>
-      <text x="48" y="450" class="small">2. The Offline Record Check QR carries only <tspan font-family="Consolas,monospace">projectLabel + SHA-256 chainHead + state + amount</tspan> (zero PII), linking printed PDFs to the tamper-evident audit chain.</text>
-
-      
-    <line x1="28" y1="488" x2="1092" y2="488" stroke="#cccccc" stroke-width="1"/>
-    <text x="28" y="505" class="footer">Source: src/infra/document-adapters.ts, src/core/audit-chain.ts, src/core/ticket-export.ts, src/infra/qr-poster.ts</text>
-    <text x="1092" y="505" text-anchor="end" class="footer">Briefora · As-Built Technical Diagram</text>
-  
-    </svg>
+  <rect x="20" y="268" width="980" height="42" class="box"/>
+  <text x="510" y="293" text-anchor="middle" class="t-sub">Offline Record Check QR encodes zero PII: projectLabel + SHA-256 chainHead + state + amount. Every PDF &amp; DOCX is built locally in the browser.</text>
+</svg>

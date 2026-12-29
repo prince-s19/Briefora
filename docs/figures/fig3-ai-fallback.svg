@@ -1,143 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="610" viewBox="0 0 1120 610">
-    
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#0a0a0a"/>
-    </marker>
-    <style>
-  svg { font-family: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: #ffffff; }
-  .title { font-size: 18px; font-weight: 700; fill: #0a0a0a; letter-spacing: -0.01em; }
-  .subtitle { font-size: 11px; font-weight: 500; fill: #4a4a4a; }
-  .badge { font-size: 10px; font-weight: 700; fill: #0a0a0a; letter-spacing: 0.08em; }
-  .box { fill: #ffffff; stroke: #0a0a0a; stroke-width: 1.5; }
-  .box-dash { fill: #fafafa; stroke: #0a0a0a; stroke-width: 1.4; stroke-dasharray: 6 4; }
-  .box-dark { fill: #0a0a0a; stroke: #0a0a0a; stroke-width: 1.5; }
-  .box-tint { fill: #f3f3f3; stroke: #0a0a0a; stroke-width: 1.4; }
-  .diamond { fill: #ffffff; stroke: #0a0a0a; stroke-width: 1.5; }
-  .label { font-size: 11.5px; font-weight: 600; fill: #0a0a0a; }
-  .label-inv { font-size: 11.5px; font-weight: 700; fill: #ffffff; }
-  .small { font-size: 9.8px; font-weight: 400; fill: #333333; }
-  .small-bold { font-size: 9.8px; font-weight: 700; fill: #0a0a0a; }
-  .mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; font-size: 9.2px; fill: #1a1a1a; }
-  .arrow { fill: none; stroke: #0a0a0a; stroke-width: 1.4; marker-end: url(#arr); }
-  .arrow-dash { fill: none; stroke: #0a0a0a; stroke-width: 1.25; stroke-dasharray: 5 4; marker-end: url(#arr); }
-  .edge-txt { font-size: 9.2px; font-weight: 600; fill: #0a0a0a; }
-  .zone-title { font-size: 10px; font-weight: 700; fill: #0a0a0a; letter-spacing: 0.06em; }
-  .footer { font-size: 9px; fill: #555555; }
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 500" width="1020" height="500"><defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000"/>
+  </marker>
+  <style>
+  svg { font-family: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif; background: #ffffff; }
+  .box { fill: #ffffff; stroke: #000000; stroke-width: 1.4; }
+  .box-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.3; stroke-dasharray: 5 3.5; }
+  .zone { fill: #ffffff; stroke: #000000; stroke-width: 1.5; }
+  .zone-dash { fill: #ffffff; stroke: #000000; stroke-width: 1.3; stroke-dasharray: 5 4; }
+  .hdr-bar { fill: #000000; }
+  .dia { fill: #ffffff; stroke: #000000; stroke-width: 1.4; }
+  .t-zone { font-size: 10.5px; font-weight: 700; fill: #000000; letter-spacing: 0.03em; }
+  .t-sub { font-size: 9.2px; font-weight: 400; fill: #222222; }
+  .t-bold { font-size: 10.2px; font-weight: 700; fill: #000000; }
+  .t-inv { font-size: 10.2px; font-weight: 700; fill: #ffffff; }
+  .t-body { font-size: 9.2px; font-weight: 400; fill: #000000; }
+  .t-edge { font-size: 8.8px; font-weight: 600; fill: #000000; }
+  .t-note { font-size: 9px; font-style: italic; fill: #222222; }
+  .t-mono { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.5px; fill: #000000; }
+  .arr { fill: none; stroke: #000000; stroke-width: 1.3; marker-end: url(#ar); }
+  .arr-dash { fill: none; stroke: #000000; stroke-width: 1.2; stroke-dasharray: 4 3; marker-end: url(#ar); }
 </style>
-  </defs>
+</defs>
+  <rect width="1020" height="500" fill="#fff"/>
+  <!-- Panel A -->
+  <rect x="20" y="18" width="480" height="464" class="zone"/>
+  <text x="34" y="38" class="t-zone">A · ANALYSIS (generation) — POST /api/ai</text>
 
-    
-    <rect x="0" y="0" width="1120" height="100%" fill="#ffffff"/>
-    <line x1="28" y1="68" x2="1092" y2="68" stroke="#0a0a0a" stroke-width="1.5"/>
-    <rect x="28" y="18" width="76" height="20" fill="#ffffff" stroke="#0a0a0a" stroke-width="1.3"/>
-    <text x="66" y="31.5" text-anchor="middle" class="badge">AS-BUILT</text>
-    <text x="116" y="32" class="title">Fig. A3 — AI Call Order & Confidence Scoring Fallback</text>
-    <text x="28" y="56" class="subtitle">One attempt per AI provider · Schema validated · Circuit breaker on confidence scorer · Safe local degradation</text>
-  
+  <polygon points="150,58 370,58 350,104 130,104" class="box"/>
+  <text x="250" y="79" text-anchor="middle" class="t-bold">Masked request text</text>
+  <text x="250" y="93" text-anchor="middle" class="t-sub">review ≤20k · scope/reply ≤5k · 40 KB cap</text>
 
-    <!-- LEFT SWIMLANE: /api/ai -->
-    <rect x="28" y="88" width="520" height="466" class="box-dash"/>
-    <rect x="40" y="79" width="230" height="18" fill="#ffffff"/>
-    <text x="46" y="92" class="zone-title">LANE A: POST /api/ai (TASK PROXY)</text>
+  <rect x="128" y="128" width="244" height="48" class="box"/>
+  <text x="250" y="149" text-anchor="middle" class="t-bold">1. Gemini (primary)</text>
+  <text x="250" y="164" text-anchor="middle" class="t-sub">gemini-3-flash-preview · 1 attempt · 9 s timeout</text>
 
-    <rect x="138" y="108" width="300" height="44" class="box"/>
-    <text x="288" y="127" text-anchor="middle" class="label">Masked Request + Task Type</text>
-    <text x="288" y="143" text-anchor="middle" class="small">review (≤20k chars) · scope / reply (≤5k) · 40 KB cap</text>
+  <polygon points="250,196 340,228 250,260 160,228" class="dia"/>
+  <text x="250" y="225" text-anchor="middle" class="t-bold">Passes Zod</text>
+  <text x="250" y="238" text-anchor="middle" class="t-bold">schema?</text>
 
-    <rect x="163" y="174" width="250" height="44" class="box"/>
-    <text x="288" y="193" text-anchor="middle" class="small-bold">1. Primary: Google Gemini</text>
-    <text x="288" y="209" text-anchor="middle" class="mono">gemini-3-flash-preview</text>
+  <rect x="128" y="286" width="244" height="48" class="box"/>
+  <text x="250" y="307" text-anchor="middle" class="t-bold">2. Groq (fallback)</text>
+  <text x="250" y="322" text-anchor="middle" class="t-sub">openai/gpt-oss-120b · 1 attempt · 9 s timeout</text>
 
-    <polygon points="288,236 378,270 288,304 198,270" class="diamond"/>
-    <text x="288" y="266" text-anchor="middle" class="small-bold">HTTP 200 &amp;</text>
-    <text x="288" y="280" text-anchor="middle" class="small-bold">Zod valid?</text>
+  <polygon points="250,352 340,384 250,416 160,384" class="dia"/>
+  <text x="250" y="381" text-anchor="middle" class="t-bold">Passes Zod</text>
+  <text x="250" y="394" text-anchor="middle" class="t-bold">schema?</text>
 
-    <rect x="163" y="328" width="250" height="44" class="box"/>
-    <text x="288" y="347" text-anchor="middle" class="small-bold">2. Fallback: Groq</text>
-    <text x="288" y="363" text-anchor="middle" class="mono">openai/gpt-oss-120b</text>
+  <rect x="34" y="424" width="222" height="46" class="box-dash"/>
+  <text x="145" y="443" text-anchor="middle" class="t-bold">3. Rule-only engine (browser)</text>
+  <text x="145" y="458" text-anchor="middle" class="t-sub">Banner shown · zero network required</text>
 
-    <polygon points="288,390 378,424 288,458 198,424" class="diamond"/>
-    <text x="288" y="420" text-anchor="middle" class="small-bold">HTTP 200 &amp;</text>
-    <text x="288" y="434" text-anchor="middle" class="small-bold">Zod valid?</text>
+  <rect x="274" y="424" width="212" height="46" class="box"/>
+  <text x="380" y="443" text-anchor="middle" class="t-bold">Verified on device</text>
+  <text x="380" y="458" text-anchor="middle" class="t-sub">Quote-or-Drop · never upgrades</text>
 
-    <rect x="138" y="484" width="300" height="48" class="box-dark"/>
-    <text x="288" y="505" text-anchor="middle" class="label-inv">3. Browser Rule-Only Engine</text>
-    <text x="288" y="522" text-anchor="middle" style="font-size:9.6px;fill:#e5e5e5;">Explicit notice shown · Zero AI dependency</text>
+  <line x1="250" y1="104" x2="250" y2="127" class="arr"/>
+  <line x1="250" y1="176" x2="250" y2="195" class="arr"/>
+  <line x1="250" y1="260" x2="250" y2="285" class="arr"/>
+  <text x="262" y="276" class="t-edge">no / error</text>
+  <path d="M 340,228 L 444,228 L 444,423" class="arr"/>
+  <text x="415" y="221" class="t-edge">yes</text>
+  <line x1="250" y1="334" x2="250" y2="351" class="arr"/>
+  <path d="M 160,384 L 145,384 L 145,423" class="arr"/>
+  <text x="120" y="377" class="t-edge">no / error</text>
+  <path d="M 340,384 L 380,384 L 380,423" class="arr"/>
+  <text x="360" y="377" class="t-edge">yes</text>
 
-    <!-- Return box -->
-    <rect x="424" y="248" width="108" height="196" class="box-tint"/>
-    <text x="478" y="316" text-anchor="middle" class="small-bold">Re-verify</text>
-    <text x="478" y="332" text-anchor="middle" class="small-bold">on Device</text>
-    <text x="478" y="352" text-anchor="middle" class="small">Quote-or-</text>
-    <text x="478" y="366" text-anchor="middle" class="small">Drop Verifier</text>
-    <text x="478" y="384" text-anchor="middle" class="small">(never upgrades)</text>
+  <!-- Panel B -->
+  <rect x="520" y="18" width="480" height="464" class="zone"/>
+  <text x="534" y="38" class="t-zone">B · CONFIDENCE SCORING — POST /api/confidence</text>
 
-    <line x1="288" y1="152" x2="288" y2="173" class="arrow"/>
-    <line x1="288" y1="218" x2="288" y2="235" class="arrow"/>
-    <line x1="378" y1="270" x2="423" y2="270" class="arrow"/>
-    <text x="400" y="263" text-anchor="middle" class="edge-txt">YES</text>
-    <line x1="288" y1="304" x2="288" y2="327" class="arrow"/>
-    <text x="303" y="319" class="edge-txt">NO</text>
-    <line x1="288" y1="372" x2="288" y2="389" class="arrow"/>
-    <line x1="378" y1="424" x2="423" y2="424" class="arrow"/>
-    <text x="400" y="417" text-anchor="middle" class="edge-txt">YES</text>
-    <line x1="288" y1="458" x2="288" y2="483" class="arrow"/>
-    <text x="303" y="474" class="edge-txt">NO</text>
+  <polygon points="642,58 882,58 862,104 622,104" class="box"/>
+  <text x="752" y="79" text-anchor="middle" class="t-bold">Point + quote + context (≤1,600 chars)</text>
+  <text x="752" y="93" text-anchor="middle" class="t-sub">4.5 s timeout · 3-fail / 30 s circuit breaker</text>
 
-    <!-- RIGHT SWIMLANE: /api/confidence -->
-    <rect x="572" y="88" width="520" height="466" class="box-dash"/>
-    <rect x="584" y="79" width="290" height="18" fill="#ffffff"/>
-    <text x="590" y="92" class="zone-title">LANE B: POST /api/confidence (SCORER)</text>
+  <rect x="615" y="128" width="274" height="48" class="box"/>
+  <text x="752" y="149" text-anchor="middle" class="t-bold">1. Laya Studio (primary)</text>
+  <text x="752" y="164" text-anchor="middle" class="t-mono">api.laya.studio/v1/systemone (jev-latest)</text>
 
-    <rect x="652" y="108" width="330" height="44" class="box"/>
-    <text x="817" y="127" text-anchor="middle" class="label">Claim + Quote + Context (≤1,600 chars)</text>
-    <text x="817" y="143" text-anchor="middle" class="small">Circuit breaker: 3 failures → 30s open · 4.5s timeout</text>
+  <rect x="615" y="198" width="274" height="48" class="box-dash"/>
+  <text x="752" y="219" text-anchor="middle" class="t-bold">2. OpenRouter Decisions API (fallback)</text>
+  <text x="752" y="234" text-anchor="middle" class="t-mono">typesafe/jev-1.13</text>
 
-    <rect x="677" y="174" width="280" height="44" class="box"/>
-    <text x="817" y="193" text-anchor="middle" class="small-bold">1. Primary: Laya Studio</text>
-    <text x="817" y="209" text-anchor="middle" class="mono">api.laya.studio/v1/systemone (jev-latest)</text>
+  <rect x="615" y="268" width="274" height="36" class="box-dash"/>
+  <text x="752" y="290" text-anchor="middle" class="t-body">3. Legacy Jev (only if JEV_API_URL set)</text>
 
-    <rect x="677" y="236" width="280" height="44" class="box"/>
-    <text x="817" y="255" text-anchor="middle" class="small-bold">2. Fallback: OpenRouter Decisions API</text>
-    <text x="817" y="271" text-anchor="middle" class="mono">openrouter.ai/api/v1/decisions (typesafe/jev-1.13)</text>
+  <polygon points="752,324 850,358 752,392 654,358" class="dia"/>
+  <text x="752" y="355" text-anchor="middle" class="t-bold">Valid score</text>
+  <text x="752" y="368" text-anchor="middle" class="t-bold">0.00 – 1.00?</text>
 
-    <rect x="677" y="298" width="280" height="36" class="box-tint"/>
-    <text x="817" y="320" text-anchor="middle" class="small">3. Legacy Jev (if JEV_API_URL set)</text>
+  <rect x="536" y="416" width="278" height="54" class="box"/>
+  <text x="675" y="435" text-anchor="middle" class="t-bold">Confidence gate (uncalibrated defaults*)</text>
+  <text x="675" y="449" text-anchor="middle" class="t-sub">≥0.80 Applied · 0.50–0.79 Quick check</text>
+  <text x="675" y="462" text-anchor="middle" class="t-sub">&lt;0.50 Manual decision (blocks brief)</text>
 
-    <polygon points="817,354 912,388 817,422 722,388" class="diamond"/>
-    <text x="817" y="384" text-anchor="middle" class="small-bold">Valid score</text>
-    <text x="817" y="398" text-anchor="middle" class="small-bold">0.00 – 1.00?</text>
+  <rect x="830" y="416" width="154" height="54" class="box-dash"/>
+  <text x="907" y="438" text-anchor="middle" class="t-bold">Unscored</text>
+  <text x="907" y="454" text-anchor="middle" class="t-sub">Local verification only</text>
 
-    <!-- Threshold outcomes -->
-    <rect x="592" y="452" width="144" height="80" class="box"/>
-    <text x="664" y="476" text-anchor="middle" class="small-bold">≥ 0.80 High</text>
-    <text x="664" y="494" text-anchor="middle" class="small">Normal review</text>
-    <text x="664" y="510" text-anchor="middle" class="small">(uncalibrated*)</text>
-
-    <rect x="748" y="452" width="138" height="80" class="box"/>
-    <text x="817" y="476" text-anchor="middle" class="small-bold">0.50 – 0.79 Mid</text>
-    <text x="817" y="494" text-anchor="middle" class="small">Flag for check</text>
-    <text x="817" y="510" text-anchor="middle" class="small">(uncalibrated*)</text>
-
-    <rect x="898" y="452" width="174" height="80" class="box-dark"/>
-    <text x="985" y="474" text-anchor="middle" class="label-inv">&lt; 0.50 or Unscored</text>
-    <text x="985" y="493" text-anchor="middle" style="font-size:9.6px;fill:#e5e5e5;">Blocks auto-apply</text>
-    <text x="985" y="510" text-anchor="middle" style="font-size:9.6px;fill:#e5e5e5;">Local rule checks stand</text>
-
-    <line x1="817" y1="152" x2="817" y2="173" class="arrow"/>
-    <line x1="817" y1="218" x2="817" y2="235" class="arrow-dash"/>
-    <text x="860" y="230" class="edge-txt">on error</text>
-    <line x1="817" y1="280" x2="817" y2="297" class="arrow-dash"/>
-    <line x1="817" y1="334" x2="817" y2="353" class="arrow"/>
-    <path d="M 722,388 L 664,388 L 664,451" class="arrow"/>
-    <line x1="817" y1="422" x2="817" y2="451" class="arrow"/>
-    <path d="M 912,388 L 985,388 L 985,451" class="arrow"/>
-    <text x="954" y="381" class="edge-txt">NO / low</text>
-
-    
-    <line x1="28" y1="578" x2="1092" y2="578" stroke="#cccccc" stroke-width="1"/>
-    <text x="28" y="595" class="footer">Source: api/ai.ts, api/confidence.ts, api/health.ts · Live-verified: OpenRouter fallback returned 200 OK (score 0.98) · *Thresholds pending dual human calibration</text>
-    <text x="1092" y="595" text-anchor="end" class="footer">Briefora · As-Built Technical Diagram</text>
-  
-  </svg>
+  <line x1="752" y1="104" x2="752" y2="127" class="arr"/>
+  <line x1="752" y1="176" x2="752" y2="197" class="arr-dash"/>
+  <text x="795" y="191" class="t-edge">on error</text>
+  <line x1="752" y1="246" x2="752" y2="267" class="arr-dash"/>
+  <line x1="752" y1="304" x2="752" y2="323" class="arr"/>
+  <path d="M 654,358 L 620,358 L 620,415" class="arr"/>
+  <text x="633" y="351" class="t-edge">yes</text>
+  <path d="M 850,358 L 907,358 L 907,415" class="arr"/>
+  <text x="880" y="351" class="t-edge">no / open</text>
+</svg>
