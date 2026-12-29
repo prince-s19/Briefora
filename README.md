@@ -21,59 +21,59 @@ Every **Confirmed** point must prove itself with a verified quote from the origi
 
 ## Live Product Showcase
 
-All screenshots below were captured at **2× Retina resolution** from the live production app at [usebriefora.vercel.app](https://usebriefora.vercel.app/).
+All screenshots below are captured at **2× Retina resolution** from [usebriefora.vercel.app](https://usebriefora.vercel.app/) using a real sample client request (_Arun Bakery Website_).
 
 ### Landing Page (Desktop)
 
-![Briefora Landing Desktop](./docs/round3-submission/screenshots/01-landing-desktop.png)
+![Briefora Landing Desktop](./docs/screenshots/landing-desktop.png)
 
-### Independent Chat Workspace (Redesigned Composer + Edge Lighting)
+### Independent Chat Workspace
 
-Start analyzing immediately with **no project required and no login**. Move or copy any chat into an encrypted project anytime.
+Start analyzing immediately with **no project required and no login**. Personal details are masked on device before any optional AI call, and any chat can be copied into an encrypted project anytime.
 
-![Independent Chat Desktop](./docs/round3-submission/screenshots/03-chat-independent-desktop.png)
+![Independent Chat Desktop](./docs/screenshots/chat-desktop.png)
 
-### Analyzed Output (Quote-or-Drop Verification)
+### Working Example — Analyzed Request (Quote-or-Drop)
 
-![Analyzed Chat Desktop](./docs/round3-submission/screenshots/04-chat-analyzed-desktop.png)
+![Analyzed Chat Desktop](./docs/screenshots/chat-analyzed-desktop.png)
 
-### Project Home Dashboard (Strict Local Encryption)
+### Project Home Dashboard (Encrypted Local Workspace)
 
-Each project runs inside its own isolated `AES-256-GCM` encryption boundary with a **TabList + StatusDot** workflow bar.
+Every project uses its own non-extractable `AES-256-GCM` encryption key with a **TabList + StatusDot** workflow bar.
 
-![Project Home Desktop](./docs/round3-submission/screenshots/07-project-home-desktop.png)
+![Project Home Desktop](./docs/screenshots/project-home-desktop.png)
 
 ### Quote-or-Drop Review & Editable Brief
 
-|                             Quote-or-Drop Review                              |                          Editable Brief & Exports                           |
-| :---------------------------------------------------------------------------: | :-------------------------------------------------------------------------: |
-| ![Review Desktop](./docs/round3-submission/screenshots/08-review-desktop.png) | ![Brief Desktop](./docs/round3-submission/screenshots/09-brief-desktop.png) |
+|                   Quote-or-Drop Review                   |                Editable Brief & Exports                |
+| :------------------------------------------------------: | :----------------------------------------------------: |
+| ![Review Desktop](./docs/screenshots/review-desktop.png) | ![Brief Desktop](./docs/screenshots/brief-desktop.png) |
 
-### Governed Change Orders & Zero-Server Client Link (`#q=`)
+### Scope Changes, Change Orders & Zero-Server Client Link (`#q=`)
 
-Client Link lives strictly inside each project menu. Questions travel after `#` in the URL fragment — zero server storage.
+Client Link lives strictly inside each project menu. Questions are compressed into the URL `#q=` fragment — zero server storage.
 
-|                          Scope Changes & Change Orders                          |                                 Client Link & QR Poster                                 |
-| :-----------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------: |
-| ![Changes Desktop](./docs/round3-submission/screenshots/10-changes-desktop.png) | ![Client Link Desktop](./docs/round3-submission/screenshots/11-client-link-desktop.png) |
+|               Scope Changes & Change Orders                |                      Client Link & QR Poster                       |
+| :--------------------------------------------------------: | :----------------------------------------------------------------: |
+| ![Changes Desktop](./docs/screenshots/changes-desktop.png) | ![Client Link Desktop](./docs/screenshots/client-link-desktop.png) |
 
 ### Chat History, All Projects, Share/Import & Settings
 
-|                                   Chat History                                    |                                 All Projects                                  |
-| :-------------------------------------------------------------------------------: | :---------------------------------------------------------------------------: |
-| ![Chat History](./docs/round3-submission/screenshots/05-chat-history-desktop.png) | ![All Projects](./docs/round3-submission/screenshots/06-projects-desktop.png) |
+|                         Chat History                         |                       All Projects                       |
+| :----------------------------------------------------------: | :------------------------------------------------------: |
+| ![Chat History](./docs/screenshots/chat-history-desktop.png) | ![All Projects](./docs/screenshots/projects-desktop.png) |
 
-|                             Share & Import (`#share=`)                              |                             Settings & Themes                             |
-| :---------------------------------------------------------------------------------: | :-----------------------------------------------------------------------: |
-| ![Share & Import](./docs/round3-submission/screenshots/12-share-import-desktop.png) | ![Settings](./docs/round3-submission/screenshots/13-settings-desktop.png) |
+|                   Share & Import (`#share=`)                   |                  Settings & Themes                   |
+| :------------------------------------------------------------: | :--------------------------------------------------: |
+| ![Share & Import](./docs/screenshots/share-import-desktop.png) | ![Settings](./docs/screenshots/settings-desktop.png) |
 
 ### Responsive Layouts — Phone & Tablet
 
-Floating pill navigation is **phone-only** (`< 640px`, `≥ 44×44px` hit targets with visible short labels). Tablet (`640–1024px`) uses the clean collapsible sidebar with zero bottom pill clutter.
+Floating pill navigation is **phone-only** (`< 640px`, `≥ 44×44px` hit targets with visible labels). Tablet (`640–1024px`) uses the clean collapsible sidebar with zero bottom pill clutter.
 
-|                           Phone Landing (`390×844`)                           |                         Phone Chat (`390×844`)                          |                        Tablet Chat (`820×1180`)                         |
-| :---------------------------------------------------------------------------: | :---------------------------------------------------------------------: | :---------------------------------------------------------------------: |
-| ![Landing Mobile](./docs/round3-submission/screenshots/02-landing-mobile.png) | ![Chat Mobile](./docs/round3-submission/screenshots/14-chat-mobile.png) | ![Chat Tablet](./docs/round3-submission/screenshots/15-chat-tablet.png) |
+|                Phone Landing (`390×844`)                 |               Phone Chat (`390×844`)               |              Tablet Chat (`820×1180`)              |
+| :------------------------------------------------------: | :------------------------------------------------: | :------------------------------------------------: |
+| ![Landing Mobile](./docs/screenshots/landing-mobile.png) | ![Chat Mobile](./docs/screenshots/chat-mobile.png) | ![Chat Tablet](./docs/screenshots/chat-tablet.png) |
 
 ---
 
@@ -91,67 +91,51 @@ Freelance quotes break down when vague phrases (_"make it modern and quick"_), m
 
 ---
 
-## As-Built Diagrams (Generated from Code)
+## Key Capabilities
 
-All Round 3 as-built diagrams are stored in [`docs/round3-submission/figures/`](./docs/round3-submission/figures/) as crisp SVG + 2× PNG pairs generated directly from the live codebase. Original binding blueprint figures remain in [`Docs-references/blueprint-figures/`](./Docs-references/blueprint-figures/).
-
-### Fig. A1 — System Architecture & Privacy Boundary (AS-BUILT)
-
-![As-Built Architecture](./docs/round3-submission/figures/as-built-fig1-architecture.png)
-
-### Fig. A2 — End-to-End User Workflow (AS-BUILT)
-
-![As-Built Workflow](./docs/round3-submission/figures/as-built-fig2-workflow.png)
-
-### Fig. A3 — AI Call Order & Confidence Scoring Fallback (AS-BUILT)
-
-![As-Built AI Fallback](./docs/round3-submission/figures/as-built-fig3-ai-fallback.png)
-
-### Fig. A4 — Encrypted Local Data Model (AS-BUILT)
-
-![As-Built Data Model](./docs/round3-submission/figures/as-built-fig4-data-model.png)
-
-### Fig. A5 — Governed Change-Order Lifecycle: 7-State FSM (AS-BUILT)
-
-Exact implemented states from `src/core/change-order-fsm.ts`: `draft`, `pending_approval`, `approved`, `sent_to_client`, `accepted`, `rejected`, `withdrawn`.
-
-![As-Built Change-Order FSM](./docs/round3-submission/figures/as-built-fig5-change-order-fsm.png)
-
-### Fig. A6 — 5-Step Scope Agent Run & Replay (AS-BUILT)
-
-![As-Built Scope Agent](./docs/round3-submission/figures/as-built-fig6-scope-agent.png)
+- **Governed Change Orders:** 7-state finite state machine (`draft`, `pending_approval`, `approved`, `sent_to_client`, `accepted`, `rejected`, `withdrawn`), optional two-person approval above limit, SHA-256 approved-text hash, append-only hash-chained audit trail, and Evidence Pack PDF/DOCX exports.
+- **Bounded 5-Step Scope Agent:** Deterministic `intake → extraction → verifier → risk → pricing` pipeline with explicit per-step tool allowlists, hard 6-call budget, zero outbound client-send tools, SHA-256 input hashes, and deterministic `replayScopeRun()`.
+- **Multi-Channel Intake & Ticket Exports:** Supports Paste, Voice dictation, WhatsApp `.txt`, `.txt`, PDF (`pdfjs-dist`), DOCX (`mammoth`), Slack JSON, and Email `.eml`/`.mbox`. Exports Project Brief PDF/DOCX, Evidence Pack PDF/DOCX, Change Order PDF, Markdown, WhatsApp text, and Ticket Pack (JSON Schema v1 + Jira CSV).
+- **Holographic Verification Seals & QR Strips:** Generated PDFs and QR posters embed Briefora's holographic verification seal (with native vector `StampSeal` fallback), embedded `NotoSansTamil` / `NotoSansDevanagari` fonts, and framed zero-PII QR verification strips linking printed documents to the SHA-256 `chainHead`.
+- **Zero-Server Client Clarification Links (`#q=`):** Compresses up to 20 ranked questions into a compact v2 `#q=` URL fragment via `lz-string`. Clients answer in a standalone white wizard with zero server calls and copy back a Reply Code that the freelancer applies manually.
 
 ---
 
-## Round 3 — Three Promised Improvements (Delivered)
+## As-Built Diagrams
 
-| Improvement                             | Function IDs        | Delivered Capabilities                                                                                                                                                                                                             |
-| :-------------------------------------- | :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **I-1: Governed Change Orders**         | `F28`, `F29`, `F30` | 7-state FSM (`draft → pending_approval → approved → sent_to_client → accepted / rejected / withdrawn`), two-person approval above limit, SHA-256 approved-text hash, append-only hash-chained audit trail, Evidence Pack PDF/DOCX. |
-| **I-2: Bounded Scope Agent**            | `F31`, `F32`        | Deterministic 5-step run (`intake → extraction → verifier → risk → pricing`), explicit per-step tool allowlist, hard 6-call tool budget, zero outbound-send tools, full trace with SHA-256 input hashes, `replayScopeRun()`.       |
-| **I-3: Multi-Channel Intake & Exports** | `F33`, `F34`        | Slack JSON + Email `.eml`/`.mbox` adapters alongside Paste, Voice, WhatsApp `.txt`, PDF, DOCX; Ticket Pack export (JSON Schema v1 + Jira CSV); embedded Unicode fonts (`NotoSansTamil`, `NotoSansDevanagari`) in PDFs.             |
+Generated directly from the codebase into [`docs/figures/`](./docs/figures/) (SVG + 2× PNG pairs).
 
----
+### Fig. A1 — System Architecture & Privacy Boundary
 
-## Verified Production & Test Status
+![As-Built Architecture](./docs/figures/fig1-architecture.png)
 
-| Check                             | Status                                                                                                                                                     |
-| :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Production deploy**             | Live at [usebriefora.vercel.app](https://usebriefora.vercel.app/) — no login required                                                                      |
-| **Rate limiter (`/api/health`)**  | `"rateLimiter": "shared"` — Upstash Redis via Vercel Native Integration (`upstash-kv-coffee-battery`, free plan)                                           |
-| **Confidence scorer**             | Laya Studio primary (`jev-latest`) → OpenRouter Decisions API fallback (`typesafe/jev-1.13`, verified live `200 OK`, score `0.98`) → legacy Jev → Unscored |
-| **GitHub Actions CI**             | `CI / verify` green · `CI / lighthouse` green · Vercel Deployment green                                                                                    |
-| **Multilingual gold set**         | 150/150 samples passed · **0 unverified `Confirmed` claims** (`en`, `ta`, `tanglish`, `hi`, `hinglish`)                                                    |
-| **Playwright E2E**                | 24/24 passed across `desktop-chromium` and `mobile-chromium`                                                                                               |
-| **Client secret scan**            | 0 secrets found in production bundle (`npm run check:secrets`)                                                                                             |
-| **Initial bundle size (gzipped)** | `~702.9 KB` gzipped (down ~15% from `825.2 KB` in Round 2; vs. `250 KB` blueprint target — heavy parsers/exporters lazy-loaded)                            |
+### Fig. A2 — End-to-End User Workflow
 
-### Honest Disclosures
+![As-Built Workflow](./docs/figures/fig2-workflow.png)
 
-- **UI Language (`Q-009`):** Interface copy is intentionally **English-first** by product-owner decision (29 Dec 2026). Client request analysis, lexicons, and Unicode PDF rendering fully support **English, Tamil, Tanglish, Hindi, and Hinglish**.
-- **Confidence Thresholds:** The `0.80` / `0.50` thresholds remain uncalibrated defaults until dual human-labelled calibration completes (`thresholdsCalibrated: false` on `/api/health`).
-- **Physical Device Testing:** Verified internally by the team on phones across dictation, soft keyboard, and pill nav safe area. Not claimed as an independent external user study.
-- **Cloud Sync (`F27`):** Intentionally out of scope; cross-device transfer uses zero-server `#share=` encrypted bundles.
+### Fig. A3 — AI Call Order & Confidence Scoring Fallback
+
+![As-Built AI Fallback](./docs/figures/fig3-ai-fallback.png)
+
+### Fig. A4 — Encrypted Local Data Model
+
+![As-Built Data Model](./docs/figures/fig4-data-model.png)
+
+### Fig. A5 — Governed Change-Order Lifecycle (7-State FSM)
+
+![As-Built Change-Order FSM](./docs/figures/fig5-change-order-fsm.png)
+
+### Fig. A6 — 5-Step Scope Agent Run & Deterministic Replay
+
+![As-Built Scope Agent](./docs/figures/fig6-scope-agent.png)
+
+### Fig. A7 — Zero-Server Client Clarification Link (`#q=`) & Reply Flow
+
+![As-Built Client Link Flow](./docs/figures/fig7-client-link-flow.png)
+
+### Fig. A8 — Report Generation, Holographic Verification Seal & QR Strip
+
+![As-Built Report & Seal Flow](./docs/figures/fig8-report-hologram-flow.png)
 
 ---
 
@@ -169,7 +153,7 @@ Exact implemented states from `src/core/change-order-fsm.ts`: `draft`, `pending_
 
 ---
 
-## Local Setup (Clone & Run)
+## Local Setup
 
 ```bash
 git clone https://github.com/prince-s19/Briefora.git
@@ -209,21 +193,19 @@ All edge proxy logs record **metadata only** (`endpoint`, `method`, `status`, `d
 
 ---
 
-## Submission Package & Documentation
+## Documentation
 
-- **Round 3 Submission Report (PDF):** [`reports/Briefora_Round3_Submission_Report.pdf`](./reports/Briefora_Round3_Submission_Report.pdf)
-- **Round 3 Screenshots Folder:** [`docs/round3-submission/screenshots/`](./docs/round3-submission/screenshots/)
-- **Round 3 As-Built Diagrams Folder:** [`docs/round3-submission/figures/`](./docs/round3-submission/figures/)
-- **Operating Manual:** [`AGENTS.md`](./AGENTS.md)
-- **Decisions & Dependency Log:** [`docs/decisions.md`](./docs/decisions.md)
-- **Open / Resolved Questions:** [`ASK_USER.md`](./ASK_USER.md)
-- **Stage 2 Governed Plan:** [`docs/plans/stage2-plan.md`](./docs/plans/stage2-plan.md)
+- Operating manual: [`AGENTS.md`](./AGENTS.md)
+- Decisions & dependencies: [`docs/decisions.md`](./docs/decisions.md)
+- Open / resolved questions: [`ASK_USER.md`](./ASK_USER.md)
+- As-built diagrams: [`docs/figures/`](./docs/figures/)
+- Screenshots: [`docs/screenshots/`](./docs/screenshots/)
+- Environment template: [`.env.example`](./.env.example)
 
 ---
 
 <div align="center">
 
-Built by **Team ZeroBug** — Prince S · Hanny Kumar · Matheswaran M · Sudhakar R  
-CodeWarriors India 2026 · Round 3 Submission
+Crafted with ♥ by [**Prince & Team**](https://buildbyprince.framer.website/)
 
 </div>

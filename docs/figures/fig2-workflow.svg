@@ -127,6 +127,6 @@
     
     <line x1="28" y1="488" x2="1092" y2="488" stroke="#cccccc" stroke-width="1"/>
     <text x="28" y="505" class="footer">Source: src/core/intake/request-guard.ts, src/services/analysis.ts, src/ui/App.tsx, src/core/change-order-fsm.ts</text>
-    <text x="1092" y="505" text-anchor="end" class="footer">Briefora · Round 3 As-Built Diagram · Team ZeroBug</text>
+    <text x="1092" y="505" text-anchor="end" class="footer">Briefora · As-Built Technical Diagram</text>
   
   </svg>

@@ -138,6 +138,6 @@
     
     <line x1="28" y1="578" x2="1092" y2="578" stroke="#cccccc" stroke-width="1"/>
     <text x="28" y="595" class="footer">Source: api/ai.ts, api/confidence.ts, api/health.ts · Live-verified: OpenRouter fallback returned 200 OK (score 0.98) · *Thresholds pending dual human calibration</text>
-    <text x="1092" y="595" text-anchor="end" class="footer">Briefora · Round 3 As-Built Diagram · Team ZeroBug</text>
+    <text x="1092" y="595" text-anchor="end" class="footer">Briefora · As-Built Technical Diagram</text>
   
   </svg>

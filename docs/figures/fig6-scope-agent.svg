@@ -114,6 +114,6 @@
     
     <line x1="28" y1="458" x2="1092" y2="458" stroke="#cccccc" stroke-width="1"/>
     <text x="28" y="475" class="footer">Source: src/core/scope-agent.ts, src/core/scope-policy.ts · Pure TypeScript (no DOM, no network, no storage)</text>
-    <text x="1092" y="475" text-anchor="end" class="footer">Briefora · Round 3 As-Built Diagram · Team ZeroBug</text>
+    <text x="1092" y="475" text-anchor="end" class="footer">Briefora · As-Built Technical Diagram</text>
   
   </svg>

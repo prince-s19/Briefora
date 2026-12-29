@@ -164,6 +164,6 @@
     
     <line x1="28" y1="608" x2="1092" y2="608" stroke="#cccccc" stroke-width="1"/>
     <text x="28" y="625" class="footer">Source: api/ai.ts, api/confidence.ts, api/health.ts, src/infra/store.ts, src/infra/crypto.ts, src/core/</text>
-    <text x="1092" y="625" text-anchor="end" class="footer">Briefora · Round 3 As-Built Diagram · Team ZeroBug</text>
+    <text x="1092" y="625" text-anchor="end" class="footer">Briefora · As-Built Technical Diagram</text>
   
   </svg>
