@@ -26,6 +26,7 @@ import { copyTextToClipboard } from '@/services/runtime';
 import {
   exportShareBundle,
   importShareBundle,
+  SHARE_EXPORT_WARNING,
   type BrieforaStore,
   type DecryptedProject,
   type EncryptedPayload,
@@ -264,6 +265,7 @@ export function ShareImportScreen({
             <Banner
               status="warning"
               title="Anyone with the link and file can read this project."
+              description={SHARE_EXPORT_WARNING}
               collapsible={false}
             />
           </aside>
