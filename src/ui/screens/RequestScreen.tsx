@@ -1347,112 +1347,123 @@ const AUTO_DISMISS_ERROR_MS = 5000;
           active={!prefersReducedMotion && dictation.isListening}
           className="w-full"
         >
-          <ChatComposer
-            value={draft}
-            onChange={(nextDraft) => {
-              if (nextDraft.length > 0) {
-                preserveDraftAfterSubmitRef.current = false;
-              } else if (preserveDraftAfterSubmitRef.current) {
-                preserveDraftAfterSubmitRef.current = false;
-                return;
+          <div className="briefora-composer-shell">
+            <ChatComposer
+              value={draft}
+              onChange={(nextDraft) => {
+                if (nextDraft.length > 0) {
+                  preserveDraftAfterSubmitRef.current = false;
+                } else if (preserveDraftAfterSubmitRef.current) {
+                  preserveDraftAfterSubmitRef.current = false;
+                  return;
+                }
+                draftRef.current = nextDraft;
+                setDraft(nextDraft);
+              }}
+              onSubmit={(val) => {
+                if (!validateClientRequestText(val).isValidRequest) {
+                  preserveDraftAfterSubmitRef.current = true;
+                }
+                void handleSendMessage(val);
+              }}
+              onStop={handleStop}
+              isStopShown={isAnalyzing}
+              isDisabled={isParsingFile}
+              elevation="none"
+              placeholder={
+                dictation.isListening
+                  ? 'Listening… speak your client request'
+                  : 'Paste a client request, attach a file, or dictate…'
               }
-              draftRef.current = nextDraft;
-              setDraft(nextDraft);
-            }}
-            onSubmit={(val) => {
-              if (!validateClientRequestText(val).isValidRequest) {
-                preserveDraftAfterSubmitRef.current = true;
+              drawer={composerDrawer}
+              headerActions={
+                <HStack gap={1.5} vAlign="center">
+                  <Button
+                    label="Attach file (.txt, .pdf, .docx, .eml, .mbox, .json)"
+                    variant="ghost"
+                    size="sm"
+                    isIconOnly
+                    isDisabled={isAnalyzing || isParsingFile}
+                    icon={<Icon icon="upload" size="sm" />}
+                    tooltip="Attach .txt, .pdf, .docx, .eml, .mbox, or .json"
+                    onClick={() => {
+                      fileInputRef.current?.click();
+                    }}
+                  />
+                  <Button
+                    label="WhatsApp sender names"
+                    variant={isSenderFilterOpen ? 'secondary' : 'ghost'}
+                    size="sm"
+                    isIconOnly
+                    isDisabled={isAnalyzing || isParsingFile}
+                    icon={<Icon icon="funnel" size="sm" />}
+                    tooltip="Optional WhatsApp sender names"
+                    onClick={() => {
+                      setIsSenderFilterOpen((prev) => !prev);
+                      setIsDrawerCollapsed(false);
+                    }}
+                  />
+                </HStack>
               }
-              void handleSendMessage(val);
-            }}
-            onStop={handleStop}
-            isStopShown={isAnalyzing}
-            isDisabled={isParsingFile}
-            density="compact"
-            elevation="none"
-            placeholder={
-              dictation.isListening
-                ? 'Listening… speak your client request'
-                : 'Paste a client request, attach a file, or dictate…'
-            }
-            drawer={composerDrawer}
-            headerActions={
-              <HStack gap={1} vAlign="center">
-                <Button
-                  label="Attach file (.txt, .pdf, .docx, .eml, .mbox, .json)"
-                  variant="ghost"
-                  size="sm"
-                  isIconOnly
-                  isDisabled={isAnalyzing || isParsingFile}
-                  icon={<Icon icon="upload" size="sm" />}
-                  tooltip="Attach .txt, .pdf, .docx, .eml, .mbox, or .json"
-                  onClick={() => {
-                    fileInputRef.current?.click();
-                  }}
-                />
-                <Button
-                  label="WhatsApp sender names"
-                  variant={isSenderFilterOpen ? 'secondary' : 'ghost'}
-                  size="sm"
-                  isIconOnly
-                  isDisabled={isAnalyzing || isParsingFile}
-                  icon={<Icon icon="funnel" size="sm" />}
-                  tooltip="Optional WhatsApp sender names"
-                  onClick={() => {
-                    setIsSenderFilterOpen((prev) => !prev);
-                    setIsDrawerCollapsed(false);
-                  }}
-                />
-              </HStack>
-            }
-            headerContext={
-              <Text type="supporting" color="secondary" maxLines={1}>
-                {displayProjectName}
-              </Text>
-            }
-            footerActions={
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Button
-                  label={
-                    !isOnline ? 'Offline (rule-only)' : aiEnabled ? 'AI: On (masked)' : 'Rule-only'
+              headerContext={
+                <span className="briefora-composer-project-chip" title={displayProjectName}>
+                  {displayProjectName}
+                </span>
+              }
+              footerActions={
+                <button
+                  type="button"
+                  className={`briefora-composer-ai-pill${!isOnline ? ' is-offline' : aiEnabled ? ' is-on' : ' is-off'}`}
+                  aria-label={
+                    !isOnline
+                      ? 'Offline (rule-only mode)'
+                      : aiEnabled
+                        ? 'AI On (masked). Click to switch to rule-only.'
+                        : 'Rule-only mode. Click to enable masked AI.'
                   }
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={isOnline && aiEnabled ? 'check' : 'info'} size="sm" />}
                   onClick={() => {
                     onToggleAi(!aiEnabled);
                   }}
+                >
+                  <span className="briefora-composer-ai-dot" aria-hidden="true" />
+                  <span>
+                    {!isOnline
+                      ? 'Offline · Rule-only'
+                      : aiEnabled
+                        ? 'AI On · Masked'
+                        : 'Rule-only'}
+                  </span>
+                </button>
+              }
+              sendActions={
+                <ChatDictationButton
+                  dictation={dictation}
+                  size="md"
+                  isHiddenWhenUnsupported={false}
+                  label={
+                    !dictation.isSupported
+                      ? 'Voice dictation unavailable in this browser'
+                      : dictation.isListening
+                        ? 'Stop voice dictation'
+                        : 'Start voice dictation'
+                  }
                 />
-              </HStack>
-            }
-            sendActions={
-              <ChatDictationButton
-                dictation={dictation}
-                size="md"
-                isHiddenWhenUnsupported={false}
-                label={
-                  !dictation.isSupported
-                    ? 'Voice dictation unavailable in this browser'
-                    : dictation.isListening
-                      ? 'Stop voice dictation'
-                      : 'Start voice dictation'
-                }
-              />
-            }
-            sendButton={
-              <ChatSendButton
-                size="md"
-                isStopShown={isAnalyzing}
-                isDisabled={
-                  !isAnalyzing &&
-                  draft.trim().length === 0 &&
-                  dictation.interimTranscript.trim().length === 0 &&
-                  pendingBinaryFile === null
-                }
-                onStop={handleStop}
-              />
-            }
-          />
+              }
+              sendButton={
+                <ChatSendButton
+                  size="md"
+                  isStopShown={isAnalyzing}
+                  isDisabled={
+                    !isAnalyzing &&
+                    draft.trim().length === 0 &&
+                    dictation.interimTranscript.trim().length === 0 &&
+                    pendingBinaryFile === null
+                  }
+                  onStop={handleStop}
+                />
+              }
+            />
+          </div>
         </VoiceBeam>
       </BorderBeam>
       <AnimatePresence initial={false}>
