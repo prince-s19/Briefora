@@ -220,11 +220,10 @@ const BRIEFORA_WELCOME_TOUR_STEPS: TourStep[] = [
     placement: 'center',
   },
   {
-    target: '#tour-nav-client-link',
     title: '3. Export a brief or client question form',
     content:
-      'Build an editable brief and checklist, mask private info in one click, or share a no-login client question form link or QR poster.',
-    placement: 'right',
+      'Build an editable brief and checklist. Inside any project, open Client Link to share a no-login question form or QR poster.',
+    placement: 'center',
   },
   {
     target: '#tour-ai-toggle',
@@ -271,11 +270,10 @@ const BRIEFORA_FULL_TOUR_STEPS: TourStep[] = [
     placement: 'right',
   },
   {
-    target: '#tour-nav-client-link',
-    title: 'Client Link',
+    title: 'Client Link (Inside Projects)',
     content:
-      'Send clients a simple, no-login question form link or downloadable QR poster so they can answer open doubts right from their phone.',
-    placement: 'right',
+      'Open any project to access Client Link — send a no-login question form or downloadable QR poster right from the project menu.',
+    placement: 'center',
   },
   {
     target: '#tour-nav-share',
@@ -314,19 +312,13 @@ const BRIEFORA_FULL_TOUR_STEPS: TourStep[] = [
   },
 ];
 
-const TOOLS_TOUR_TARGETS = new Set([
-  '#tour-nav-client-link',
-  '#tour-nav-share',
-  '#tour-nav-settings',
-  '#tour-nav-tour',
-]);
+const TOOLS_TOUR_TARGETS = new Set(['#tour-nav-share', '#tour-nav-settings', '#tour-nav-tour']);
 
 const SIDEBAR_TOUR_TARGETS = new Set([
   '#tour-nav-chat',
   '#tour-nav-history',
   '#tour-nav-new-project',
   '#tour-nav-projects',
-  '#tour-nav-client-link',
   '#tour-nav-share',
   '#tour-nav-settings',
   '#tour-theme-toggle',
