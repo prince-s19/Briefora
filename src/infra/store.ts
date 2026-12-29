@@ -286,6 +286,7 @@ export interface BrieforaStore {
     input: Omit<DecryptedRequest, 'created_at'> & { created_at?: number },
   ): Promise<DecryptedRequest>;
   listRequests(projectId: string): Promise<DecryptedRequest[]>;
+  deleteRequest(projectId: string, requestId: string): Promise<void>;
 
   saveClaims(
     claims: Array<Omit<DecryptedClaim, 'created_at'> & { created_at?: number }>,
@@ -492,6 +493,21 @@ export function createStore(config?: {
           };
         }),
       );
+    },
+
+    async deleteRequest(projectId, requestId) {
+      await db.transaction('rw', [db.requests, db.claims], async () => {
+        const row = await db.requests.get(requestId);
+        if (!row || row.project_id !== projectId) {
+          return;
+        }
+        await db.claims
+          .where('request_id')
+          .equals(requestId)
+          .and((claim) => claim.project_id === projectId)
+          .delete();
+        await db.requests.delete(requestId);
+      });
     },
 
     async saveClaims(claims) {

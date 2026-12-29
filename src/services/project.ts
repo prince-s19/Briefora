@@ -506,3 +506,15 @@ export async function loadProjectHistory(
     auditEvents: [...auditEvents].sort((a, b) => b.created_at - a.created_at),
   };
 }
+
+/**
+ * F02: deleteChatFromProject — Permanently removes a single chat request and its claims
+ * strictly scoped to `projectId` (used by both Independent Chats and project Chat History).
+ */
+export async function deleteChatFromProject(
+  store: BrieforaStore,
+  projectId: string,
+  requestId: string,
+): Promise<void> {
+  await store.deleteRequest(projectId, requestId);
+}

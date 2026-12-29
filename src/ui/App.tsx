@@ -1910,7 +1910,6 @@ export function App() {
         >
           <Layout
             height="fill"
-            footer={renderPhoneBottomNav()}
             content={
               <LayoutContent padding={0} isScrollable={!isChatView}>
                 {mainWorkspaceContent}

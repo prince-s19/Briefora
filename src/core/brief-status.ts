@@ -151,9 +151,15 @@ function resolveBudgetSubfield(
   if (fieldId === 'budget_amount') {
     const amountClaim = verifiedQuotes.find((c) => BUDGET_AMOUNT_RE.test(`${c.quote} ${c.point}`));
     if (amountClaim) {
+      const hasExplicitCurrency = EXPLICIT_CURRENCY_RE.test(
+        `${amountClaim.quote} ${amountClaim.point}`,
+      );
+      const cleanValue = /^currency unclear for\b/i.test(amountClaim.point)
+        ? `Budget amount: ${amountClaim.quote}${hasExplicitCurrency ? '' : ' (currency to be confirmed)'}`
+        : amountClaim.point;
       return {
         status: 'Confirmed',
-        value: amountClaim.point,
+        value: cleanValue,
         quote: amountClaim.quote,
         reason: amountClaim.reason ?? 'Budget amount stated with verified quote.',
         source: 'quote',

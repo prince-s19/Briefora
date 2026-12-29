@@ -1313,7 +1313,7 @@ export function BriefScreen({
               <BentoSectionCard
                 tone="blue"
                 title="Payment & Timeline"
-                description={`Currency: ${project.currency} · ${pluralize(project.revision_rounds, 'included revision round')}.`}
+                description={`Project default: ${project.currency} · ${pluralize(project.revision_rounds, 'included revision round')}.`}
                 icon={<CalendarClock size={18} aria-hidden="true" />}
                 headerRight={
                   <Button

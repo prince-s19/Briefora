@@ -79,12 +79,6 @@
     0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-@media (min-width: 640px) and (max-width: 1024px) {
-  .briefora-phone-nav-pill {
-    width: min(calc(100% - 32px), 560px);
-  }
-}
-
 .briefora-phone-nav-slot {
   display: flex;
   flex: 1 1 0;

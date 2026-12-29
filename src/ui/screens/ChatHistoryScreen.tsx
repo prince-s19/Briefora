@@ -7,6 +7,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Trash2,
   X,
 } from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
@@ -21,7 +22,11 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
 import { reconstructAnalysisResult, type AnalyzeRequestResult } from '@/services/analysis';
-import { loadProjectHistory, type ProjectHistoryData } from '@/services/project';
+import {
+  deleteChatFromProject,
+  loadProjectHistory,
+  type ProjectHistoryData,
+} from '@/services/project';
 import {
   copyTextToClipboard,
   type BrieforaStore,
@@ -98,6 +103,8 @@ export function ChatHistoryScreen({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [assigningRequestId, setAssigningRequestId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingRequestId, setDeletingRequestId] = useState<string | null>(null);
 
   const isGeneral = scope === 'general';
 
@@ -144,6 +151,22 @@ export function ChatHistoryScreen({
       setNotice('Copied original chat text to clipboard.');
     } catch {
       setError('Clipboard access is unavailable.');
+    }
+  };
+
+  const handleDeleteChat = async (req: DecryptedRequest) => {
+    setDeletingRequestId(req.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await deleteChatFromProject(store, project.id, req.id);
+      setConfirmDeleteId(null);
+      await load();
+      setNotice('Chat deleted from this device.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete chat.');
+    } finally {
+      setDeletingRequestId(null);
     }
   };
 
@@ -378,6 +401,18 @@ export function ChatHistoryScreen({
                           void handleCopyOriginal(req);
                         }}
                       />
+                      <Button
+                        type="button"
+                        label="Delete chat"
+                        isIconOnly
+                        size="sm"
+                        variant="ghost"
+                        isDisabled={deletingRequestId === req.id}
+                        icon={<Trash2 size={14} aria-hidden="true" />}
+                        onClick={() => {
+                          setConfirmDeleteId((prev) => (prev === req.id ? null : req.id));
+                        }}
+                      />
                     </HStack>
                   </HStack>
 
@@ -428,6 +463,36 @@ export function ChatHistoryScreen({
                       />
                     ) : null}
                   </HStack>
+                  {confirmDeleteId === req.id ? (
+                    <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap" width="100%">
+                      <Text type="supporting" color="secondary">
+                        Permanently delete this chat and its verified points?
+                      </Text>
+                      <HStack gap={2} vAlign="center">
+                        <Button
+                          type="button"
+                          label="Cancel"
+                          size="sm"
+                          variant="secondary"
+                          isDisabled={deletingRequestId === req.id}
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          label={deletingRequestId === req.id ? 'Deleting…' : 'Confirm delete'}
+                          size="sm"
+                          variant="destructive"
+                          isLoading={deletingRequestId === req.id}
+                          isDisabled={deletingRequestId === req.id}
+                          onClick={() => {
+                            void handleDeleteChat(req);
+                          }}
+                        />
+                      </HStack>
+                    </HStack>
+                  ) : null}
                 </VStack>
               </Card>
             );
