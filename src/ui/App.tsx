@@ -109,7 +109,7 @@ const WORKSPACE_SCREENS: readonly AppScreen[] = [
   'changes',
 ];
 
-const UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings', 'landing'];
+const UTILITY_SCREENS: readonly AppScreen[] = ['share', 'settings', 'landing'];
 const PROJECT_UTILITY_SCREENS: readonly AppScreen[] = ['client_link', 'share', 'settings'];
 
 function getNavScreenLabel(screenId: AppScreen): string {
