@@ -1656,8 +1656,8 @@ export function App() {
 
   const renderShell = () => {
     const renderPhoneBottomNav = () => (
-      <LayoutFooter height={78} padding={0} label="Primary navigation" role="navigation">
-        <HStack width="100%" hAlign="around" vAlign="center" className="briefora-phone-nav-pill">
+      <LayoutFooter height={82} padding={0} label="Primary navigation" role="navigation">
+        <div className="briefora-phone-nav-pill">
           {(
             [
               {
@@ -1689,44 +1689,34 @@ export function App() {
           ).map((item) => {
             const selected = state.screen === item.screen;
             return (
-              <VStack
+              <span
                 key={item.screen}
-                hAlign="center"
-                gap={0}
-                width="20%"
-                className="briefora-phone-nav-item min-w-0"
+                className={`briefora-phone-nav-slot${selected ? ' is-selected' : ''}`}
               >
-                <span className={`briefora-phone-nav-slot${selected ? ' is-selected' : ''}`}>
-                  <Button
-                    label={item.label}
-                    isIconOnly
-                    icon={
-                      item.icon === 'send' ? (
-                        <Send size={18} aria-hidden="true" />
-                      ) : (
-                        <Icon icon={item.icon as IconProps['icon']} size="sm" />
-                      )
-                    }
-                    variant={selected ? 'primary' : 'ghost'}
-                    size="sm"
-                    width={44}
-                    onClick={() => {
-                      handleNavigate(item.screen);
-                    }}
-                  />
-                </span>
-                <Text
-                  type="supporting"
-                  size="2xs"
-                  weight={selected ? 'semibold' : 'medium'}
-                  aria-hidden="true"
+                <button
+                  type="button"
+                  className={`briefora-phone-nav-btn${selected ? ' is-selected' : ''}`}
+                  aria-current={selected ? 'page' : undefined}
+                  aria-label={item.label}
+                  onClick={() => {
+                    handleNavigate(item.screen);
+                  }}
                 >
-                  {item.label}
-                </Text>
-              </VStack>
+                  <span className="briefora-phone-nav-icon" aria-hidden="true">
+                    {item.icon === 'send' ? (
+                      <Send size={20} strokeWidth={selected ? 2.25 : 1.85} />
+                    ) : (
+                      <Icon icon={item.icon as IconProps['icon']} size="sm" />
+                    )}
+                  </span>
+                  <span className="briefora-phone-nav-label" aria-hidden="true">
+                    {item.label}
+                  </span>
+                </button>
+              </span>
             );
           })}
-        </HStack>
+        </div>
       </LayoutFooter>
     );
 
@@ -1920,6 +1910,7 @@ export function App() {
         >
           <Layout
             height="fill"
+            footer={renderPhoneBottomNav()}
             content={
               <LayoutContent padding={0} isScrollable={!isChatView}>
                 {mainWorkspaceContent}
